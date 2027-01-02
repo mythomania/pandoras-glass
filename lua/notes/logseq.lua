@@ -1,14 +1,14 @@
 -- Graphs of Logseq that are files of Markdown (https://logseq.com): every note is an outline of blocks, and links lead to pages, and to single blocks by an id that they carry.
 --
---   logseq.open({ tools, clock, name, folder, unfinished }, told): tells the notebook.Notebook. clock: day_names.clock. What is removed goes to "logseq/.recycle", as in Logseq
+--   logseq.open({ markdown_parser, markdown_serializer, tools, clock, name, folder, unfinished }, told): tells the notebook.Notebook. clock: day_names.clock. What is removed goes to "logseq/.recycle", as in Logseq
 -- What it's made of:
---   logseq.notation({ tools, clock, settings }) -> a Notation. settings: the text of logseq/config.edn, or ""
+--   logseq.notation({ markdown_parser, markdown_serializer, clock, settings }) -> a Notation. settings: the text of logseq/config.edn, or ""
 --   logseq.settings(text) -> what counts of it. logseq.file_name(title, settings), logseq.title(file name): a page "a/b" is the file "a___b.md"
 --
 -- The Document has the outline as one list. What Logseq hides isn't in it: properties of blocks, which are what is said about them, dates of tasks, and the word that makes a block a task. In a link a tag is a page,
 -- too: "#fruit" leads to the page "fruit", if there is one.
 -- What isn't known here, and stays: whiteboards, queries and other "{{…}}", flash cards other than as text, pages in Org, and links in Logseq's own database, which is another format.
-local html_serializers = require("documents.html_serializer")
+local markdown_interfaces = require("documents.markdown_interfaces")
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local documents = require("documents.document")
@@ -18,7 +18,7 @@ local hash = require("web.hash")
 local in_folder = require("notes.note_folder")
 local keepings = require("notes.notebook_backend")
 local kept = require("notes.notebook_implementation")
-local markdown = require("documents.markdown")
+--: local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local paths = require("notes.paths")
@@ -33,8 +33,9 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Settings = { title_format = String, file_format = String, pages = String, journals = String, has_low_bars = Boolean, is_now = Boolean }
---: Options = { html_serializer = html_serializers.HtmlSerializer, event_loop = results.EventLoop, clock = day_names.Clock, settings = String }
---: extends(Options, html_serializers.HtmlSerializerDependency)
+-- markdown_parser, markdown_serializer: For the syntax M.LOGSEQ_MARKDOWN_SYNTAX.
+--: Options = { markdown_parser = markdown_interfaces.MarkdownParser, markdown_serializer = markdown_interfaces.MarkdownSerializer, clock = day_names.Clock, settings = String }
+--: extends(Options, markdown_interfaces.MarkdownParserAndSerializer); is_data_type(Options)
 -- A line "name:: value". from_source, to_source: with its end. value_from: where the value begins
 --: Line = { name = String, value = String, from_source = Number, to_source = Number, value_from = Number }
 -- A block of the outline. from_source: of its line. text_to: where the line with its text ends. to_source: after that and all that is hidden below it, without the last line's end. indent: of the lines below
@@ -345,7 +346,7 @@ end, escape_syntax_characters = function(text)
 	said = ("\n" .. said):gsub("(\n[%w_][%w_./%-]*)::", "%1\\::")
 	return (said:sub(2))
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
-local PARTS = noted.create_syntax_rules({ first_lines }, { hidden, references, noted.wikilink, noted.highlight("=="), noted.highlight("^^"), noted.tag(take_tag) }, OWN, false)
+M.LOGSEQ_MARKDOWN_SYNTAX = noted.create_syntax_rules({ first_lines }, { hidden, references, noted.wikilink, noted.highlight("=="), noted.highlight("^^"), noted.tag(take_tag) }, OWN, false)
 
 -- All blocks of the outline, from the first to the last. A block that is no item of a list is none.
 local function outline_of(document, reading, content)
@@ -410,8 +411,8 @@ end
 local WEEKDAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local PRIORITIES = { A = "high", B = "normal", C = "low" } --: is(PRIORITIES, Map(String, tasks.Priority))
 
-local function outlined(html_serializer, blocks, lose)
-	--: is(html_serializer, html_serializers.HtmlSerializer)
+local function outlined(markdown_serializer, blocks, lose)
+	--: is(markdown_serializer, markdown_interfaces.MarkdownSerializer)
 	--: is(blocks, List(documents.DocumentBlock)); is(lose, nested_markup.DataLossCallback)
 	--: returns(String)
 	local out = {}
@@ -420,7 +421,7 @@ local function outlined(html_serializer, blocks, lose)
 		--: is(block, documents.DocumentBlock); is(marker, String); is(depth, Number); is(more, String)
 		--: returns()
 		local tabs, is_first = ("\t"):rep(depth), true
-		for line in (markdown.serialize(html_serializer, { block }, lose, 1, OWN):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
+		for line in (markdown_serializer.serialize_blocks_as_markdown({ block }, lose, 1):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
 			-- What would be a task without being meant as one.
 			if is_first and marker == "" and marker_of(line) then line = line:gsub("^(%S+) ", "%1\194\160") end
 			out[#out + 1] = tabs .. (is_first and "- " .. marker or "  ") .. line
@@ -452,10 +453,10 @@ local function outlined(html_serializer, blocks, lose)
 	return #out > 0 and table.concat(out, "\n") or "-"
 end
 
-local function typed(html_serializer, text)
-	--: is(html_serializer, html_serializers.HtmlSerializer); is(text, String)
+local function typed(markdown_serializer, text)
+	--: is(markdown_serializer, markdown_interfaces.MarkdownSerializer); is(text, String)
 	--: returns(String)
-	return outlined(html_serializer, noted.blocks_typed(text), function() end)
+	return outlined(markdown_serializer, noted.blocks_typed(text), function() end)
 end
 local function appended(content, text)
 	--: is(content, String); is(text, String)
@@ -468,7 +469,7 @@ end
 function M.notation(options)
 	--: is(options, Options)
 	--: returns(keepings.Notation)
-	local tools, clock, settings = options.event_loop, options.clock, M.settings(options.settings)
+	local clock, settings = options.clock, M.settings(options.settings)
 	local titles, no_titles = day_names.java(settings.title_format)
 	local files, no_files = day_names.java(settings.file_format)
 	local has_days = titles ~= nil and files ~= nil
@@ -483,7 +484,7 @@ function M.notation(options)
 	local function read(key, content)
 		--: is(key, String); is(content, String)
 		--: returns(Optional(keepings.Read), Optional(String))
-		local document, reading, why = noted.open(options.html_serializer, tools, content, PARTS)
+		local document, reading, why = options.markdown_parser.parse_markdown(content)
 		if not document or not reading then return nil, why end
 		local lines, _, is_block = page_lines(content)
 		local day, title = day_at(key), nil
@@ -545,7 +546,7 @@ function M.notation(options)
 				if day_due and time then due = { discriminator = "time", unix_seconds = clock.unix_seconds_from_local_time(day_due, time.hour, time.minute), zone_name = nil } elseif day_due then due = { discriminator = "day", day = day_due } end
 				local _, _, more = timestamp(all_of_it, "SCHEDULED")
 				local again = ((repeats or "") .. (more or "")):find("%+%d") ~= nil
-				all[#all + 1] = { block = own.block, title = noted.plain_text_from_line(table.concat(kept_text):gsub("%s+", " "):match("^ ?(.-) ?$") or "", PARTS), due = due, priority = letter and PRIORITIES[letter] or nil, labels = labels, is_done = OVER[word] == true,
+				all[#all + 1] = { block = own.block, title = noted.plain_text_from_line(options.markdown_parser, table.concat(kept_text):gsub("%s+", " "):match("^ ?(.-) ?$") or ""), due = due, priority = letter and PRIORITIES[letter] or nil, labels = labels, is_done = OVER[word] == true,
 					done_at_unix_seconds = nil, comes_back = again, can_finish = not again, from_source = own.from_source, to_source = own.to_source }
 			end
 		end
@@ -764,8 +765,8 @@ function M.notation(options)
 		local content, why = set(head.content, taken, put)
 		if not content then return nil, why end
 		return { key = head.key, content = content }, nil
-	end, add = add, write_blocks = function(blocks, report_data_loss) return outlined(options.html_serializer, blocks, report_data_loss) end, jot = function(index, text)
-		local written = typed(options.html_serializer, text)
+	end, add = add, write_blocks = function(blocks, report_data_loss) return outlined(options.markdown_serializer, blocks, report_data_loss) end, jot = function(index, text)
+		local written = typed(options.markdown_serializer, text)
 		if not has_days then return add(index, { title = nil, day = nil, text = written, properties = {} }) end
 		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		for _, head in ipairs(index.heads) do
@@ -808,7 +809,7 @@ function M.notation(options)
 			if priority then letter = priority == "high" and "[#A]" or priority == "normal" and "[#B]" or "[#C]" elseif changes.is_without_priority then letter = nil end
 			if title or labels then
 				if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
-				rest = noted.markdown_from_plain_text(options.html_serializer, title or task.title, OWN)
+				rest = noted.markdown_from_plain_text(options.markdown_serializer, title or task.title)
 				for _, one in ipairs(labels or task.labels) do
 					if one:find("[%[%]\r\n]") or one == "" then return nil, ("%q can't be a tag in Logseq"):format(one) end
 					rest = rest .. " #" .. (take_tag(one, 1) == one and one or "[[" .. one .. "]]")
@@ -833,8 +834,9 @@ function M.notation(options)
 end
 
 -- unfinished: as in notes.notebook_implementation
---: Graph = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
---: extends(Graph, html_serializers.HtmlSerializerDependency)
+-- markdown_parser, markdown_serializer: For the syntax M.LOGSEQ_MARKDOWN_SYNTAX.
+--: Graph = { markdown_parser = markdown_interfaces.MarkdownParser, markdown_serializer = markdown_interfaces.MarkdownSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
+--: extends(Graph, markdown_interfaces.MarkdownParserAndSerializer)
 function M.open(graph, told)
 	--: is(graph, Graph); is(told, results.ResultCallback(notebooks.Notebook))
 	--: returns(results.Operation)
@@ -847,7 +849,7 @@ function M.open(graph, told)
 			local folder = paths.folder(path)
 			return (folder == settings.pages or folder == settings.journals) and path:find("%.md$") ~= nil
 		end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil or path == "logseq" or path:sub(1, 7) == "logseq/" end, trash = "logseq/.recycle", files_in = "assets" })
-		told(results.success(kept({ tools = tools, name = graph.name, keeping = keeping, notation = M.notation({ html_serializer = graph.html_serializer, event_loop = tools, clock = graph.clock, settings = text }), unfinished = graph.unfinished })))
+		told(results.success(kept({ tools = tools, name = graph.name, keeping = keeping, notation = M.notation({ markdown_parser = graph.markdown_parser, markdown_serializer = graph.markdown_serializer, clock = graph.clock, settings = text }), unfinished = graph.unfinished })))
 	end)
 end
 

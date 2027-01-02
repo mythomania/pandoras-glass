@@ -4,6 +4,7 @@ local neighbors = require("pdog_tests.neighbors")
 local documents = require("documents.document")
 local property = require("search.property")
 local results = require("results")
+local html_serializer, markup_parsers_and_serializers = require("pdog.startup.html_serializer").create_html_serializer(), require("pdog.startup.markup_parsers_and_serializers")
 
 local NOW = 1798286400
 local function clock() return require("notes.day_names").clock(function() return NOW end, function() return 3600 end) end
@@ -11,12 +12,12 @@ local function clock() return require("notes.day_names").clock(function() return
 local IMPLS, CHECKS, CHECKS_OF = {}, {}, {}
 
 function IMPLS.in_notes(world)
-	local own, beside = world.directory(), world.directory()
+	local own, beside, obsidian = world.directory(), world.directory(), require("notes.obsidian")
 	local canvas = require("boards.canvas").reader({ now_ms = world.tools.now_ms, schedule = world.tools.schedule, random_bytes = world.tools.random_bytes, now_unix_seconds = function() return NOW end })
 	local function start()
-		local notebook = world.value(function(told) return require("notes.obsidian").open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = world.tools, clock = clock(), name = "made up", folder = world.folder(own.path), boards = canvas, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
+		local notebook = world.value(function(told) return obsidian.open({ markdown_parser = markup_parsers_and_serializers.create_markdown_parser(html_serializer, world.tools, obsidian.OBSIDIAN_MARKDOWN_SYNTAX), markdown_serializer = markup_parsers_and_serializers.create_markdown_serializer(html_serializer, obsidian.OBSIDIAN_MARKDOWN_SYNTAX), tools = world.tools, clock = clock(), name = "made up", folder = world.folder(own.path), boards = canvas, unfinished = require("notes.note_folder").unfinished(world.tools, world.folder(beside.path), "unfinished") }, told) end)
 		local module = require("flashcards.note_flashcards")
-		return module.open({ html_serializer = require("pdog.startup.html_serializer").create_html_serializer(), tools = world.tools, clock = clock(), notebook = notebook, tag = "flashcards", rules = module.RULES }), notebook
+		return module.open({ markdown_parser = markup_parsers_and_serializers.create_markdown_parser(html_serializer, world.tools, module.FLASHCARD_MARKDOWN_SYNTAX), markdown_serializer = markup_parsers_and_serializers.create_markdown_serializer(html_serializer, module.FLASHCARD_MARKDOWN_SYNTAX), tools = world.tools, clock = clock(), notebook = notebook, tag = "flashcards", rules = module.RULES }), notebook
 	end
 	local mine = { again = function() return (start()) end, own = own, tags = {}, now = function() return NOW end }
 	mine.deck, mine.notebook = start()

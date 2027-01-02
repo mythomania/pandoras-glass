@@ -1,10 +1,10 @@
 -- Notes in files of Org (https://orgmode.org), as Emacs and org-roam have them: each file is a note, and its headings can have ids, tags, properties and dates.
 --
---   org.open({ tools, clock, name, folder, unfinished, habits }, told): tells the notebook.Notebook. clock: day_names.clock. What is removed goes to ".trash": Org has no place for that
+--   org.open({ org_parser, org_serializer, tools, clock, name, folder, unfinished, habits }, told): tells the notebook.Notebook. clock: day_names.clock. What is removed goes to ".trash": Org has no place for that
 --     habits: daily_folder: where the notes of days are, "daily" as org-roam has it. daily_name: how they're called, "YYYY-MM-DD" as in day_names.moment.
 --       inbox: the file that text is written down in, unless there are notes for days. Nothing in the files says any of that, so nil means these: org.HABITS, with "inbox.org"
 -- What it's made of:
---   org.notation({ tools, clock, habits }) -> a Notation
+--   org.notation({ org_parser, org_serializer, clock, file_conventions }) -> a Notation
 --
 -- A note is called as "#+title:" says, or else as its file. One that says it keeps its file when it's renamed, as in org-roam. If notes there have ids, a new one gets one, too, and links lead to that.
 -- Tags of a heading are told about the note as well, and only change with the heading. Finishing a task that comes back isn't for here: Org then moves its dates, by rules of its own.
@@ -20,6 +20,7 @@ local kept = require("notes.notebook_implementation")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local org = require("documents.org")
+local org_interfaces = require("documents.org_interfaces")
 local paths = require("notes.paths")
 local property = require("search.property")
 local results = require("results")
@@ -32,7 +33,8 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Habits = { daily_folder = String, daily_name = String, inbox = String }
---: Options = { event_loop = results.EventLoop, clock = day_names.Clock, file_conventions = Optional(Habits) }
+--: Options = { org_parser = org_interfaces.OrgParser, org_serializer = org_interfaces.OrgSerializer, clock = day_names.Clock, file_conventions = Optional(Habits) }
+--: extends(Options, org_interfaces.OrgParserAndSerializer); is_data_type(Options)
 -- ":NAME: value" or "#+name: value". from_source, to_source: with its end. value_from: where the value begins
 --: Line = { name = String, value = String, from_source = Number, to_source = Number, value_from = Number }
 --: Drawer = { lines = List(Line), from_source = Number, to_source = Number, end_from = Number }
@@ -335,7 +337,7 @@ end
 function M.notation(options)
 	--: is(options, Options)
 	--: returns(keepings.Notation)
-	local tools, clock, habits = options.event_loop, options.clock, options.file_conventions or M.HABITS
+	local clock, habits = options.clock, options.file_conventions or M.HABITS
 	local names, no_days = day_names.moment(habits.daily_name)
 
 	local function day_at(key)
@@ -348,7 +350,7 @@ function M.notation(options)
 	local function read(key, content)
 		--: is(key, String); is(content, String)
 		--: returns(Optional(keepings.Read), Optional(String))
-		local document, reading, why = org.open(tools, content)
+		local document, reading, why = options.org_parser.parse_org_text(content)
 		if not document or not reading then return nil, why end
 		local top = top_of(content)
 		local own = { title = value_of(top.keywords, "title") or (paths.split(paths.name(key))), properties = {}, day = day_at(key), document = document, reading = reading, links = noted.links(document, reading), sayings = {}, tasks = {} } --: is(own, keepings.Read)
@@ -704,9 +706,9 @@ function M.notation(options)
 		local key = paths.join(paths.folder(head.key), title .. ".org")
 		if has_file(index, key, head.key) then return nil, "there is already a note with this name" end
 		return { key = key, content = head.content }, nil
-	end, set = set, add = add, write_blocks = org.serialize, jot = function(index, text)
+	end, set = set, add = add, write_blocks = function(blocks, report_data_loss) return options.org_serializer.serialize_blocks_as_org(blocks, report_data_loss) end, jot = function(index, text)
 		local blocks, today, hour, minute = noted.blocks_typed(text), clock.local_time_from_unix_seconds(clock.now_unix_seconds())
-		local written = org.serialize(blocks, function() end)
+		local written = options.org_serializer.serialize_blocks_as_org(blocks, function() end)
 		local key, has_daily = habits.inbox, false
 		if names then
 			for _, head in ipairs(index.heads) do if head.read.day then has_daily = true end end
@@ -776,7 +778,7 @@ function M.notation(options)
 			local letter = own.look.priority
 			if priority then letter = LETTERS[priority] elseif changes.is_without_priority then letter = nil end
 			local line = (content:sub(own.from_source + 1, word_at - 1)) .. word .. " " .. (letter and "[#" .. letter .. "] " or "")
-			line = line .. (title and org.serialize({ { discriminator = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
+			line = line .. (title and options.org_serializer.serialize_blocks_as_org({ { discriminator = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
 			local tags = labels or own.look.tag_names
 			if #tags > 0 then line = line .. " :" .. table.concat(tags, ":") .. ":" end
 			return content:sub(1, own.from_source) .. line .. content:sub(own.text_to + 1), nil
@@ -786,13 +788,14 @@ function M.notation(options)
 end
 
 -- unfinished: as in notes.notebook_implementation
---: Files = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished), habits = Optional(Habits) }
+--: Files = { org_parser = org_interfaces.OrgParser, org_serializer = org_interfaces.OrgSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished), habits = Optional(Habits) }
+--: extends(Files, org_interfaces.OrgParserAndSerializer)
 function M.open(files, told)
 	--: is(files, Files); is(told, results.ResultCallback(notebooks.Notebook))
 	--: returns(results.Operation)
 	local tools = files.tools
 	local keeping = in_folder.create_notebook_backend({ tools = tools, now_unix_seconds = files.clock.now_unix_seconds, folder = files.folder, is_note = function(path) return path:find("%.org$") ~= nil end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil end, trash = ".trash", files_in = "files" })
-	return results.deliver_later(tools, told, results.success(kept({ tools = tools, name = files.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = files.clock, file_conventions = files.habits }), unfinished = files.unfinished })))
+	return results.deliver_later(tools, told, results.success(kept({ tools = tools, name = files.name, keeping = keeping, notation = M.notation({ org_parser = files.org_parser, org_serializer = files.org_serializer, clock = files.clock, file_conventions = files.habits }), unfinished = files.unfinished })))
 end
 
 return M

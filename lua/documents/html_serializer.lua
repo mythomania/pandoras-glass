@@ -14,8 +14,4 @@ function HtmlSerializer.serialize_inline_mark_as_html(mark, marked_text, report_
 	--: returns(Optional(nested_markup.MarkMarkup))
 end
 
--- For options of constructors that use the serializer.
---: HtmlSerializerDependency = { html_serializer = HtmlSerializer }
---: is_data_type(HtmlSerializerDependency)
-
 return { HtmlSerializer = HtmlSerializer }
