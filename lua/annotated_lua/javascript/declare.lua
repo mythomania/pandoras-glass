@@ -7,7 +7,7 @@ local paths = require("annotated_lua.javascript.paths")
 local names = require("annotated_lua.javascript.names")
 local shapes = require("annotated_lua.javascript.shapes")
 local new_types = require("annotated_lua.javascript.types")
-local typescript_browser_types = require("annotated_lua.javascript.typescript_browser_types")
+local type_texts_by_file = require("annotated_lua.javascript.typescript_browser_types").type_texts_by_file
 
 return function(facts_of, path, wanted)
 	local facts = facts_of(path)
@@ -41,7 +41,7 @@ return function(facts_of, path, wanted)
 			letters, type = writer.letters(type)
 		end
 		local whole = name .. (#letters > 0 and "<" .. table.concat(letters, ", ") .. ">" or "")
-		local own_type = typescript_browser_types[path] and typescript_browser_types[path][name]
+		local own_type = type_texts_by_file[path] and type_texts_by_file[path][name]
 		if own_type then
 			lines[#lines + 1] = "export type " .. whole .. " = " .. own_type .. (#letters > 0 and "<" .. table.concat(letters, ", ") .. ">" or "") .. ";"
 		elseif not type then

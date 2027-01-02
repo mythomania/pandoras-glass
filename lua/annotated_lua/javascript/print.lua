@@ -155,6 +155,7 @@ function expressions.name(node) return binding_name(node.binding) end
 function expressions.global(node) return node.name end
 function expressions.this() return "this" end
 function expressions.undefined() return "undefined" end
+function expressions.null() return "null" end
 function expressions.string(node) return quoted(node.value) end
 function expressions.number(node) return node.text or number_text(node.value) end
 function expressions.boolean(node) return tostring(node.value) end

@@ -1,6 +1,9 @@
+-- What TypeScript's own libraries say of the browser's types, as far as the compiler needs it. TypeScript checks what the compiler makes, so it
+-- reports a wrong entry.
+
 -- By file of provided.lua and type in it: the type of TypeScript's own libraries that is the same object. The .d.ts of that file names it instead of
 -- listing the fields, so that the browser's functions accept it. A type that isn't here, such as one that TypeScript lacks, is listed field by field.
-local TYPESCRIPT_BROWSER_TYPES = {
+local TYPE_TEXTS_BY_FILE = {
 ["lua/web/browser.lua"] = {
 	AbortController = "globalThis.AbortController",
 	AbortControllers = "typeof globalThis.AbortController",
@@ -136,6 +139,32 @@ local TYPESCRIPT_BROWSER_TYPES = {
 	WindowProxy = "globalThis.WindowProxy",
 },
 }
---: is(TYPESCRIPT_BROWSER_TYPES, Map(String, Map(String, String)))
+--: is(TYPE_TEXTS_BY_FILE, Map(String, Map(String, String)))
 
-return TYPESCRIPT_BROWSER_TYPES
+-- By "Type.method": the positions of the parameters that take null and not undefined, counted from 1. The compiler passes null there where Lua
+-- passes nil.
+local NULL_PARAMETER_POSITIONS = {
+	["Element.contains"] = { 1 },
+	["Element.insertBefore"] = { 2 },
+	["HTMLElement.contains"] = { 1 },
+	["HTMLElement.insertBefore"] = { 2 },
+	["WebGL2RenderingContext.bindBuffer"] = { 2 },
+	["WebGL2RenderingContext.bindTexture"] = { 2 },
+	["WebGL2RenderingContext.bindFramebuffer"] = { 2 },
+	["WebGL2RenderingContext.bindRenderbuffer"] = { 2 },
+	["WebGL2RenderingContext.useProgram"] = { 1 },
+	["WebGL2RenderingContext.deleteBuffer"] = { 1 },
+	["WebGL2RenderingContext.deleteTexture"] = { 1 },
+	["WebGL2RenderingContext.deleteFramebuffer"] = { 1 },
+	["WebGL2RenderingContext.deleteRenderbuffer"] = { 1 },
+	["WebGL2RenderingContext.framebufferRenderbuffer"] = { 4 },
+	["WebGL2RenderingContext.uniformMatrix4fv"] = { 1 },
+	["WebGL2RenderingContext.uniform1f"] = { 1 },
+	["WebGL2RenderingContext.uniform1i"] = { 1 },
+	["WebGL2RenderingContext.uniform2f"] = { 1 },
+	["WebGL2RenderingContext.uniform3f"] = { 1 },
+	["WebGL2RenderingContext.uniform4f"] = { 1 },
+}
+--: is(NULL_PARAMETER_POSITIONS, Map(String, List(Number)))
+
+return { type_texts_by_file = TYPE_TEXTS_BY_FILE, null_parameter_positions = NULL_PARAMETER_POSITIONS }
