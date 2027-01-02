@@ -11,9 +11,9 @@ function M.parse_blocks(text)
 	--: returns(List(documents.DocumentBlock))
 	local parse_text = cached_parser
 	if not parse_text then
-		local syntax = markdown.create_syntax(markdown.default_syntax)
+		local parse_markdown = markdown.create_markdown_parser(markdown.default_syntax)
 		parse_text = function(content)
-			local parsed_document = syntax.parse({ content })
+			local parsed_document = parse_markdown({ content })
 			return parsed_document and parsed_document.blocks or {}
 		end
 		cached_parser = parse_text

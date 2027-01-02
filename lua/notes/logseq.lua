@@ -8,6 +8,7 @@
 -- The Document has the outline as one list. What Logseq hides isn't in it: properties of blocks, which are what is said about them, dates of tasks, and the word that makes a block a task. In a link a tag is a page,
 -- too: "#fruit" leads to the page "fruit", if there is one.
 -- What isn't known here, and stays: whiteboards, queries and other "{{…}}", flash cards other than as text, pages in Org, and links in Logseq's own database, which is another format.
+local html_serializers = require("documents.html_serializer")
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local documents = require("documents.document")
@@ -32,7 +33,8 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Settings = { title_format = String, file_format = String, pages = String, journals = String, has_low_bars = Boolean, is_now = Boolean }
---: Options = { event_loop = results.EventLoop, clock = day_names.Clock, settings = String }
+--: Options = { html_serializer = html_serializers.HtmlSerializer, event_loop = results.EventLoop, clock = day_names.Clock, settings = String }
+--: extends(Options, html_serializers.HtmlSerializerDependency)
 -- A line "name:: value". from_source, to_source: with its end. value_from: where the value begins
 --: Line = { name = String, value = String, from_source = Number, to_source = Number, value_from = Number }
 -- A block of the outline. from_source: of its line. text_to: where the line with its text ends. to_source: after that and all that is hidden below it, without the last line's end. indent: of the lines below
@@ -408,7 +410,8 @@ end
 local WEEKDAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local PRIORITIES = { A = "high", B = "normal", C = "low" } --: is(PRIORITIES, Map(String, tasks.Priority))
 
-local function outlined(blocks, lose)
+local function outlined(html_serializer, blocks, lose)
+	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(blocks, List(documents.DocumentBlock)); is(lose, nested_markup.DataLossCallback)
 	--: returns(String)
 	local out = {}
@@ -417,7 +420,7 @@ local function outlined(blocks, lose)
 		--: is(block, documents.DocumentBlock); is(marker, String); is(depth, Number); is(more, String)
 		--: returns()
 		local tabs, is_first = ("\t"):rep(depth), true
-		for line in (markdown.serialize({ block }, lose, 1, OWN):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
+		for line in (markdown.serialize(html_serializer, { block }, lose, 1, OWN):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
 			-- What would be a task without being meant as one.
 			if is_first and marker == "" and marker_of(line) then line = line:gsub("^(%S+) ", "%1\194\160") end
 			out[#out + 1] = tabs .. (is_first and "- " .. marker or "  ") .. line
@@ -449,10 +452,10 @@ local function outlined(blocks, lose)
 	return #out > 0 and table.concat(out, "\n") or "-"
 end
 
-local function typed(text)
-	--: is(text, String)
+local function typed(html_serializer, text)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(text, String)
 	--: returns(String)
-	return outlined(noted.blocks_typed(text), function() end)
+	return outlined(html_serializer, noted.blocks_typed(text), function() end)
 end
 local function appended(content, text)
 	--: is(content, String); is(text, String)
@@ -480,7 +483,7 @@ function M.notation(options)
 	local function read(key, content)
 		--: is(key, String); is(content, String)
 		--: returns(Optional(keepings.Read), Optional(String))
-		local document, reading, why = noted.open(tools, content, PARTS)
+		local document, reading, why = noted.open(options.html_serializer, tools, content, PARTS)
 		if not document or not reading then return nil, why end
 		local lines, _, is_block = page_lines(content)
 		local day, title = day_at(key), nil
@@ -761,8 +764,8 @@ function M.notation(options)
 		local content, why = set(head.content, taken, put)
 		if not content then return nil, why end
 		return { key = head.key, content = content }, nil
-	end, add = add, write_blocks = outlined, jot = function(index, text)
-		local written = typed(text)
+	end, add = add, write_blocks = function(blocks, report_data_loss) return outlined(options.html_serializer, blocks, report_data_loss) end, jot = function(index, text)
+		local written = typed(options.html_serializer, text)
 		if not has_days then return add(index, { title = nil, day = nil, text = written, properties = {} }) end
 		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		for _, head in ipairs(index.heads) do
@@ -805,7 +808,7 @@ function M.notation(options)
 			if priority then letter = priority == "high" and "[#A]" or priority == "normal" and "[#B]" or "[#C]" elseif changes.is_without_priority then letter = nil end
 			if title or labels then
 				if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
-				rest = noted.markdown_from_plain_text(title or task.title, OWN)
+				rest = noted.markdown_from_plain_text(options.html_serializer, title or task.title, OWN)
 				for _, one in ipairs(labels or task.labels) do
 					if one:find("[%[%]\r\n]") or one == "" then return nil, ("%q can't be a tag in Logseq"):format(one) end
 					rest = rest .. " #" .. (take_tag(one, 1) == one and one or "[[" .. one .. "]]")
@@ -830,7 +833,8 @@ function M.notation(options)
 end
 
 -- unfinished: as in notes.notebook_implementation
---: Graph = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
+--: Graph = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
+--: extends(Graph, html_serializers.HtmlSerializerDependency)
 function M.open(graph, told)
 	--: is(graph, Graph); is(told, results.ResultCallback(notebooks.Notebook))
 	--: returns(results.Operation)
@@ -843,7 +847,7 @@ function M.open(graph, told)
 			local folder = paths.folder(path)
 			return (folder == settings.pages or folder == settings.journals) and path:find("%.md$") ~= nil
 		end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil or path == "logseq" or path:sub(1, 7) == "logseq/" end, trash = "logseq/.recycle", files_in = "assets" })
-		told(results.success(kept({ tools = tools, name = graph.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = graph.clock, settings = text }), unfinished = graph.unfinished })))
+		told(results.success(kept({ tools = tools, name = graph.name, keeping = keeping, notation = M.notation({ html_serializer = graph.html_serializer, event_loop = tools, clock = graph.clock, settings = text }), unfinished = graph.unfinished })))
 	end)
 end
 

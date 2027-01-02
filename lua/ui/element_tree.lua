@@ -1481,6 +1481,21 @@ local function scroll_ancestors_to_show(node, y, height)
 	end
 end
 
+-- Scrolls the views around a node that is laid out, so that the node is at their top, or as close to it as the end of their content allows.
+local function scroll_ancestors_to_node_top(node)
+	--: is(node, Optional(Node))
+	--: returns()
+	local y = 0
+	while node do
+		local parent = node.parent
+		if not parent or node.y == -huge or node.y == huge or get_overlay_placement(node.element) then return end
+		local view_state = parent.view_state
+		if view_state then set_scroll_anchor(parent, view_state, view_state.scroll_anchor.item_key, view_state.scroll_anchor.item_index, view_state.scroll_anchor.item_offset_px - y - node.y) end
+		y = y + node.y
+		node = parent
+	end
+end
+
 -- Returns the width of the widest line that is laid out, and the space for the lines.
 local function measure_visible_line_width(node, text_editor)
 	--: is(node, Node); is(text_editor, text_editors.TextEditor)
@@ -1542,6 +1557,20 @@ local function get_caret_revision(element)
 	return nil
 end
 
+-- Returns whether a node is higher than the view around it and partly visible. Scrolling to its start wouldn't make it fully visible.
+local function is_partly_visible_in_lower_view(node)
+	--: is(node, Node)
+	--: returns(Boolean)
+	local y, height, descendant = 0, node.height, node
+	while true do
+		local ancestor = descendant.parent
+		if not ancestor or descendant.y == -huge or descendant.y == huge or get_overlay_placement(descendant.element) then return false end
+		y = y + descendant.y
+		if ancestor.view_state then return height > ancestor.height and y < ancestor.height and y + height > 0 end
+		descendant = ancestor
+	end
+end
+
 -- Scrolls to the caret after it has moved, and to an element that got the focus from the keyboard.
 local function scroll_focus_into_view(tree_state)
 	--: is(tree_state, TreeState)
@@ -1573,7 +1602,7 @@ local function scroll_focus_into_view(tree_state)
 			scroll_ancestors_to_show(node, y, height)
 			if multiline_editor.edited_text.multiline then scroll_caret_into_view_sideways(node, multiline_editor) end
 		end
-	elseif wanted == node.path then
+	elseif wanted == node.path and not is_partly_visible_in_lower_view(node) then
 		scroll_ancestors_to_show(node, 0, node.height)
 	end
 end
@@ -1833,6 +1862,10 @@ function UI:update()
 			if tab_stops[1] then self:set_focus(tab_stops[1], tree_state.is_focused_by_keyboard) end
 		end
 		scroll_focus_into_view(tree_state)
+		local interaction_state = tree_state.interaction_state
+		local requested_visible_path = interaction_state.requested_visible_path
+		interaction_state.requested_visible_path = nil
+		if requested_visible_path and self:scroll_into_view(requested_visible_path) and interaction_state.must_requested_path_be_at_top then scroll_ancestors_to_node_top(tree_state.nodes_by_path[requested_visible_path]) end
 		update_interaction_focus(tree_state)
 		local is_other = layout_visible_long_texts(tree_state)
 		if not is_other and #tree_state.parts_to_rebuild == 0 and #tree_state.views_to_fill == 0 then break end

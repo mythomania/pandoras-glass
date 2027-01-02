@@ -35,15 +35,15 @@ function M.create_html_reader(event_loop)
 	end
 end
 
-function M.create_document_reader(reader, format)
-	--: is(reader, documents.DocumentReader); is(format, documents.DocumentFormat)
+function M.create_document_reader(reader, format, create_document_source)
+	--: is(reader, documents.DocumentReader); is(format, documents.DocumentFormat); is(create_document_source, Function({ documents.Document }, { document_view.DocumentSource }))
 	--: returns(ReadContent)
 	return function(content, callback)
 		--: is(content, String); is(callback, results.ResultCallback(ReadResult))
 		return reader.read_document({ content = content, format = format }, function(result)
 			--: is(result, results.Result(results.WithDataLosses(documents.Document)))
 			if result.discriminator ~= "done" then return callback(result) end
-			local read_result = { source = { discriminator = "document", document = result.value.value }, data_losses = result.value.data_losses }
+			local read_result = { source = create_document_source(result.value.value), data_losses = result.value.data_losses }
 			--: is(read_result, ReadResult)
 			callback(results.success(read_result))
 		end)

@@ -28,7 +28,9 @@ local MAX_ACCESSIBLE_CELLS = 400
 -- scroll_position_key: the key of the scroll position in ui_state.
 -- focus_ring_color: for the ring around the link that has the keyboard focus.
 -- engine_element: shown and searched instead of our own drawing as soon as it's ready.
---: Options = { get_accessible_name = Function({}, { String }), ui_state = persistent_state.UiState, scroll_position_key = String, get_screen = Function({}, { Screen }), focus_ring_color = Number, engine_element = Optional(engine_element.EngineElement) }
+-- scroll_to_leaf_in_outer_view(leaf_key, must_be_at_top): with this, the element is as high as its content and doesn't scroll by itself. The
+-- function scrolls the view around it until the leaf is visible, or at the top.
+--: Options = { get_accessible_name = Function({}, { String }), ui_state = persistent_state.UiState, scroll_position_key = String, get_screen = Function({}, { Screen }), focus_ring_color = Number, engine_element = Optional(engine_element.EngineElement), scroll_to_leaf_in_outer_view = Optional(Function({ String, Boolean }, {})) }
 --: is_data_type(Options)
 --: LeafPosition = { y = Number, height = Number }
 -- The layout managers that belong to a version of a leaf's layout.
@@ -231,6 +233,8 @@ end
 function ScrollableDocument:scroll_to_leaf(leaf_key)
 	--: is(leaf_key, String)
 	--: returns()
+	local scroll_to_leaf_in_outer_view = self.options.scroll_to_leaf_in_outer_view
+	if scroll_to_leaf_in_outer_view then return scroll_to_leaf_in_outer_view(leaf_key, true) end
 	local index = self.viewed_document:find_leaf_index(leaf_key)
 	set_scroll_anchor(self, leaf_key, index, 0)
 end
@@ -239,6 +243,8 @@ end
 function ScrollableDocument:scroll_into_view(leaf_key)
 	--: is(leaf_key, String)
 	--: returns()
+	local scroll_to_leaf_in_outer_view = self.options.scroll_to_leaf_in_outer_view
+	if scroll_to_leaf_in_outer_view then return scroll_to_leaf_in_outer_view(leaf_key, false) end
 	local leaf_position = self.leaf_positions[leaf_key]
 	if leaf_position and leaf_position.y >= 0 and leaf_position.y + leaf_position.height <= self.view_height then return end
 	local index = self.viewed_document:find_leaf_index(leaf_key)
@@ -559,6 +565,20 @@ local SELECTION_DIRECTIONS_BY_KEY = { left = "before", right = "after", up = "ab
 
 -- Returns the same element each time for the same arguments. Its content updates by itself.
 -- fits_content: the element is no higher than its content.
+-- Lays out all leaves, for a document that doesn't scroll by itself.
+local function place_all_leaves(observed_items, available_space)
+	--: is(observed_items, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
+	--: returns(Number, Number)
+	local y = 0
+	for i = 1, observed_items.count do
+		local child = observed_items.get_child(i)
+		local _, height = child:measure(available_space.width, nil)
+		child:set_position(0, y)
+		y = y + height
+	end
+	return 1, 0
+end
+
 function ScrollableDocument:create_element(key, fits_content)
 	--: is(key, String); is(fits_content, Boolean)
 	--: returns(elements.Element)
@@ -571,7 +591,7 @@ function ScrollableDocument:create_element(key, fits_content)
 	-- Records the position of each visible leaf, for selections across leaves.
 	local leaf_list_layout = { place_visible_items = function(items, available_space, index, offset)
 		--: is(items, elements.LayoutChildren); is(available_space, elements.AvailableSpace); is(index, Number); is(offset, Number)
-		self.leaf_positions, self.view_height = {}, available_space.height or 0
+		self.leaf_positions, self.view_height = {}, options.scroll_to_leaf_in_outer_view and huge or available_space.height or 0
 		local leaf_keys = viewed_document:list_leaf_keys()
 		local observed_items = { count = items.count, get_child = function(i)
 			--: is(i, Number)
@@ -582,6 +602,7 @@ function ScrollableDocument:create_element(key, fits_content)
 			return observe_child(child, leaf_position)
 		end }
 		--: is(observed_items, elements.LayoutChildren)
+		if options.scroll_to_leaf_in_outer_view then return place_all_leaves(observed_items, available_space) end
 		return layout_functions.scrolling_list_layout.place_visible_items(observed_items, available_space, index, offset)
 	end, find_item_delta_for_key = function() return nil end }
 	--: is(leaf_list_layout, elements.ScrollingLayout)
@@ -589,6 +610,15 @@ function ScrollableDocument:create_element(key, fits_content)
 		measure_intrinsic_widths = function() return 0, 600 end,
 		place_children = function(children, available_space)
 			--: is(children, elements.LayoutChildren); is(available_space, elements.AvailableSpace)
+			if options.scroll_to_leaf_in_outer_view then
+				local unlimited_viewport = { width = available_space.width, height = 0, screen_width = 0, screen_height = 0, device_pixel_ratio = 1 } --: is(unlimited_viewport, document_view.Viewport)
+				viewed_document:set_viewport(unlimited_viewport)
+				local _, content_height = children.get_child(2):measure(available_space.width, nil)
+				children.get_child(2):set_position(0, 0)
+				children.get_child(1):measure(available_space.width, content_height)
+				children.get_child(1):set_position(0, 0)
+				return available_space.width, content_height
+			end
 			local screen = options.get_screen()
 			local viewport = { width = available_space.width, height = available_space.height or 0, screen_width = screen.width, screen_height = screen.height, device_pixel_ratio = screen.device_pixel_ratio } --: is(viewport, document_view.Viewport)
 			viewed_document:set_viewport(viewport)
@@ -624,7 +654,7 @@ function ScrollableDocument:create_element(key, fits_content)
 			end
 			local direction = event.is_shift_pressed and SELECTION_DIRECTIONS_BY_KEY[event.key_name or ""]
 			if direction then return move_selection_focus(self, direction) end
-			if event.key_name == "home" or event.key_name == "end" then
+			if not options.scroll_to_leaf_in_outer_view and (event.key_name == "home" or event.key_name == "end") then
 				local leaf_count = #viewed_document:list_leaf_keys()
 				if event.key_name == "home" then set_scroll_anchor(self, nil, 1, 0) else set_scroll_anchor(self, viewed_document:list_leaf_keys()[leaf_count], max(1, leaf_count), -huge) end
 				return true

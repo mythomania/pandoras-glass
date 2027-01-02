@@ -8,7 +8,6 @@ local files = require("files.file")
 local formats = require("pdog.document_formats")
 local formatted = require("pdog.formatted_document_types")
 local zips = require("files.formats.zip")
-local from_document = require("pages.from_document")
 local html = require("pages.html")
 local in_memory = require("files.memory_file")
 local links = require("pdog.link_targets")
@@ -21,6 +20,7 @@ local results = require("results")
 local text_files = require("pdog.text_files")
 local tree = require("pages.dom_tree")
 local way = require("pdog.viewer")
+--: local document_page_converter = require("pages.document_page_converter")
 
 
 local Web = {} --: is_interface(Web)
@@ -38,8 +38,9 @@ function Web.allow(document_file_path, on_pictures_allowed)
 end
 --: Held = { format = String, file = files.File, changed = Optional(Number), size = Optional(Number), document = documents.Document }
 --: extends(zips.ZipFormatDependencies, results.EventLoop)
---: Options = { tools = zips.ZipFormatDependencies, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }
+--: Options = { document_readers_by_format_id = Map(String, formats.DocumentReaderWithFormat), document_page_converter = document_page_converter.DocumentPageConverter, tools = zips.ZipFormatDependencies, path_of = Function({ files.File }, { Optional(String) }), web = Optional(Web), can_change = Boolean }
 --: is_data_type(Options)
+--: extends(Options, formats.DocumentDisplayDependencies)
 
 -- In bytes. Nothing else is done meanwhile, which is about a second here.
 local LONGEST = 4 * 2 ^ 20
@@ -48,8 +49,10 @@ local LONGEST_PACKED = 64 * 2 ^ 20
 local CHAT = "sillytavern_chat"
 
 
-local function sheet()
-	local css = from_document.create_style_sheet({ text_color = "inherit", secondary_text_color = "var(--pale)", background_color = "none", raised_background_color = "var(--raised)", border_color = "var(--line)", accent_color = "var(--accent)", font_size_px = 16, font_families = "FONT", code_font_size_ratio = 0.9, monospace_font_families = "var(--code-font, ui-monospace, monospace)",
+local function sheet(converter)
+	--: is(converter, document_page_converter.DocumentPageConverter)
+	--: returns(String)
+	local css = converter.create_document_css({ text_color = "inherit", secondary_text_color = "var(--pale)", background_color = "none", raised_background_color = "var(--raised)", border_color = "var(--line)", accent_color = "var(--accent)", font_size_px = 16, font_families = "FONT", code_font_size_ratio = 0.9, monospace_font_families = "var(--code-font, ui-monospace, monospace)",
 		string_color = "inherit", number_color = "inherit", comment_color = "inherit", name_color = "inherit", insertion_color = "transparent", deletion_color = "transparent", comment_highlight_color = "transparent" })
 	return (css:gsub("html {[^}]*}", ":host { line-height: 1.5 }", 1):gsub("\nbody {", "\n.body {", 1))
 end
@@ -66,7 +69,8 @@ end
 return function(o)
 	--: is(o, Options)
 	local tools, web = o.tools, o.web
-	local readers, css = formats.readers(tools), sheet()
+	local readers, converter = o.document_readers_by_format_id, o.document_page_converter
+	local css = sheet(converter)
 	-- The last archive that was read, for the pictures in it.
 	local held = nil --: is(held, Optional(Held))
 	local function path_of(file)
@@ -91,7 +95,7 @@ return function(o)
 		if (file.size_bytes or 0) > LONGEST_PACKED then return fail(told, TOO_LARGE) end
 		steps.set_current_operation(file.read(function(content)
 			if content.discriminator ~= "done" then return told(content) end
-			steps.set_current_operation(one.reader.read_document({ content = content.value, format = one.format }, function(result)
+			steps.set_current_operation(one.reader_for_document_format.read_document({ content = content.value, format = one.document_format }, function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				if is_kept then held = { format = format, file = file, changed = file.changed_at_unix_seconds, size = file.size_bytes, document = result.value.value } end
 				told(results.success(result.value.value))
@@ -101,21 +105,21 @@ return function(o)
 	end
 	-- found(body, sources, document)
 	local function rendered_of(text, format, file, instead, told, found)
-		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(from_document.GetImageReplacement)); is(told, Function({ results.ErrorResult }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.DocumentBlock), documents.Document }, {}))
+		--: is(text, String); is(format, String); is(file, Optional(files.File)); is(instead, Optional(document_page_converter.GetImageReplacement)); is(told, Function({ results.ErrorResult }, {})); is(found, Function({ tree.Element, Map(tree.Element, documents.DocumentBlock), documents.Document }, {}))
 		--: returns(results.Operation)
 		local one = readers[format]
 		if #text > LONGEST then return fail(told, TOO_LARGE) end
 		local function render(document)
 			--: is(document, documents.Document)
 			--: returns()
-			local page, sources = from_document.create_page(document, { get_syntax_tree = function() return nil end, get_image_replacement = instead })
+			local page, sources = converter.convert_document_to_page(document, { get_syntax_tree = function() return nil end, get_image_replacement = instead })
 			local body = tree.list_descendant_elements_by_name(page.root, "body")[1]
 			if not body then return told(results.failed("It's empty.")) end
 			found(body, sources, document)
 		end
 		if file and formatted.PACKED[format] then return read_packed(file, format, true, function(result) if result.discriminator == "done" then render(result.value) else told(result) end end) end
 		if not one then return fail(told, UNKNOWN) end
-		return one.reader.read_document({ content = text, format = one.format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end)
+		return one.reader_for_document_format.read_document({ content = text, format = one.document_format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end)
 	end
 	-- A list or a quote has no text itself, but what is in it has.
 	local function first_text(element, sources)
@@ -131,7 +135,7 @@ return function(o)
 		end
 		return nil
 	end
-	-- body: of from_document. Gives what goes to the other device.
+	-- body: of a page from the converter. Gives what goes to the other device.
 	local function handed_out(body, after)
 		--: is(body, tree.Element); is(after, Optional(String))
 		--: returns(rendered_texts.Rendered)
@@ -150,10 +154,10 @@ return function(o)
 			local remote = links.loaded(address)
 			if not remote or not web or what.is_once or web.may(path, remote) then return nil end
 			local offer = links.offer(remote)
-			local own = { label = offer.label, target_url = o.can_change and offer.target_url or nil } --: is(own, Optional(from_document.ImageReplacementLink))
+			local own = { label = offer.label, target_url = o.can_change and offer.target_url or nil } --: is(own, Optional(document_page_converter.ImageReplacementLink))
 			return own
 		end
-		--: is(instead, from_document.GetImageReplacement)
+		--: is(instead, document_page_converter.GetImageReplacement)
 		local file = what.file
 		if what.format == CHAT and file then
 			local steps = results.create_operation_sequence()
@@ -170,7 +174,7 @@ return function(o)
 		local function render(document)
 			--: is(document, documents.Document)
 			--: returns()
-			local body = tree.list_descendant_elements_by_name(from_document.create_page(formats.beginning(document), { get_syntax_tree = function() return nil end, get_image_replacement = nil }).root, "body")[1]
+			local body = tree.list_descendant_elements_by_name(converter.convert_document_to_page(formats.beginning(document), { get_syntax_tree = function() return nil end, get_image_replacement = nil }).root, "body")[1]
 			if not body or #document.blocks == 0 then return told(results.failed("It's empty.")) end
 			for _, element in ipairs(tree.list_descendant_elements_by_name(body, "img")) do
 				local alt = element.attributes.alt
@@ -185,7 +189,7 @@ return function(o)
 				if not recognized.is(begins.value, CHAT) then return told(results.failed("It isn't a chat.")) end
 				steps.set_current_operation(chat_pieces.read(file, nil, function(piece)
 					if piece.discriminator ~= "done" then return told(piece) end
-					steps.set_current_operation(one.reader.read_document({ content = piece.value.markdown, format = one.format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end))
+					steps.set_current_operation(one.reader_for_document_format.read_document({ content = piece.value.markdown, format = one.document_format }, function(result) if result.discriminator == "done" then render(result.value.value) else told(result) end end))
 				end))
 			end))
 			return steps.operation
@@ -198,7 +202,7 @@ return function(o)
 				if part.discriminator ~= "done" then return told(part) end
 				local content = text_files.whole_letters(part.value, #part.value)
 				if not text_files.is_text(content) then return told(results.failed("Its encoding isn't UTF-8.")) end
-				steps.set_current_operation(one.reader.read_document({ content = content, format = one.format }, function(result)
+				steps.set_current_operation(one.reader_for_document_format.read_document({ content = content, format = one.document_format }, function(result)
 					if result.discriminator ~= "done" then return told(result) end
 					-- Such as a page with a long head.
 					if #result.value.value.blocks == 0 and bytes < LONGEST and #part.value == bytes then return read(LONGEST) end
