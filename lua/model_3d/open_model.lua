@@ -230,10 +230,10 @@ return function(o)
 					if camera and how.file_camera then view = cameras.view_from_camera(camera.pose, camera.field, now.bounds_min, now.bounds_max, camera.orthographic_half_height > 0 and camera.orthographic_half_height or nil) end
 					local projection = cameras.project(view, across, across, now.bounds_min, now.bounds_max)
 					projection.light, projection.smooth = how.light, how.smooth
-					now.draw(projection, across, across, function(image)
+					now.draw(projection, across, across, { needs_pixel_image = true, can_use_shared_gpu_image = false }, function(frame)
 						now.close()
 						model.close()
-						done(image)
+						done(frame and frame.pixel_image)
 					end)
 				end
 				now.subscribe_to_changes(draw)

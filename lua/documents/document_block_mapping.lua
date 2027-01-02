@@ -4,8 +4,9 @@ local documents = require("documents.document")
 
 local M = {}
 
+-- Items for which map_item returns nil are left out.
 local function map_list(items, map_item)
-	--: is(items, List(T)); is(map_item, Function({ T }, { T2 }))
+	--: is(items, List(T)); is(map_item, Function({ T }, { Optional(T2) }))
 	--: returns(List(T2))
 	local mapped_items = {}
 	--: is(mapped_items, List(T2))
@@ -13,9 +14,10 @@ local function map_list(items, map_item)
 	return mapped_items
 end
 
+-- A mark for which map_inline_mark returns nil is removed, but not its text.
 -- The result is a new table, so a Document's functions that take one of its blocks, such as those of a DocumentWriter, don't accept it.
 function M.map_document_block(block, map_inner_block, map_inline_mark)
-	--: is(block, documents.BuiltInDocumentBlock(B, K)); is(map_inner_block, Function({ B }, { B2 })); is(map_inline_mark, Function({ K }, { K2 }))
+	--: is(block, documents.BuiltInDocumentBlock(B, K)); is(map_inner_block, Function({ B }, { B2 })); is(map_inline_mark, Function({ K }, { Optional(K2) }))
 	--: returns(documents.BuiltInDocumentBlock(B2, K2))
 	if block.discriminator == "paragraph" then return { discriminator = "paragraph", text = block.text, marks = map_list(block.marks, map_inline_mark) }
 	elseif block.discriminator == "heading" then return { discriminator = "heading", text = block.text, marks = map_list(block.marks, map_inline_mark), level = block.level, name = block.name }
@@ -46,6 +48,27 @@ function M.map_inline_mark(mark, get_link_destination, map_inner_block)
 	if mark.discriminator == "link" then return { discriminator = "link", start_byte = mark.start_byte, end_byte = mark.end_byte, destination = get_link_destination(mark), title = mark.title }
 	elseif mark.discriminator == "footnote" then return { discriminator = "footnote", start_byte = mark.start_byte, end_byte = mark.end_byte, blocks = map_list(mark.blocks, map_inner_block) }
 	else return mark end
+end
+
+-- Copies blocks with everything in them, including footnotes. Both functions get a block or a mark after its content was replaced. A mark for
+-- which replace_inline_mark returns nil is removed, but not its text. All marks except footnotes are the tables from the original blocks.
+-- This supports the built-in kinds. For others, write the same function with the two functions above.
+function M.replace_document_blocks_and_inline_marks(blocks, replace_document_block, replace_inline_mark)
+	--: is(blocks, List(documents.DocumentBlockWithDestination(D)))
+	--: is(replace_document_block, Function({ documents.DocumentBlockWithDestination(D2) }, { documents.DocumentBlockWithDestination(D2) }))
+	--: is(replace_inline_mark, Function({ documents.BuiltInInlineMark(D, documents.DocumentBlockWithDestination(D2)) }, { Optional(documents.InlineMarkWithDestination(D2)) }))
+	--: returns(List(documents.DocumentBlockWithDestination(D2)))
+	local function replace_inner_block(block)
+		--: is(block, documents.DocumentBlockWithDestination(D))
+		--: returns(documents.DocumentBlockWithDestination(D2))
+		return replace_document_block(M.map_document_block(block, replace_inner_block, function(mark)
+			--: is(mark, documents.InlineMarkWithDestination(D))
+			--: returns(Optional(documents.InlineMarkWithDestination(D2)))
+			if mark.discriminator == "footnote" then return replace_inline_mark({ discriminator = "footnote", start_byte = mark.start_byte, end_byte = mark.end_byte, blocks = map_list(mark.blocks, replace_inner_block) }) end
+			return replace_inline_mark(mark)
+		end))
+	end
+	return map_list(blocks, replace_inner_block)
 end
 
 return M

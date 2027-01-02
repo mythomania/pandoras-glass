@@ -1,11 +1,13 @@
 -- A Drawer (model_3d.drawing) that draws on the GPU, with the shaders for triangles (gpu.triangle_pipeline): the scene's
--- buffers go to the GPU once, as records (model_3d.gpu_scene), and each frame is one order whose pixels are read back.
+-- buffers go to the GPU once, as records (model_3d.gpu_scene), and each frame is one order or several. The last one copies the frame
+-- into an image that the process which draws the windows can read, or the frame's pixels are read back.
 --
 --   card_drawer({ memory, card, wake, now_ms, most_bytes, longest_ms }) -> a Drawer
 --     card: writer() -> where the next order for the GPU process is written (model_3d.card_writer), or nil while there
 --       is no such process. A new process has a new one, and knows nothing of what the old one was sent.
 --       send(pixels, done): sends what was written. pixels: how many pixels the order reads back, or nil.
---       done(is_done, those pixels)
+--       done(is_done, those pixels), in the order in which they were sent
+--       create_image_pool_for_model_frames(): for the frames of one scene
 --     wake(f, at): calls f at this time (ms, as now_ms), after what else is waiting. most_bytes(): of geometry on the GPU. longest_ms(): a frame that isn't done after this is given up
 --
 -- The bytes that go to the GPU are a copy that nobody else can change, and only what scene.check_primitive found
@@ -13,6 +15,7 @@
 local cameras = require("model_3d.camera")
 local checking = require("model_3d.checking")
 local drawing = require("model_3d.drawing")
+local externally_rendered_images = require("draw.externally_rendered_image")
 local folds = require("model_3d.scene_normalization")
 local memories = require("bind.memory")
 local on_card = require("model_3d.gpu_scene")
@@ -21,10 +24,20 @@ local pieces = require("model_3d.frame_batches")
 local pixel_images = require("draw.pixel_image")
 local scenes = require("model_3d.scene")
 local smaller = require("model_3d.texture_downscaling")
+local shared_gpu_images = require("draw.shared_gpu_image")
 local solid = require("gpu.triangle_pipeline")
 local writers = require("model_3d.card_writer")
 
 --: extends(on_card.Draw, pieces.Drawn)
+local SharedGpuImagePool = {} --: is_interface(SharedGpuImagePool)
+-- Returns an image of this size that nothing uses, with a reference that the caller has to remove, or nil if there is none now.
+function SharedGpuImagePool.take_unused_image(width_px, height_px)
+	--: is(width_px, Number); is(height_px, Number)
+	--: returns(Optional(shared_gpu_images.SharedGpuImage))
+end
+function SharedGpuImagePool.release_images()
+	--: returns()
+end
 local Card = {} --: is_interface(Card)
 function Card.writer()
 	--: returns(Optional(writers.Writer))
@@ -33,6 +46,9 @@ function Card.submit_commands(read_back_pixel_count, on_commands_finished)
 	--: is(read_back_pixel_count, Optional(Number))
 	--: is(on_commands_finished, Function({ Boolean, Optional(memories.UInt32s) }, {}))
 	--: returns()
+end
+function Card.create_image_pool_for_model_frames()
+	--: returns(SharedGpuImagePool)
 end
 --: Options = { memory = memories.Memory, card = Card, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
 --:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }) }
@@ -53,6 +69,9 @@ local MOST_ENLARGED = 2 ^ 25
 local PIECE_MS, GROWS = 50, 4
 -- How many boxes of triangles are looked at before others get their turn.
 local BOXES = 8192
+-- How many orders of a frame are sent before the first of them is done, where the costs are strict, so that the GPU doesn't wait for the app between two
+-- orders. The GPU process still gives the GPU only one of them at a time, so none can take longer than before.
+local MAX_ORDERS_IN_FLIGHT = 2
 -- Toward the light, and how strong it and the light from everywhere are (gpu.triangle_pipeline's reals).
 local LIGHT, LIGHT_MUCH, ABOVE, BELOW = { -0.371, 0.743, 0.557 }, 0.8, 0.35, 0.15
 
@@ -80,7 +99,7 @@ return function(o)
 		local words = o.memory.UInt32s(layout.words)
 		local bytes, views = words:bytes(), {}
 		--: is(views, Map(Number, memories.View))
-		local lacks, is_closed = {}, false
+		local lacks, is_closed, shared_gpu_image_pool = {}, false, o.card.create_image_pool_for_model_frames()
 		--: is(lacks, List(scenes.SceneWarning))
 		for _, lack in ipairs(scene.lacks) do lacks[#lacks + 1] = lack end
 		local function lack(kind, text, details)
@@ -132,16 +151,18 @@ return function(o)
 
 		-- following: what an order may count now where nothing is strict.
 		local following = solid.ON_CARD
-		local function draw_since(projection, w, h, done, since)
-			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
-			--: is(done, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {})); is(since, Number)
+		local function draw_since(projection, w, h, frame_outputs, done, since)
+			--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(frame_outputs, drawing.FrameOutputs)
+			--: is(done, drawing.FrameCallback); is(since, Number)
 			--: returns()
 			local own = o.card.writer()
 			if is_closed then return done(nil, nil) end
 			if not own then
 				if o.now_ms() - since > STARTS_MS then return done(nil, "no GPU can draw it") end
-				return o.schedule(function() draw_since(projection, w, h, done, since) end, o.now_ms() + LOOKS_MS)
+				return o.schedule(function() draw_since(projection, w, h, frame_outputs, done, since) end, o.now_ms() + LOOKS_MS)
 			end
+			-- Whether only drawing counts for how long this frame takes, and not uploading data or creating images.
+			local is_draw_duration_representative = own == process and is_sent and is_pictured
 			if own ~= process then
 				for _, known in pairs(pictures) do known.id = 0 end
 				process, is_sent, is_pictured, records, picture, small = own, false, false, 0, 0, 0
@@ -162,6 +183,7 @@ return function(o)
 				if picture ~= 0 then orders.code.gone(own.steps, picture) end
 				picture, picture_w, picture_h = own:new_id(), wide, high
 				orders.code.picture(own.steps, picture, "solid", wide, high)
+				is_draw_duration_representative = false
 			end
 			if small ~= 0 and (by == 1 or w ~= small_w or h ~= small_h) then
 				orders.code.gone(own.steps, small)
@@ -170,6 +192,7 @@ return function(o)
 			if by > 1 and small == 0 then
 				small, small_w, small_h = own:new_id(), w, h
 				orders.code.picture(own.steps, small, "color", w, h)
+				is_draw_duration_representative = false
 			end
 			local constants = o.memory.UInt32s(solid.CONSTANTS)
 			local reals = constants:floats()
@@ -200,78 +223,113 @@ return function(o)
 				at = at + 11 + solid.CONSTANTS
 			end
 			--: is(add, pieces.Add)
+			-- is_frame_finished: whether `done` was called, after which the answers to the other orders don't matter. write_waiting_order: writes the next order, while that waits for
+			-- one to be done.
+			local is_frame_finished, orders_in_flight, write_waiting_order = false, 0, nil --: is(write_waiting_order, Optional(Function({}, {})))
+			local function finish_frame(frame, why, frame_draw_duration_ms)
+				--: is(frame, Optional(externally_rendered_images.ExternallyRenderedFrame)); is(why, Optional(String)); is(frame_draw_duration_ms, Optional(Number))
+				--: returns()
+				is_frame_finished = true
+				done(frame, why, frame_draw_duration_ms)
+			end
+			-- Sends the commands that were written. is_last: They complete the frame, which is in `from`. Otherwise write_next_order is called, at once or when an order is done.
+			-- on_finished: Called when the commands have succeeded.
+			local function submit(now, is_last, from, write_next_order, on_finished)
+				--: is(now, writers.Writer); is(is_last, Boolean); is(from, Number); is(write_next_order, Function({}, {})); is(on_finished, Function({}, {}))
+				--: returns()
+				orders_in_flight = orders_in_flight + 1
+				local shared_gpu_image = is_last and frame_outputs.can_use_shared_gpu_image and shared_gpu_image_pool.take_unused_image(w, h) or nil
+				local needs_pixels = is_last and (frame_outputs.needs_pixel_image or not shared_gpu_image)
+				if shared_gpu_image then orders.code.copy(now.steps, from, shared_gpu_image.writing_process_image_id, 0, 0, w, h, 0, 0) end
+				if needs_pixels then orders.code.read(now.steps, from, 0, 0, w, h, 0) end
+				o.card.submit_commands(needs_pixels and w * h or nil, function(is_done, pixels)
+					orders_in_flight = orders_in_flight - 1
+					if is_frame_finished or not is_done or needs_pixels and not pixels then
+						if shared_gpu_image then shared_gpu_image:remove_reference() end
+						if is_frame_finished then return end
+						return finish_frame(nil, "the GPU returned no frame")
+					end
+					on_finished()
+					if not is_last then
+						local write_next = write_waiting_order
+						write_waiting_order = nil
+						if write_next then write_next() end
+						return
+					end
+					local pixel_image = nil --: is(pixel_image, Optional(pixel_images.PixelImage))
+					if pixels then pixel_image = { pixels = pixels, width = w, height = h } end
+					finish_frame({ pixel_image = pixel_image, shared_gpu_image = shared_gpu_image }, nil,
+						is_draw_duration_representative and o.now_ms() - began or nil)
+				end)
+				if is_last then return end
+				if orders_in_flight < (own.costs.longest > solid.ON_CARD and 1 or MAX_ORDERS_IN_FLIGHT) then o.schedule(write_next_order, 0) else write_waiting_order = write_next_order end
+			end
 			-- The rows of the small picture from `y` on, as many in an order as its time allows.
 			local function lessen(y)
 				--: is(y, Number)
 				--: returns()
 				local now = o.card.writer()
-				if is_closed then return done(nil, nil) end
-				if not now or now ~= process then return done(nil, "the GPU returned no frame") end
-				if o.now_ms() - began > o.longest_ms() then return done(nil, "rendering timed out") end
+				if is_frame_finished then return end
+				if is_closed then return finish_frame(nil, nil) end
+				if not now or now ~= process then return finish_frame(nil, "the GPU returned no frame") end
+				if o.now_ms() - began > o.longest_ms() then return finish_frame(nil, "rendering timed out") end
 				local longest = own.costs.longest
 				local rows = min(h - y, floor(longest / max(1e-9, solid.shrink_cost(own.costs, by, w, 1))))
 				while rows >= 1 and solid.shrink_cost(own.costs, by, w, rows) > longest do rows = rows - 1 end
-				if rows < 1 then return done(nil, "the GPU is too slow") end
+				if rows < 1 then return finish_frame(nil, "the GPU is too slow") end
 				-- What is written in parts is emptied as a whole first (gpu.vulkan_device).
 				if y == 0 then orders.code.draw(now.steps, small, 0, 0, w, h, true, 0, 0, {}, {}) end
 				orders.code.shrink(now.steps, picture, small, by, 0, y, w, rows)
-				local is_last = y + rows >= h
-				if is_last then orders.code.read(now.steps, small, 0, 0, w, h, 0) end
-				o.card.submit_commands(is_last and w * h or nil, function(is_done, px)
-					if not is_done or is_last and not px then return done(nil, "the GPU returned no frame") end
-					if is_last and px then return done({ pixels = px, width = w, height = h }, nil) end
-					lessen(y + rows)
-				end)
+				submit(now, y + rows >= h, small, function() lessen(y + rows) end, function() end)
 			end
 			local function piece()
 				--: returns()
 				local now = o.card.writer()
-				if is_closed then return done(nil, nil) end
-				if not now or now ~= process then return done(nil, "the GPU returned no frame") end
-				if o.now_ms() - began > o.longest_ms() then return done(nil, "rendering timed out") end
+				if is_frame_finished then return end
+				if is_closed then return finish_frame(nil, nil) end
+				if not now or now ~= process then return finish_frame(nil, "the GPU returned no frame") end
+				if o.now_ms() - began > o.longest_ms() then return finish_frame(nil, "rendering timed out") end
 				local longest = own.costs.longest
 				local most = longest > solid.ON_CARD and min(longest, following) or longest
 				local how = walk.fill(cost, most, BOXES, add)
 				if how == "more" then return o.schedule(piece, 0) end
-				if how == "stuck" then return done(nil, "the GPU is too slow") end
+				if how == "stuck" then return finish_frame(nil, "the GPU is too slow") end
 				local is_last = how == "done"
 				orders.code.solid(now.steps, picture, is_first, list)
 				local filled, sent = counted, o.now_ms()
 				list, at, counted = {}, 0, 0
-				-- reads: this order ends the picture. Otherwise the small one has orders of its own.
-				local reads = is_last
+				-- completes_frame: this order ends the picture. Otherwise the small one has orders of its own.
+				local completes_frame = is_last
 				if is_last and by > 1 then
-					reads = filled + solid.shrink_cost(own.costs, by, w, h) <= longest
-					if reads then orders.code.shrink(now.steps, picture, small, by, 0, 0, w, h) end
+					completes_frame = filled + solid.shrink_cost(own.costs, by, w, h) <= longest
+					if completes_frame then orders.code.shrink(now.steps, picture, small, by, 0, 0, w, h) end
 				end
-				if reads then orders.code.read(now.steps, by > 1 and small or picture, 0, 0, w, h, 0) end
 				is_first = false
-				o.card.submit_commands(reads and w * h or nil, function(is_done, px)
-					if not is_done or reads and not px then return done(nil, "the GPU returned no frame") end
+				submit(now, completes_frame, by > 1 and small or picture, function()
+					if is_last then lessen(0) else piece() end
+				end, function()
 					local took = max(1, o.now_ms() - sent)
 					-- An order that wasn't filled says nothing about a larger one, unless it was slow already.
 					if filled >= most / 2 or took > PIECE_MS then following = max(solid.ON_CARD, most * max(1 / GROWS, min(GROWS, PIECE_MS / took))) end
-					if reads and px then return done({ pixels = px, width = w, height = h }, nil) end
-					if is_last then return lessen(0) end
-					piece()
 				end)
 			end
 			piece()
 		end
-		local function draw(projection, w, h, done)
-			--: is(projection, cameras.Projection); is(w, Number); is(h, Number)
-			--: is(done, Function({ Optional(pixel_images.PixelImage), Optional(String) }, {}))
+		local function draw(projection, w, h, frame_outputs, done)
+			--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(frame_outputs, drawing.FrameOutputs)
+			--: is(done, drawing.FrameCallback)
 			--: returns()
 			if not (w >= 1 and h >= 1 and w * h <= MOST_PIXELS) then return done(nil, "unsupported view size") end
 			local how = pieces.check_float32_range(function(index) return draws[index] end, (on_card.folded(fold, projection.to_screen, projection.eye_position)), fold.scale)
 			if how == "large" then return done(nil, "its coordinates are too large for the GPU") end
 			if how == "small" then return done(nil, "its coordinates are too small for the GPU") end
 			if how == "far" then return done(nil, "the camera is too far away") end
-			draw_since(projection, w, h, done, o.now_ms())
+			draw_since(projection, w, h, frame_outputs, done, o.now_ms())
 		end
 
 		local function close()
 			is_closed = true
+			shared_gpu_image_pool.release_images()
 			local own = o.card.writer()
 			if own and own == process then
 				if records ~= 0 then orders.code.gone(own.steps, records) end
