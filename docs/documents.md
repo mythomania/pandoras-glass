@@ -15,11 +15,21 @@ has the reasons and limits that the code doesn't show.
 - **Conversion losses are found by reading the result again,** as converters report little: pandoc turns a citation into plain text in docx
   without a warning.
 - Our Markdown reader differs from CommonMark 0.31 on, among others: tabs right after a list or quote marker, rare HTML entity names, link
-  titles over several lines, and HTML interrupted by blank lines.
+  titles over several lines, and HTML interrupted by blank lines. Groups such as `<details>` and block quotes get the blocks between their tags, but
+  cells of an HTML table don't. An end tag only counts in an HTML block, not at the end of a paragraph. Without one, the group only has what is in
+  the HTML block with its start tag, as the rest of the document would otherwise be hidden in a `<details>`.
 - **Every output that is a tree of elements comes from the same conversion,** `documents.document_conversion`: pages, windows, formatted texts
   and the explanations in help popups. It nests overlapping marks and numbers the footnotes, and is handed one converter per kind of block and mark
   (`documents.document_block_converters`). HTML files are text with indentation, so `documents.html` has its own conversion of blocks with the
   same kinds of converters. `lua/pdog/startup/` chooses the converters. The type checker reports a missing one.
+- **Nested marks are events, not a tree.** `documents.nested_text_marks` reports each start of a mark, text and end of a mark to a
+  `MarkedTextHandler`, as SAX does to its ContentHandler. Pages and formatted texts create their nodes from that, and the writers of HTML,
+  Markdown, Org and pandoc's format write strings (`documents.nested_markup_writer`). With a tree in between, converting a paragraph with
+  formatting takes about twice as long.
+- **Code that reads or writes Markdown or Org gets a finished parser or serializer** (`documents.markdown_interfaces`,
+  `documents.org_interfaces`). A module for notes with their own syntax, such as `notes.obsidian`, exports a `MarkdownSyntax`.
+  `pdog.startup.markup_parsers_and_serializers` creates the parser and the serializer for it. The type checker can't notice if they are for
+  the syntax of another app.
 - **Other code can add kinds of blocks and marks.** The types have parameters for the blocks and marks inside, so a `OneOf` can combine the
   built-in kinds with others:
 

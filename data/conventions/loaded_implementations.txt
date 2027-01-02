@@ -330,12 +330,12 @@ lua/net/smtp.lua: lua/net/tls.lua
 lua/net/yaml.lua: lua/data/syntax_tree.lua
 lua/networks/iwd.lua: lua/services/results_from_bus_calls.lua lua/services/state_subscriptions.lua
 lua/networks/network_manager.lua: lua/services/results_from_bus_calls.lua lua/services/state_subscriptions.lua
-lua/notes/canvases.lua: lua/documents/markdown.lua lua/documents/source_mapped_document.lua lua/notes/markdown.lua
-lua/notes/checkbox_tasks.lua: lua/documents/markdown.lua lua/notes/markdown.lua
+lua/notes/canvases.lua: lua/documents/source_mapped_document.lua lua/notes/markdown.lua
+lua/notes/checkbox_tasks.lua: lua/notes/markdown.lua
 lua/notes/front_matter.lua: lua/data/syntax_tree.lua lua/data/yaml.lua
-lua/notes/id_linked_notes.lua: lua/documents/markdown.lua lua/notes/markdown.lua
-lua/notes/joplin.lua: lua/documents/markdown.lua lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
-lua/notes/logseq.lua: lua/documents/markdown.lua lua/documents/source_mapped_document.lua lua/folders/folder.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/id_linked_notes.lua: lua/notes/markdown.lua
+lua/notes/joplin.lua: lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/logseq.lua: lua/documents/source_mapped_document.lua lua/folders/folder.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
 lua/notes/markdown.lua: lua/documents/markdown.lua lua/documents/source_mapped_document.lua
 lua/notes/note_folder.lua: lua/folders/folder.lua lua/notes/notebook_implementation.lua
 lua/notes/notebook.lua: lua/search/index_source.lua lua/search/searchable.lua
@@ -343,9 +343,9 @@ lua/notes/notebook_backend.lua: lua/documents/source_mapped_document.lua lua/not
 lua/notes/notebook_implementation.lua: lua/documents/source_mapped_document.lua lua/notes/notebook.lua lua/search/index_source.lua
 lua/notes/notebook_migration.lua: lua/notes/notebook.lua
 lua/notes/notion.lua: lua/documents/markdown.lua lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
-lua/notes/obsidian.lua: lua/documents/markdown.lua lua/folders/folder.lua lua/notes/canvases.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/obsidian.lua: lua/folders/folder.lua lua/notes/canvases.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
 lua/notes/org.lua: lua/documents/org.lua lua/documents/source_mapped_document.lua lua/folders/folder.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
-lua/notes/store_notebook.lua: lua/documents/markdown.lua lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua lua/notes/obsidian.lua
+lua/notes/store_notebook.lua: lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua lua/notes/obsidian.lua
 lua/object_store/content_files.lua: lua/files/file_system.lua
 lua/object_store/open_store.lua: lua/files/file_system.lua
 lua/object_store/replace_database_file.lua: lua/files/file_system.lua
@@ -429,7 +429,7 @@ lua/pdog/model_files.lua: lua/files/file_system.lua lua/model_3d/model_reader.lu
 lua/pdog/model_views_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
 lua/pdog/navigation.lua: lua/pdog/resource_window.lua
 lua/pdog/neighbor_navigation.lua: lua/ui/toolbar.lua
-lua/pdog/note_files.lua: lua/notes/logseq.lua lua/notes/obsidian.lua lua/notes/org.lua lua/pdog/file_name_cache.lua
+lua/pdog/note_files.lua: lua/notes/logseq.lua lua/pdog/file_name_cache.lua
 lua/pdog/notes_source.lua: lua/pdog/note_files.lua lua/pdog/open_folder_search.lua lua/pdog/palette_sources.lua
 lua/pdog/notice_window.lua: lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
 lua/pdog/open_folder_search.lua: lua/files/file_search.lua lua/folders/folder.lua lua/folders/folder_index.lua lua/folders/folder_search.lua lua/folders/ignore_rules.lua lua/pdog/file_name_cache.lua lua/pdog/file_search.lua lua/search/searchable.lua

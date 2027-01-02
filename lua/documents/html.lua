@@ -5,7 +5,6 @@
 -- text with two consecutive spaces therefore fails, except in paragraphs and headings with `white-space: pre-wrap`. A DocumentWriter gives
 -- them that style if they would lose spaces otherwise, as the HTML standard recommends for editors (6.8.3).
 local document_block_converters = require("documents.document_block_converters")
-local document_content_kinds = require("documents.document_content_kinds")
 local documents = require("documents.document")
 local nested_markup = require("documents.nested_markup")
 local results = require("results")
@@ -38,7 +37,7 @@ end
 local CODE_ELEMENTS = set_from_words("code kbd samp tt")
 local HIDDEN_ELEMENTS = set_from_words("script style template head title noscript")
 local TRANSPARENT_ELEMENTS = set_from_words("html body div section article main center form fieldset hgroup search address")
-local GROUP_ROLE_BY_ELEMENT_NAME = { header = "header", footer = "footer", nav = "navigation", aside = "aside", details = "details", figure = "figure", figcaption = "caption", caption = "caption", dl = "definitions", dt = "term", dd = "definition", dialog = "dialog" }
+local GROUP_ROLE_BY_ELEMENT_NAME = { header = "header", footer = "footer", nav = "navigation", aside = "aside", details = "details", summary = "summary", figure = "figure", figcaption = "caption", caption = "caption", dl = "definitions", dt = "term", dd = "definition", dialog = "dialog" }
 --: is(GROUP_ROLE_BY_ELEMENT_NAME, Map(String, String))
 local BLOCK_ELEMENTS = set_from_words("p h1 h2 h3 h4 h5 h6 pre ul ol menu blockquote table hr")
 local UNSUPPORTED_ELEMENTS = set_from_words("object video audio iframe svg canvas input button select textarea embed progress meter")
@@ -449,9 +448,9 @@ end
 -- serialize_footnote_text: gets the number, the footnote, the indentation and a function like serialize_inner_blocks.
 --: function HtmlFootnoteSerializers(B) return { create_footnote_reference_markup = Function({ Number }, { nested_markup.MarkMarkup }), serialize_footnote_text = Function({ Number, documents.FootnoteMarkWithBlocks(B), String, Function({ List(B), String }, { String }) }, { String }) } end
 -- Everything that depends on the kinds of blocks and marks in the document.
--- create_html_mark_markup: returns nil to write the text without the mark.
---: function HtmlBlockSerialization(B, K) return { get_marked_text_range = Function({ K }, { documents.MarkedTextRange }), serialize_html_block = Function({ B, HtmlBlockContext(B, K) }, { String }), create_html_mark_markup = Function({ K, HtmlMarkContext(B) }, { Optional(nested_markup.MarkMarkup) }), footnote_serializers = HtmlFootnoteSerializers(B) } end
---: extends(HtmlBlockSerialization(B, K), document_content_kinds.MarkedTextRangeGetter(K)); is_data_type(HtmlBlockSerialization); is_data_type(HtmlMarkContext)
+-- create_html_mark_markup: returns nil to write the text without the mark. serialize_text_with_marks: see documents.nested_markup.
+--: function HtmlBlockSerialization(B, K) return { serialize_html_block = Function({ B, HtmlBlockContext(B, K) }, { String }), create_html_mark_markup = Function({ K, HtmlMarkContext(B) }, { Optional(nested_markup.MarkMarkup) }), serialize_text_with_marks = nested_markup.TextWithMarksSerializer(K), footnote_serializers = HtmlFootnoteSerializers(B) } end
+--: is_data_type(HtmlBlockSerialization); is_data_type(HtmlMarkContext)
 --: function NumberedHtmlFootnote(B) return { footnote_number = Number, footnote_mark = documents.FootnoteMarkWithBlocks(B) } end
 
 local function create_element_markup(name, attributes)
@@ -612,7 +611,7 @@ function M.serialize_blocks_as_html(blocks, html_block_serialization, first_foot
 	local function serialize_marked_text(text, marks, escape_text)
 		--: is(text, String); is(marks, List(K)); is(escape_text, Function({ String }, { String }))
 		--: returns(String)
-		return nested_markup.serialize_nested_marks_of_any_kind(text, marks, html_block_serialization.get_marked_text_range, escape_text, function(mark, marked_text)
+		return html_block_serialization.serialize_text_with_marks(text, marks, escape_text, function(mark, marked_text)
 			return html_block_serialization.create_html_mark_markup(mark, { marked_text = marked_text, get_footnote_markup = get_footnote_markup })
 		end)
 	end
@@ -684,9 +683,17 @@ function M.create_unmark_edits(parts, block, place, mark, parsed_document, keeps
 end
 
 -- Creates the DocumentSyntax for HTML. parse: Parses the parts of the document, because EPUB has several.
-function M.create_syntax(html_serializer, parse)
+local function parse(parts)
+	--: is(parts, List(String))
+	--: returns(Optional(ParsedDocument), Optional(String))
+	local parsed_document, text = source_mapped_document.create_parsed_document(), parts[1] or ""
+	local error_message = M.add_page(parsed_document, 1, text, text:find("^%s*<%?xml") ~= nil)
+	if error_message then return nil, error_message end
+	return parsed_document, nil
+end
+
+function M.create_html_document_syntax(html_serializer)
 	--: is(html_serializer, html_serializers.HtmlSerializer)
-	--: is(parse, Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }))
 	--: returns(source_mapped_document.DocumentSyntax)
 	local function serialize_without_losses(blocks, first_footnote_number)
 		--: is(blocks, List(Block)); is(first_footnote_number, Number)
@@ -746,26 +753,17 @@ function M.create_syntax(html_serializer, parse)
 	}
 end
 
-local function parse(parts)
-	--: is(parts, List(String))
-	--: returns(Optional(ParsedDocument), Optional(String))
-	local parsed_document, text = source_mapped_document.create_parsed_document(), parts[1] or ""
-	local error_message = M.add_page(parsed_document, 1, text, text:find("^%s*<%?xml") ~= nil)
-	if error_message then return nil, error_message end
-	return parsed_document, nil
-end
-
-function M.create_reader(html_serializer, event_loop)
-	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
+function M.create_reader(html_document_syntax, event_loop)
+	--: is(html_document_syntax, source_mapped_document.DocumentSyntax); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local syntax, data_losses = M.create_syntax(html_serializer, parse), {}
+		local data_losses = {}
 		--: is(data_losses, List(results.DataLoss))
-		local parsed_document, error_message = syntax.parse({ serialized_document.content })
+		local parsed_document, error_message = html_document_syntax.parse({ serialized_document.content })
 		if not parsed_document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
-		return results.deliver_later(event_loop, callback, results.success_with_data_losses(source_mapped_document.create_document(event_loop, M.FORMAT, syntax, { content = serialized_document.content, part_texts = { serialized_document.content }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function(document, new_parsed_document) document.link_targets = source_mapped_document.find_link_targets(new_parsed_document, source_mapped_document.resolve_fragment) end, is_text = true }), data_losses))
+		return results.deliver_later(event_loop, callback, results.success_with_data_losses(source_mapped_document.create_document(event_loop, M.FORMAT, html_document_syntax, { content = serialized_document.content, part_texts = { serialized_document.content }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function(document, new_parsed_document) document.link_targets = source_mapped_document.find_link_targets(new_parsed_document, source_mapped_document.resolve_fragment) end, is_text = true }), data_losses))
 	end }
 end
 

@@ -1,21 +1,18 @@
 -- Notes in our own store (object_store.store, docs/store.md): each is a thing, and so is each property, tag and file, so that all else that is in the store can lead to them and say something about them.
 --
---   own.open({ tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Somebody else has to call its manager's process_pending_work (object_store.open_store)
---   own.TEXTS: how a text there is written, for others who keep the same: parts and own signs of documents.markdown, and take_tag
+--   own.open({ markdown_parser, markdown_serializer, tools, clock, name, store }) -> a notebook.Notebook. store: of one author, whom the changes are by. Somebody else has to call its manager's process_pending_work (object_store.open_store)
 --
 -- A note: kind "note", title, text; day: "2026-12-26" for the note of a day, which has the same id wherever it's made. The text is Markdown, with these beside what documents.markdown knows:
 --   [text](note:ID#^name), ![](file:ID): a link by the id of the thing; with "!" it's seen there. [text](title:Name): to a note that isn't there yet
 --   " ^name" at the end of a paragraph, an item or a heading: what a link calls it. #tag, ==highlighted==, %%a comment%%
 -- "tagged" links it to its tags, things of the kind "tag" as collections.store_collection has them. Any other property is a part of it (`of`), of the kind "property" with name, and text, number, flag or time.
 -- A file: kind "file" with title and content. Titles needn't be different, and all of it can be taken back in the store as well.
-local html_serializers = require("documents.html_serializer")
-local boxes = require("notes.checkbox_tasks")
+local markdown_interfaces = require("documents.markdown_interfaces")
 local by_id = require("notes.id_linked_notes")
 local day_names = require("notes.day_names")
 local header = require("notes.header")
 local keepings = require("notes.notebook_backend")
 local kept = require("notes.notebook_implementation")
-local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local obsidian = require("notes.obsidian")
@@ -28,9 +25,9 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Write = keepings.Write
---: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, store = stores.Store }
---: extends(Options, html_serializers.HtmlSerializerDependency)
---: Texts = { parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = boxes.Take }
+-- markdown_parser, markdown_serializer: For the syntax M.STORED_NOTES_MARKDOWN_SYNTAX.
+--: Options = { markdown_parser = markdown_interfaces.MarkdownParser, markdown_serializer = markdown_interfaces.MarkdownSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, store = stores.Store }
+--: extends(Options, markdown_interfaces.MarkdownParserAndSerializer)
 
 -- How long until it's asked again whether a list is done, as docs/store.md says; and whether anybody has changed something.
 local AGAIN_MS, LOOK_MS = 20, 500
@@ -40,7 +37,7 @@ local PIECE = 65536
 local CHANGED, GONE = "it has changed since it was loaded", "it no longer exists"
 local TAG = property.names.tag
 
-M.TEXTS = { parts = noted.create_syntax_rules({ noted.comment_block }, { noted.block_name, noted.highlight("=="), noted.comment, noted.tag(obsidian.take_tag) }, obsidian.OWN, true), own = obsidian.OWN, take_tag = obsidian.take_tag } --: is(M.TEXTS, Texts)
+M.STORED_NOTES_MARKDOWN_SYNTAX = noted.create_syntax_rules({ noted.comment_block }, { noted.block_name, noted.highlight("=="), noted.comment, noted.tag(obsidian.take_tag) }, obsidian.OWN, true)
 
 local function key_of(address)
 	--: is(address, String)
@@ -327,7 +324,7 @@ function M.open(options)
 		local title = address:match("^title:(.+)$")
 		return title and noted.decoded(title)
 	end } --: is(scheme, by_id.Scheme)
-	return kept({ tools = tools, name = options.name, keeping = keeping, notation = by_id.notation({ html_serializer = options.html_serializer, tools = tools, clock = options.clock, scheme = scheme, parts = M.TEXTS.parts, own = M.TEXTS.own, take_tag = M.TEXTS.take_tag, headings = nil, has_parts = true, can_have = function() return nil end, only_one = {}, always = {}, shows_notes = true, has_days = true, to_dos = false }), unfinished = nil })
+	return kept({ tools = tools, name = options.name, keeping = keeping, notation = by_id.notation({ markdown_parser = options.markdown_parser, markdown_serializer = options.markdown_serializer, clock = options.clock, scheme = scheme, take_tag = obsidian.take_tag, headings = nil, has_parts = true, can_have = function() return nil end, only_one = {}, always = {}, shows_notes = true, has_days = true, to_dos = false }), unfinished = nil })
 end
 
 return M

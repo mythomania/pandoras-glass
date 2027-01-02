@@ -24,30 +24,64 @@ local M = {}
 local ELEMENTS_BY_TEXT_STYLE = { emphasized = "em", strong = "strong", struck = "s", underlined = "u", raised = "sup", lowered = "sub", highlighted = "mark" }
 --: is(ELEMENTS_BY_TEXT_STYLE, Map(String, String))
 
--- Returns no element for a mark without text. The note is a text after the last piece of the mark, for what HTML can't express.
-local function create_mark_nodes(tag, attributes, mark_context, note)
-	--: is(tag, String); is(attributes, List(markup.Attribute)); is(mark_context, document_conversion.MarkPieceConversionContext(B, HtmlNode)); is(note, Optional(String))
-	--: returns(List(HtmlNode))
-	local nodes, piece_nodes = {}, mark_context.convert_piece_content()
-	--: is(nodes, List(HtmlNode))
-	if #piece_nodes > 0 then nodes[1] = markup.create_element(tag, attributes, piece_nodes) end
-	if note and mark_context.is_last_piece then nodes[#nodes + 1] = markup.create_text_node(" [" .. note .. "]") end
-	return nodes
+-- marked_text_nodes: the list of the child nodes of mark_node to which the marked text is added, or nil if the node replaces that text.
+-- note_after_mark: a text after the last piece of the mark, for what HTML can't express.
+--: FormattedTextMarkMarkup = { mark_node = HtmlNode, marked_text_nodes = Optional(List(HtmlNode)), note_after_mark = Optional(String) }
+
+local function create_mark_element(tag, attributes, note_after_mark)
+	--: is(tag, String); is(attributes, List(markup.Attribute)); is(note_after_mark, Optional(String))
+	--: returns(FormattedTextMarkMarkup)
+	local marked_text_nodes = {} --: is(marked_text_nodes, List(HtmlNode))
+	return { mark_node = markup.create_element(tag, attributes, marked_text_nodes), marked_text_nodes = marked_text_nodes, note_after_mark = note_after_mark }
+end
+
+local function create_mark_replacement(replacement_node)
+	--: is(replacement_node, HtmlNode)
+	--: returns(FormattedTextMarkMarkup)
+	return { mark_node = replacement_node, marked_text_nodes = nil, note_after_mark = nil }
+end
+
+-- Adds the nodes of a marked text to the list. A mark without text gets no element. create_mark_markup: called for each piece of a mark.
+function M.create_formatted_text_marked_text_handler(text_nodes, convert_text_segment, create_mark_markup)
+	--: is(text_nodes, List(HtmlNode)); is(convert_text_segment, Function({ String, Number }, { List(HtmlNode) })); is(create_mark_markup, Function({ K }, { FormattedTextMarkMarkup }))
+	--: returns(nested_text_marks.MarkedTextHandler(K))
+	local open_marks = {} --: is(open_marks, List(FormattedTextMarkMarkup))
+	local function add_node(node)
+		--: is(node, HtmlNode)
+		--: returns()
+		local innermost_mark = open_marks[#open_marks]
+		local sibling_nodes = innermost_mark and innermost_mark.marked_text_nodes or text_nodes
+		sibling_nodes[#sibling_nodes + 1] = node
+	end
+	return {
+		start_inline_mark_piece = function(mark) open_marks[#open_marks + 1] = create_mark_markup(mark) end,
+		add_text_segment = function(segment_text, segment_start_byte)
+			for _, node in ipairs(convert_text_segment(segment_text, segment_start_byte)) do add_node(node) end
+		end,
+		end_inline_mark_piece = function(_, is_first_piece_of_mark, is_last_piece_of_mark)
+			local ended_mark = table.remove(open_marks)
+			if not ended_mark then return end
+			local marked_text_nodes, note = ended_mark.marked_text_nodes, ended_mark.note_after_mark
+			local has_content = not marked_text_nodes or #marked_text_nodes > 0
+			if has_content then add_node(ended_mark.mark_node) end
+			if note and is_last_piece_of_mark and (has_content or is_first_piece_of_mark) then add_node(markup.create_text_node(" [" .. note .. "]")) end
+		end,
+	}
 end
 
 -- get_link_url: returns the value of href.
 function M.create_formatted_text_mark_converters(formatted_text_id, get_link_url, create_image_node)
 	--: is(formatted_text_id, String); is(get_link_url, Function({ documents.LinkMarkWithDestination(D) }, { String })); is(create_image_node, markup.CreateImageNode)
-	--: returns(document_block_converters.InlineMarkConverters(D, B, document_conversion.MarkPieceConversionContext(B, HtmlNode), List(HtmlNode)))
+	--: returns(document_block_converters.InlineMarkConverters(D, B, document_conversion.MarkConversionContext(B, HtmlNode), FormattedTextMarkMarkup))
 	return {
-		convert_style_mark = function(mark, context) return create_mark_nodes(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span", {}, context, nil) end,
-		convert_code_mark = function(_, context) return create_mark_nodes("code", {}, context, nil) end,
-		convert_link_mark = function(mark, context) return create_mark_nodes("a", markup.create_attribute_list():add("href", get_link_url(mark)):add("title", mark.title).list, context, nil) end,
-		convert_image_mark = function(mark, context) return { create_image_node(mark.destination, context.get_marked_text(), mark.title) } end,
-		convert_formula_mark = function(mark) return { markup.create_element("code", {}, { markup.create_text_node("[formula: " .. mark.source .. "]") }) } end,
+		convert_style_mark = function(mark, context) return create_mark_element(ELEMENTS_BY_TEXT_STYLE[mark.text_style] or "span", {}, nil) end,
+		convert_code_mark = function(_, context) return create_mark_element("code", {}, nil) end,
+		convert_link_mark = function(mark, context) return create_mark_element("a", markup.create_attribute_list():add("href", get_link_url(mark)):add("title", mark.title).list, nil) end,
+		convert_image_mark = function(mark, context) return create_mark_replacement((create_image_node(mark.destination, context.get_marked_text(mark), mark.title))) end,
+		convert_formula_mark = function(mark) return create_mark_replacement((markup.create_element("code", {}, { markup.create_text_node("[formula: " .. mark.source .. "]") }))) end,
 		convert_footnote_mark = function(mark, context)
 			local footnote_number = ("%d"):format(context.get_footnote_number(mark))
-			return { markup.create_element("sup", {}, { markup.create_element("a", { { "href", "#" .. formatted_text_id .. "//note-" .. footnote_number }, { "id", formatted_text_id .. "//note-back-" .. footnote_number }, { "role", "doc-noteref" } }, { markup.create_text_node(footnote_number) }) }) }
+			return create_mark_replacement((markup.create_element("sup", {}, { markup.create_element("a", { { "href", "#" .. formatted_text_id .. "//note-" .. footnote_number }, { "id", formatted_text_id .. "//note-back-" .. footnote_number }, { "role", "doc-noteref" } }, { markup.create_text_node(footnote_number) }) })))
 		end,
 		convert_citation_mark = function(mark)
 			local citation_texts = {}
@@ -55,35 +89,34 @@ function M.create_formatted_text_mark_converters(formatted_text_id, get_link_url
 			for i, cited_source in ipairs(mark.cited_sources) do
 				citation_texts[i] = (cited_source.prefix ~= "" and cited_source.prefix .. " " or "") .. cited_source.key .. (cited_source.suffix ~= "" and " " .. cited_source.suffix or "")
 			end
-			return { markup.create_text_node("[" .. table.concat(citation_texts, "; ") .. "]") }
+			return create_mark_replacement((markup.create_text_node("[" .. table.concat(citation_texts, "; ") .. "]")))
 		end,
-		convert_insertion_mark = function(_, context) return create_mark_nodes("ins", {}, context, nil) end,
-		convert_deletion_mark = function(_, context) return create_mark_nodes("del", {}, context, nil) end,
-		convert_comment_mark = function(mark, context) return create_mark_nodes("span", {}, context, "comment: " .. mark.text) end,
-		convert_tag_mark = function(_, context) return create_mark_nodes("span", {}, context, nil) end,
-		convert_embed_mark = function(mark, context) return create_mark_nodes("span", {}, context, "embedded: " .. mark.destination) end,
-		convert_placeholder_mark = function(_, context) return create_mark_nodes("span", {}, context, nil) end,
-		convert_unknown_mark = function(mark, context) return create_mark_nodes("span", {}, context, mark.description) end,
+		convert_insertion_mark = function(_, context) return create_mark_element("ins", {}, nil) end,
+		convert_deletion_mark = function(_, context) return create_mark_element("del", {}, nil) end,
+		convert_comment_mark = function(mark, context) return create_mark_element("span", {}, "comment: " .. mark.text) end,
+		convert_tag_mark = function(_, context) return create_mark_element("span", {}, nil) end,
+		convert_embed_mark = function(mark, context) return create_mark_element("span", {}, "embedded: " .. mark.destination) end,
+		convert_placeholder_mark = function(_, context) return create_mark_element("span", {}, nil) end,
+		convert_unknown_mark = function(mark, context) return create_mark_element("span", {}, mark.description) end,
 	}
 end
 
-local function create_unmarked_text_nodes(unmarked_piece)
-	--: is(unmarked_piece, nested_text_marks.UnmarkedTextPiece)
+local function create_plain_text_nodes(text)
+	--: is(text, String)
 	--: returns(List(HtmlNode))
-	return { markup.create_text_node(unmarked_piece.piece_text) }
+	return { markup.create_text_node(text) }
 end
 
 -- Each highlighted range gets an element with its syntax style kind (ui.code_colors). highlighted_ranges: in the order of the text.
-local function create_highlighted_text_nodes(unmarked_piece, highlighted_ranges)
-	--: is(unmarked_piece, nested_text_marks.UnmarkedTextPiece); is(highlighted_ranges, List(syntax_highlighter.HighlightedRange))
+local function create_highlighted_text_nodes(segment_text, segment_start_byte, highlighted_ranges)
+	--: is(segment_text, String); is(segment_start_byte, Number); is(highlighted_ranges, List(syntax_highlighter.HighlightedRange))
 	--: returns(List(HtmlNode))
-	local piece_start, piece_text = unmarked_piece.piece_start_byte, unmarked_piece.piece_text
-	local piece_length, cuts, kinds_before_cuts, last_cut = text_operations.utf8_byte_count(piece_text), {}, {}, 0
+	local segment_length, cuts, kinds_before_cuts, last_cut = text_operations.utf8_byte_count(segment_text), {}, {}, 0
 	--: is(cuts, List(Number)); is(kinds_before_cuts, List(String))
 	for _, highlighted_range in ipairs(highlighted_ranges) do
 		local syntax_style_kind = code_colors.get_syntax_style_kind(highlighted_range.highlight_name)
 		-- A mark can start or end inside a range.
-		local range_start, range_end = math.max(highlighted_range.start_byte - piece_start, last_cut), math.min(highlighted_range.end_byte - piece_start, piece_length)
+		local range_start, range_end = math.max(highlighted_range.start_byte - segment_start_byte, last_cut), math.min(highlighted_range.end_byte - segment_start_byte, segment_length)
 		if syntax_style_kind and range_end > range_start then
 			cuts[#cuts + 1], kinds_before_cuts[#kinds_before_cuts + 1] = range_start, ""
 			cuts[#cuts + 1], kinds_before_cuts[#kinds_before_cuts + 1] = range_end, syntax_style_kind
@@ -92,7 +125,7 @@ local function create_highlighted_text_nodes(unmarked_piece, highlighted_ranges)
 	end
 	local nodes = {}
 	--: is(nodes, List(HtmlNode))
-	for i, part in ipairs(text_operations.split_at_utf8_byte_offsets(piece_text, cuts)) do
+	for i, part in ipairs(text_operations.split_at_utf8_byte_offsets(segment_text, cuts)) do
 		local syntax_style_kind, text_node = kinds_before_cuts[i] or "", markup.create_text_node(part)
 		if part ~= "" then nodes[#nodes + 1] = syntax_style_kind ~= "" and markup.create_element("span", { { "data-syntax", syntax_style_kind } }, { text_node }) or text_node end
 	end
@@ -104,11 +137,11 @@ function M.create_formatted_text_block_converters(get_heading_id, get_highlighte
 	--: is(get_heading_id, Function({ documents.HeadingBlockWithMarks(K) }, { String })); is(get_highlighted_ranges, Function({ documents.CodeBlockWithMarks(K) }, { Optional(List(syntax_highlighter.HighlightedRange)) }))
 	--: returns(document_block_converters.DocumentBlockConverters(B, K, document_conversion.BlockConversionContext(B, K, HtmlNode), HtmlNode))
 	return {
-		convert_paragraph_block = function(block, context) return markup.create_element("p", {}, context.convert_marked_text(block.text, block.marks, create_unmarked_text_nodes)) end,
-		convert_heading_block = function(block, context) return markup.create_element(("h%d"):format(math.max(1, math.min(6, block.level))), { { "id", get_heading_id(block) } }, context.convert_marked_text(block.text, block.marks, create_unmarked_text_nodes)) end,
+		convert_paragraph_block = function(block, context) return markup.create_element("p", {}, context.convert_marked_text(block.text, block.marks, create_plain_text_nodes)) end,
+		convert_heading_block = function(block, context) return markup.create_element(("h%d"):format(math.max(1, math.min(6, block.level))), { { "id", get_heading_id(block) } }, context.convert_marked_text(block.text, block.marks, create_plain_text_nodes)) end,
 		convert_code_block = function(block, context)
 			local language, highlighted_ranges = block.language, get_highlighted_ranges(block) or {}
-			return markup.create_element("pre", {}, { markup.create_element("code", markup.create_attribute_list():add("class", language and "language-" .. language:gsub("%s.*$", "")).list, context.convert_marked_text(block.text, block.marks, function(unmarked_piece) return create_highlighted_text_nodes(unmarked_piece, highlighted_ranges) end)) })
+			return markup.create_element("pre", {}, { markup.create_element("code", markup.create_attribute_list():add("class", language and "language-" .. language:gsub("%s.*$", "")).list, context.convert_marked_text(block.text, block.marks, function(segment_text, segment_start_byte) return create_highlighted_text_nodes(segment_text, segment_start_byte, highlighted_ranges) end)) })
 		end,
 		convert_list_block = function(block, context)
 			local item_nodes = {}

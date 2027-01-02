@@ -1,7 +1,7 @@
 -- The notes that a Joplin has which runs on this computer (https://joplinapp.org), by its data API: joplinapp.org/help/api/references/rest_api, data/net/joplin.json. So its sync, its history
 -- and its trash go on as usual. Joplin has to be running: if it isn't, everything is "not now".
 --
---   joplin.open({ tools, clock, name, connection, folder, poll_ms, unfinished }, told): tells the notebook.Notebook
+--   joplin.open({ markdown_parser, markdown_serializer, tools, clock, name, connection, folder, poll_ms, unfinished }, told): tells the notebook.Notebook
 --     connection: with joplin.sign(token) as net.routes' sign. The token is what Joplin shows once its web clipper is switched on
 --     folder: where new notes go, by its path "a/b". nil: the first one there is, or else "Inbox". unfinished: as in notes.notebook_implementation
 --
@@ -9,14 +9,14 @@
 -- Links lead to notes and headings. The API can't change a note only if it's still the same, so it's looked at right before, and right after in the list of what was changed; if somebody else was in between, that's told
 -- as unclear. What was there before may be in Joplin's own history of the note then, which has a version every few minutes, unless that's switched off.
 -- Left out: encrypted notes that Joplin couldn't read yet, and those in HTML. Copies that its sync made of two versions are told with "conflict".
-local html_serializers = require("documents.html_serializer")
+local markdown_interfaces = require("documents.markdown_interfaces")
 local by_id = require("notes.id_linked_notes")
 local day_names = require("notes.day_names")
 local header = require("notes.header")
 local http = require("net.http")
 local keepings = require("notes.notebook_backend")
 local kept = require("notes.notebook_implementation")
-local markdown = require("documents.markdown")
+--: local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local outcomes = require("services.results_from_responses")
@@ -30,8 +30,9 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Write = keepings.Write
---: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, folder = Optional(String), poll_ms = Number, unfinished = Optional(kept.Unfinished) }
---: extends(Options, html_serializers.HtmlSerializerDependency)
+-- markdown_parser, markdown_serializer: For the syntax M.JOPLIN_MARKDOWN_SYNTAX.
+--: Options = { markdown_parser = markdown_interfaces.MarkdownParser, markdown_serializer = markdown_interfaces.MarkdownSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, folder = Optional(String), poll_ms = Number, unfinished = Optional(kept.Unfinished) }
+--: extends(Options, markdown_interfaces.MarkdownParserAndSerializer)
 --: Folders = { by_id = Map(String, service.Folder), first = Optional(String) }
 
 local MOST = 100
@@ -64,7 +65,7 @@ end
 local OWN = { serialize_mark = noted.delimiters_from_mark, escape_syntax_characters = function(text)
 	return (text:gsub("==", "\\=\\="))
 end } --: is(OWN, markdown.MarkdownSerializerExtension)
-local PARTS = noted.create_syntax_rules({}, { noted.highlight("==") }, OWN, true)
+M.JOPLIN_MARKDOWN_SYNTAX = noted.create_syntax_rules({}, { noted.highlight("==") }, OWN, true)
 
 local function yes(number)
 	--: is(number, Optional(Number))
@@ -405,7 +406,7 @@ function M.open(options, told)
 	local steps = results.create_operation_sequence()
 	list_folders(steps, told, function(folders)
 		local folder = options.folder or folders.first or "Inbox"
-		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ html_serializer = options.html_serializer, tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
+		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ markdown_parser = options.markdown_parser, markdown_serializer = options.markdown_serializer, clock = options.clock, scheme = scheme, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
 			if one.name == CONFLICT then return "only Joplin can mark a note as a conflict" end
 			local kind = KINDS[one.name]
 			if not kind then return "notes in Joplin can't have the property " .. one.name end
