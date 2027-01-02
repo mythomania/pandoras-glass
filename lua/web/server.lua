@@ -137,7 +137,8 @@ try { kept = localStorage.getItem(name); } catch {}
 const keep = (path) => { try { if (path) localStorage.setItem(name, path); else localStorage.removeItem(name); } catch {} };
 const enter = async () => {
 	says.textContent = "Connecting…";
-	const answer = await fetch(`${base}enter`, { method: "POST", body: word });
+	// Under the kept path the browser sends the key of the earlier connection, which the new one then replaces.
+	const answer = await fetch(`${kept || base}enter`, { method: "POST", body: word });
 	// The same link again, such as from the history.
 	if (!answer.ok && kept && (await fetch(kept, { method: "HEAD" })).ok) return location.replace(kept);
 	if (!answer.ok) return says.textContent = "This link has expired or was already used. Create a new one on the computer.";
@@ -663,13 +664,19 @@ local function handle_request(self, request)
 		if not is_same_origin then return send_plain_text(self, 403, "Requests from other sites aren't allowed.") end
 		return open_websocket(self, request, device_id, function(connected_device_id, websocket) return hosted_site.event_stream:connect(connected_device_id, websocket) end)
 	end
-	if full_path == "/enter" then
+	-- Under the path of a device, the link replaces that device's connection.
+	if path == "/enter" then
 		if not is_same_origin then return send_plain_text(self, 403, "Requests from other sites aren't allowed.") end
 		if request.method ~= "POST" then return send_plain_text(self, 405, "Only POST is allowed.") end
 		local is_secure = (headers.origin or ""):sub(1, 6) == "https:"
 		-- The cookie is only sent to this host and path, and only over HTTPS if it is Secure. So a private connection stays private.
 		local new_device_path, secret_key = hosted_site.device_registry:register_device(request.body, headers["user-agent"] or "", is_secure or is_local_link(headers.origin or ""))
 		if not new_device_path or not secret_key then return send_plain_text(self, 403, "This link has expired or was already used.") end
+		if device_id then
+			-- Removing a device closes its connections, and this one still has to send the answer.
+			self.device_id = nil
+			hosted_site:remove_device(device_id)
+		end
 		new_device_path = base_url.url_path_prefix .. "/" .. new_device_path .. "/"
 		local extra_headers = { { "Content-Type", "text/plain; charset=utf-8" },
 			{ "Set-Cookie", hosted_site.cookie_name .. "=" .. secret_key .. ("; Max-Age=%d; Path=%s; HttpOnly; SameSite=Lax"):format(COOKIE_MAX_AGE_SECONDS, new_device_path) .. (is_secure and "; Secure" or "") } }
