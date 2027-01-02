@@ -773,7 +773,8 @@ return function(outside, start)
 		create_external_question_source = function(question_access)
 			return app_external_question_source.create_app_external_question_source({ external_question_access = question_access, create_condition_variable = coroutine_condition_variable.create_condition_variable })
 		end,
-		create_window_control_rows = require("pdog.startup.window_control_rows")(settings, shipped.main_row_control_ids_by_view_id),
+		create_window_control_rows = require("pdog.startup.window_control_rows")(settings, shipped.main_row_control_ids_by_view_id, shipped.default_suggested_action_ids_by_view_id,
+			function(action_id) return people[action_id] and people[action_id].label or action_id end),
 		shipped = {
 			anywhere = shipped.default_global_shortcuts,
 			sources = shipped.sources,
@@ -806,7 +807,7 @@ return function(outside, start)
 				if not ok then return why or "the folder can't be created" end
 			end
 			return nil
-		end, shown = sys.files.native_path_from_path, file_with = given.file_with, own = own, home = home, clock = clock_now, written = function(name, value) return words.of(name, value) end, date_text = date_text, kind = sys.files.find_file_type, read_file = sys.files.read_file, is_file = function(path) return sys.files.find_file_type(path) == "file" end,
+		end, shown = sys.files.native_path_from_path, file_with = given.file_with, own = own, home = home, clock = clock_now, written = function(name, value) return words.of(name, value) end, date_text = date_text, parse_typed_save_path = require("pdog.typed_save_path_parsing").parse_typed_save_path, create_read_only_item_access = require("pdog.read_only_item_access").create_read_only_item_access, create_save_destination_lookup = require("pdog.save_destination_lookup").create_save_destination_lookup, create_existing_file_replacement_decision = require("pdog.existing_file_replacement_decision").create_existing_file_replacement_decision, create_status_line_prompt_host = require("pdog.status_line_text_prompt").create_status_line_prompt_host, create_status_line_prompt_view = require("pdog.status_line_text_prompt").create_status_line_prompt_view, create_new_item_saving = require("pdog.new_item_saving").create_new_item_saving, kind = sys.files.find_file_type, read_file = sys.files.read_file, is_file = function(path) return sys.files.find_file_type(path) == "file" end,
 		open_place = function(address, told) return remote_places.place(address, told) end,
 		open_inside = opener.open_inside, packing = require("pdog.startup.archive_writers")(tools_, sys.now_unix_seconds, sys.memory, sys.libarchive), given_place = given.place, room = sys.find_free_disk_bytes,
 		folder = disk.get_folder, entry_transfers = disk, find = function(roots) return looking.new({ tools = tools_, reach = reach, types = types, roots = roots, read_properties = ways.metadata.property_reader, folder_at = function(path) return disk.get_folder(path) end, index = index_of, names = indexes.names, kind_of = kind_of }) end })

@@ -94,7 +94,7 @@ bin/pdog web=~/Pictures       # shares it until the program ends, and prints a l
 bin/pdog change=~/Pictures    # the same, and the browser can change it
 ```
 
-- `lua/pdog/web_page.lua` serves the page and says what a device can reach. `lua/browser_client/program.lua` is the page's program, started by `page/pdog/start.js`.
+- `lua/pdog/web_page.lua` serves the page and says what a device can reach. `lua/browser_client/program.lua` is the page's program. Its composition root is `lua/browser_client/startup/main.lua`, started by `page/pdog/start.js`.
 - The app builds the page's program when sharing is turned on, in a process of the repository's own LuaJIT (`lua/annotated_lua/page_companion.lua`), which needs no shell and nothing from `PATH`.
 - Where the desktop uses image types or bytes, the page has its own file in `page/` (javascript.md) or its own module in `lua/browser_client/`, which it passes to the views. The views are the same.
 

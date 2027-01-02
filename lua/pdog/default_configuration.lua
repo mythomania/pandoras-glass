@@ -96,6 +96,7 @@ M.people = {
 	clipboard_on = { label = "Turn on clipboard history", words = "clipboard manager remember copies", is_here = true },
 	clipboard_off = { label = "Turn off clipboard history", words = "clipboard manager stop disable remember copies", is_here = true },
 	clear_clipboard = { label = "Clear clipboard history…", words = "clipboard manager delete remove erase all copies", shows_danger = true, is_here = true },
+	clear_action_suggestion_history = { label = "Clear suggestion history…", words = "suggested actions recently used buttons learned habits delete remove erase forget privacy", shows_danger = true, is_here = true },
 	maximize = { label = "Maximize or restore", words = "fullscreen full screen fill window size large", is_here = true },
 	close = { label = "Close", sign = "close", is_here = true },
 	copy_path = { label = "Copy path" },
@@ -832,6 +833,19 @@ M.side_controls = { { id = "player", side = "bottom" }, { id = "items", side = "
 -- What the main row of controls beside a window has while nobody has changed it, by the view that shows the file. Views without a line still have "actions" as described below.
 M.main_row_control_ids_by_view_id = { picture = { "previous_item", "next_item", "smaller", "larger", "edit", "share", "remove", "find", "close" } }
 --: is(M.main_row_control_ids_by_view_id, Map(String, List(String)))
+
+-- Our own selection for the row of suggested actions, by view. Those that a person has not used come first. All can be done with one file at any time and none deletes anything.
+M.default_suggested_action_ids_by_view_id = { picture = {
+	"copy", -- to paste it into a message or a document
+	"go_to_parent", -- a picture is often opened from elsewhere, and what is wanted next is beside it
+	"rename", -- names from cameras and downloads say nothing
+	"convert", -- a smaller file or another format, to send it on
+	"save_without_metadata", -- before giving a picture away: where and when it was taken stays with whoever took it
+	"move_to", -- to sort pictures into folders
+	"open_in_new_window", -- to look at two pictures side by side
+	"compress", -- to send several files as one
+} }
+--: is(M.default_suggested_action_ids_by_view_id, Map(String, List(String)))
 
 -- The buttons beside a window (pdog.available_actions). "actions": the most used ones, as in the marking menu, at most this many. "changes": what can be done with unsaved changes.
 M.most_buttons = 5

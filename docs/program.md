@@ -14,7 +14,7 @@ The other arguments are listed at the top of `lua/pdog/start.lua`. The app runs 
 
 ## Structure
 
-- **Composition root:** `lua/pdog/startup/main.lua` and the other files in `lua/pdog/startup/`. Only the composition root chooses implementations, and it
+- **Composition root:** `lua/pdog/startup/main.lua` and the other files in `lua/pdog/startup/`; in the web page, `lua/browser_client/startup/`. Only the composition root chooses implementations, and it
   wraps their constructors for revoking access, replacing implementations and logging. Much of the code doesn't follow that yet
   ([backlog.md](backlog.md), "Dependency injection, interfaces and capabilities").
 - **LuaJIT allows 200 local variables in a function,** and `main.lua` is mostly one function. What belongs to one subject goes into a module in
