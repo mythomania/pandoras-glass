@@ -23,7 +23,7 @@ local OPCODES = server_connections.OPCODES
 --: }
 -- Sends data in parts, each time the requestor has deleted the previous one.
 --: IncrementalSending = {
---:   requestor_window = Number, requested_property_atom = Number, sent_type_atom = Number, bytes_to_send = String, sent_byte_count = Number,
+--:   requestor_window = Number, requested_property_atom = Number, sent_type_atom = Number, bytes_to_send = String, sent_property_byte_count = Number,
 --:   sending_gives_up_at_ms = Number,
 --: }
 -- on_selection_replaced: Called when another program or a later call has replaced the data.
@@ -180,7 +180,7 @@ function X11SelectionTransfer:write_converted_data(provided, target_name, reques
 			return on_written(true)
 		end
 		local sending = { requestor_window = requestor, requested_property_atom = property_atom, sent_type_atom = type_atom,
-			bytes_to_send = bytes, sent_byte_count = 0, sending_gives_up_at_ms = self.now_ms() + STEP_TIMEOUT_MS }
+			bytes_to_send = bytes, sent_property_byte_count = 0, sending_gives_up_at_ms = self.now_ms() + STEP_TIMEOUT_MS }
 		--: is(sending, IncrementalSending)
 		self.sendings[#self.sendings + 1] = sending
 		connection:send_fallible_request(OPCODES.change_window_attributes, 0, u32(requestor) .. u32(CW_EVENT_MASK) .. u32(PROPERTY_CHANGE_MASK))
@@ -209,9 +209,9 @@ end
 function X11SelectionTransfer:send_next_part(sending)
 	--: is(sending, IncrementalSending)
 	--: returns()
-	local part = sending.bytes_to_send:sub(sending.sent_byte_count + 1, sending.sent_byte_count + self.part_bytes)
+	local part = sending.bytes_to_send:sub(sending.sent_property_byte_count + 1, sending.sent_property_byte_count + self.part_bytes)
 	self.connection:change_property_by_atom(sending.requestor_window, sending.requested_property_atom, sending.sent_type_atom, 8, part)
-	sending.sent_byte_count, sending.sending_gives_up_at_ms = sending.sent_byte_count + #part, self.now_ms() + STEP_TIMEOUT_MS
+	sending.sent_property_byte_count, sending.sending_gives_up_at_ms = sending.sent_property_byte_count + #part, self.now_ms() + STEP_TIMEOUT_MS
 	-- An empty part ends the transfer.
 	if #part == 0 then self:stop_sending(sending) end
 end

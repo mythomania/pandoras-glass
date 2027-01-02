@@ -12,9 +12,9 @@ local region = require("draw.region")
 local server_connections = require("x11.server_connection")
 --: local shared_gpu_image_buffers = require("linux.shared_gpu_image_buffers")
 local transparency_shape = require("x11.transparency_shape")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
 local window_properties = require("x11.window_properties")
 local wire = require("x11.wire_format")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 
 local floor, max = math.floor, math.max
 local u16, u32 = wire.u16, wire.u32
@@ -32,7 +32,7 @@ local OPCODES = server_connections.OPCODES
 --:   create_frame_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }),
 --:   glyph_image_cache = glyph_images.GlyphImages, window_gpu_process = Optional(cards.GpuProcess),
 --:   gpu_image_buffers = Optional(shared_gpu_image_buffers.SharedGpuImageBuffers), is_transparency_available = Function({}, { Boolean }),
---:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
 --: extends(SurfaceResources, frame_buffer_pool.FrameRenderingResources)
 --: is_data_type(SurfaceResources)
@@ -319,7 +319,7 @@ function M.create_window_surface(resources, window_rect, scale, is_translucent, 
 		create_frame_memory = resources.create_frame_memory, glyph_image_cache = resources.glyph_image_cache,
 		window_gpu_process = can_use_gpu and resources.window_gpu_process or nil,
 		gpu_image_buffers = can_use_gpu and resources.gpu_image_buffers or nil, are_frames_translucent = depth == 32,
-		blend_premultiplied_pixels_source_over = resources.blend_premultiplied_pixels_source_over,
+		pixel_row_blender = resources.pixel_row_blender,
 		on_buffer_released = function()
 			if not frame_state.is_waiting_for_pixmap then return end
 			frame_state.is_waiting_for_pixmap = false

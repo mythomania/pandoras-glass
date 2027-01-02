@@ -536,7 +536,6 @@ lua/people/vcard_address_book.lua: Options
 lua/people/people.lua: Picture Person
 lua/image/tiles.lua: Tile
 lua/image/image_reader.lua: Image
-lua/image/sandboxed_image_encoder.lua: System
 lua/geography/map.lua: Edge
 lua/geography/met_norway.lua: Options
 lua/geography/nearest_neighbor_index.lua: Point

@@ -45,8 +45,6 @@ local listeners = require("linux.listeners")
 local sandboxed_process = require("sandboxed_process.process")
 local linux_sandboxed_process = require("linux.sandboxed_process")
 local memories = require("bind.memory")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
-local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local linux_network = require("linux.network")
 local single_instance = require("linux.single_instance")
 local glyph_rasterizer = require("text.glyph_rasterizer")
@@ -80,6 +78,7 @@ local reconnecting_window = require("wayland.reconnecting_window")
 local wayland_connection = require("wayland.connection")
 local window = require("wayland.window")
 local windows = require("window.window")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 --: local x11_desktops = require("linux.x11_desktop")
 --: local x11_pointer_cursors = require("x11.pointer_cursor")
 --: local x11_server_connectors = require("linux.x11_server_connector")
@@ -102,7 +101,7 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --:   sqlite_library = Optional(c_sqlite.Library),
 --:   tls_library = Optional(c_tls.Library),
 --:   memory = memories.Memory,
---:   vector_operation_compiler = vector_operation_interface.VectorOperationCompiler,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --:   map_shared_memory = descriptors.MapSharedMemory,
 --:   architecture = String,
 --:   getenv = Function({ String }, { Optional(String) }),
@@ -121,7 +120,7 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --: }
 --: extends(LinuxSystemOptions, polled_connection.PolledDbusConnectorConstructorDependency); extends(LinuxSystemOptions, socket_event_loops.SocketEventLoopConstructorDependency)
 --: extends(LinuxSystemOptions, dbus_bus_constructors.DbusBusConstructorDependency)
---: extends(LinuxSystemOptions, platform_interface.VectorOperationCompilerHolder)
+--: extends(LinuxSystemOptions, pixel_row_blenders.PixelRowBlenderHolder)
 --: extends(LinuxSystemOptions, image_encoder.ImageEncoderConstructorDependency)
 --: extends(linux_connections.SocketConnection, web_server.Connection)
 --: extends(listeners.SocketListener, web_server.Listener)
@@ -144,7 +143,6 @@ local M = {}
 function M.create_computer(options)
 	--: is(options, LinuxSystemOptions)
 	--: returns(platform_interface.Computer)
-	local blend_premultiplied_pixels_source_over = premultiplied_source_over_blending.compile_premultiplied_source_over_blending(options.vector_operation_compiler)
 	local log, memory = options.log, options.memory
 	local process_functions, file_functions = processes.create_process_functions(options.c), linux_files(options.c, memory)
 	local socket_event_loop = options.create_socket_event_loop(options.c, memory, log)
@@ -356,7 +354,7 @@ function M.create_computer(options)
 		--: returns(gpu_process.GpuProcess)
 		local existing_gpu_process = window_gpu_process
 		if existing_gpu_process then return existing_gpu_process end
-		local own_gpu_process = gpu_process.create_gpu_process({ c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, log = log, files = file_functions, blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over,
+		local own_gpu_process = gpu_process.create_gpu_process({ c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, log = log, files = file_functions, pixel_row_blender = options.pixel_row_blender,
 			getenv = options.getenv, on_unusable = function(error_message, has_drawn) on_gpu_unusable(error_message, has_drawn or gpu_override ~= nil) end, get_shader_cache_path = function()
 				local cache_path = create_app_folder("cache")
 				local shader_cache_path = cache_path and path.join(cache_path, "shaders")
@@ -432,7 +430,7 @@ function M.create_computer(options)
 		connection:wait_until_ready()
 		return window.open_window({
 			app_id = options.app_id, hyprland = desktops.get_hyprland(has_reconnected), desktop_adapter = desktops.get_other_desktop(), can_attach_popups = attaches_popups_to_window, can_read_toplevel_tags = is_pinning_extension_running, connection = connection, descriptors = descriptor_functions, memory = memory, now_ms = process_functions.now_ms, log = log,
-			glyph_images = glyph_cache, card = get_window_gpu_process(), create_gpu_image_buffers = options.create_wayland_gpu_image_buffers, blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over,
+			glyph_images = glyph_cache, card = get_window_gpu_process(), create_gpu_image_buffers = options.create_wayland_gpu_image_buffers, pixel_row_blender = options.pixel_row_blender,
 			read_keymap = read_keymap,
 			load_cursor_image = cursor_theme.create_cursor_loader(create_variable_reader(cursor_variables), read_file),
 			create_input_method = function(callbacks) return create_input_method(callbacks, "WAYLAND_DISPLAY", false) end,
@@ -474,7 +472,7 @@ function M.create_computer(options)
 			create_x11_frame_memory = function(size) return descriptor_functions.create_shared_memory("frame", size) end,
 			read_x11_keymap = read_keymap, create_cursor_image_loader = create_cursor_image_loader,
 			create_x11_input_method = function(callbacks) return create_input_method(callbacks, "DISPLAY", true) end,
-			blend_x11_pixels_source_over = blend_premultiplied_pixels_source_over }, x11_server_connector)
+			pixel_row_blender = options.pixel_row_blender }, x11_server_connector)
 	end
 	local x11_server_connector = is_x11_session() and require("linux.x11_server_connector").create_x11_server_connector(get_nonempty_variable,
 		files, socket_event_loop, descriptor_functions, log) or nil
@@ -498,7 +496,7 @@ function M.create_computer(options)
 	local media = ffmpeg_media.create_media({ files = files, memory = memory, root = options.root, event_loop = { schedule = socket_event_loop.schedule, wait = socket_event_loop.wait_for_events }, start_process = start_sandboxed_process, now_ms = process_functions.now_ms },
 		options.architecture, data_folder_path and data_folder_path .. "/libraries", { family_face = fonts.load_family_face, preferred_face = fonts.load_preferred_face, list = function(faces, list_options) return fonts.create_font_list(faces, list_options) end }, process_functions.now_unix_seconds, options.create_image_encoder)
 
-	local model_support = require("linux.model_support").create_model_support({ gpu_process_options = { blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over, c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms,
+	local model_support = require("linux.model_support").create_model_support({ gpu_process_options = { pixel_row_blender = options.pixel_row_blender, c = options.c, memory = memory, architecture = options.architecture, root = options.root, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms,
 		log = log, files = file_functions, getenv = options.getenv, on_unusable = function(error_message) log("graphics card for models: " .. error_message) end, get_shader_cache_path = function() return nil end },
 		create_shared_memory = function(size) return descriptor_functions.create_shared_memory("model", size) end, initial_gpu = gpu_override or "none", get_compositor_gpu = function() return get_window_gpu_process():get_compositor_gpu() end,
 		create_image_pool_for_exporter = function(gpu_image_exporter) return options.create_shared_gpu_image_pool(gpu_image_exporter, gpu_process.create_gpu_image_importer(get_window_gpu_process)) end, model_files = files,
@@ -527,7 +525,7 @@ function M.create_computer(options)
 		set_frequent_garbage_collection = garbage_collection.set_frequent_garbage_collection,
 		now_ms = process_functions.now_ms,
 		memory = memory,
-		vector_operation_compiler = options.vector_operation_compiler,
+		pixel_row_blender = options.pixel_row_blender,
 		fonts = fonts,
 		glyphs = glyph_cache,
 		locale = locale,
@@ -585,6 +583,7 @@ function M.create_computer(options)
 		wait_for_events = socket_event_loop.wait_for_events,
 		schedule = socket_event_loop.schedule,
 		list_local_ip_addresses = function() return local_ip_addresses.list_local_ip_addresses(read_file) end,
+		listen_for_incoming_connections = listen,
 		web_server = web_server.new({ listen = listen, schedule = socket_event_loop.schedule, memory = memory, now_ms = process_functions.now_ms, now_unix_seconds = process_functions.now_unix_seconds, random_bytes = random_bytes, log = log }),
 		connect_dbus = connect_dbus,
 		network = linux_network.create_network({ c = options.c, memory = memory, socket_event_loop = socket_event_loop, now_ms = process_functions.now_ms, now_unix_seconds = process_functions.now_unix_seconds, read_file = function(path) return (file_functions.read_file(path)) end, random_bytes = random_bytes, create_content_decoder = decompressor.create_decoder, tls_library = options.tls_library }),

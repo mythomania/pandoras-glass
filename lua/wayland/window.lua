@@ -1,6 +1,7 @@
 -- Opens windows on a Wayland compositor, using the wire protocol directly: xdg-shell for ordinary windows, and for pinned ones
 -- wlr-layer-shell, or xdg-toplevel-tag where the desktop pins windows by their tag.
 local background_blurs = require("wayland.background_blur")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 local bit = require("bit")
 local cards = require("linux.gpu_process")
 local connections = require("wayland.connection")
@@ -15,8 +16,6 @@ local data_exchange = require("window.data_exchange")
 local descriptors = require("linux.descriptors")
 local display_lists = require("draw.display_list")
 local glyph_images = require("text.glyphs")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
---: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local hyprland_ipc = require("wayland.hyprland_ipc")
 local input_method_clients = require("input.dbus_input_method")
 local keyboards = require("input.keyboard")
@@ -74,10 +73,10 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --:   card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
 --:   load_cursor_image = Function({ String, Number }, { Optional(cursor_theme.CursorImage) }),
 --:   create_input_method = Function({ input_method_clients.InputMethodCallbacks }, { input_method_clients.InputMethodClient }),
---:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --:   create_gpu_image_buffers = CreateWaylandGpuImageBuffers,
 --: }
---: extends(WaylandWindowSystem, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--: extends(WaylandWindowSystem, pixel_row_blenders.PixelRowBlenderHolder)
 --: is_data_type(WaylandWindowSystem)
 -- What the next poll() returns and calls.
 --: EventQueue = { events = List(WindowEvent), callbacks = List(Function({}, {})) }
@@ -197,7 +196,7 @@ local function create_window(system, options, window_role)
 		create_shared_memory = create_shared_memory, glyph_images = system.glyph_images, card = system.card,
 		dmabuf = system.card
 			and system.create_gpu_image_buffers(connection, system.descriptors.read_file_and_close, system.descriptors.close),
-		blend_premultiplied_pixels_source_over = system.blend_premultiplied_pixels_source_over }
+		pixel_row_blender = system.pixel_row_blender }
 	--: is(surface_context, create_surface.SurfaceContext)
 	local surface = create_surface(surface_context, options.width, options.height, 1, options.is_undecorated_and_transparent or false)
 	surface.frame_renderer:enable_deferred_rendering()

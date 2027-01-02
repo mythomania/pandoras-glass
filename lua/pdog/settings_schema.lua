@@ -478,7 +478,7 @@ local function read_views(at)
 	for _, one in ipairs({ { id = "markdown", label = "Markdown" }, { id = "html", label = "HTML" }, { id = "org", label = "Org" }, { id = "rst", label = "reStructuredText" }, { id = "asciidoc", label = "AsciiDoc" } }) do
 		out[one.id] = optional(at, one.id, choice({ "formatted", "text" }), one.label .. " files. Default: formatted, or text for very large files.", { unset = "by size" })
 	end
-	out.board = optional(at, "board", choice({ "board", "text" }), "Excalidraw and JSON Canvas files. Default: board.", { unset = "board" })
+	out.board = optional(at, "board", choice({ "board", "text" }), "Excalidraw, tldraw and JSON Canvas files. Default: board.", { unset = "board" })
 	out.character_card = optional(at, "character_card", choice({ "card", "file" }), "Character cards, in a PNG or as JSON. card: formatted. Default: as the picture or the JSON.", { unset = "file" })
 	out.sillytavern_chat = optional(at, "sillytavern_chat", choice({ "chat", "file" }), "SillyTavern chats (JSON Lines). chat: formatted. Default: as JSON Lines.", { unset = "file" })
 	for _, one in ipairs({ { id = "csv", label = "CSV" }, { id = "tsv", label = "TSV" } }) do out[one.id] = optional(at, one.id, choice({ "table", "text" }), one.label .. " files. Default: table.", { unset = "table" }) end
@@ -636,6 +636,19 @@ function Sound.read(at)
 	}, Sound)
 end
 
+local KeySounds = {}
+KeySounds.__index = KeySounds
+function KeySounds.read(at)
+	--: is(at, At)
+	--: returns(KeySounds)
+	return setmetatable({
+		play_key_sounds_in_all_apps = setting(at, "play_key_sounds_in_all_apps", SWITCH, false, "Play the sound pack while any app has the keyboard. Needs the key sound service (docs/key_sounds.md)."),
+		key_sound_pack_folder = setting(at, "key_sound_pack_folder", TEXT, "", "Folder of the Mechvibes sound pack, absolute or starting with ~/."),
+		key_sound_volume_percent = setting(at, "key_sound_volume_percent", whole(0, 100), 100, "Volume of the key sounds."),
+		play_random_key_sounds = setting(at, "play_random_key_sounds", SWITCH, false, "Each key press plays a random one of the pack's key sounds, so that a recording of the sound doesn't show which key was pressed."),
+	}, KeySounds)
+end
+
 local OPENS_IN = { "same_tab", "new_tab", "new_window" } --: is(OPENS_IN, List(String))
 local Tabs = {}
 Tabs.__index = Tabs
@@ -715,6 +728,7 @@ function Settings.read(at)
 		notebooks = named(at, "notebooks", Notebook.read, {}, "Folders with notes, with the path as the name."),
 		saved_servers = named(at, "saved_servers", SavedServer.read, {}, "Folders on servers that the search window offers, with the name as shown."),
 		sound = Sound.read(section(at, "sound", "Volume of videos and sounds.")),
+		key_sounds = KeySounds.read(section(at, "key_sounds", "Sounds of a mechanical keyboard while typing in any app. An administrator can lock these settings.")),
 		magnifier = Magnifier.read(section(at, "magnifier", "The magnifier.")),
 		desktop = Desktop.read(section(at, "desktop", "The desktop around the windows.")),
 		notifications = Notifications.read(section(at, "notifications", "Where notifications are shown.")),

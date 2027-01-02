@@ -29,7 +29,6 @@ local selection_transfers = require("x11.selection_transfer")
 local server_connections = require("x11.server_connection")
 local server_keymap = require("x11.server_keymap")
 --: local shared_gpu_image_buffers = require("linux.shared_gpu_image_buffers")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
 local window_keyboards = require("input.window_keyboard")
 local window_properties = require("x11.window_properties")
 local window_roles = require("window.window_role")
@@ -37,6 +36,7 @@ local window_surfaces = require("x11.window_surface")
 local windows = require("window.window")
 local wire = require("x11.wire_format")
 local x11_popups = require("x11.popup")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 local u16, u32, read_u8, read_u16, read_u32, read_i16 = wire.u16, wire.u32, wire.read_u8, wire.read_u16, wire.read_u32, wire.read_i16
@@ -84,8 +84,9 @@ local OPCODES, EVENT_TYPES = server_connections.OPCODES, pointer_devices.XI_EVEN
 --:   read_x11_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
 --:   create_cursor_image_loader = Function({ Optional(String), Number }, { pointer_cursors.LoadDeviceCursorImage }),
 --:   create_x11_input_method = Function({ input_method_clients.InputMethodCallbacks }, { input_method_clients.InputMethodClient }),
---:   blend_x11_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
+--: extends(X11WindowDependencies, pixel_row_blenders.PixelRowBlenderHolder)
 --: is_data_type(X11WindowDependencies)
 --: X11EventQueue = { queued_window_events = List(WindowEvent), poll_callbacks = List(Function({}, {})) }
 -- base_area: What the window is attached to, in device pixels of the root window. base_monitor_rect: The monitor when it was determined.
@@ -1710,7 +1711,7 @@ local function create_window(constructors, connection, window_dependencies, opti
 		gpu_image_buffers = constructors.create_x11_gpu_image_buffers(connection, window_frame_pixmaps, window_dependencies.find_descriptor_path,
 			window_dependencies.close_x11_descriptor),
 		is_transparency_available = function() return desktop_state.has_compositing_manager end,
-		blend_premultiplied_pixels_source_over = window_dependencies.blend_x11_pixels_source_over }
+		pixel_row_blender = window_dependencies.pixel_row_blender }
 	--: is(surface_resources, window_surfaces.SurfaceResources)
 	local drop_target = constructors.create_x11_drop_target(connection, transfer, call_during_poll,
 		function() return window_keyboard:get_pressed_modifiers() end, function(drag_phase, data_offer, window_id, root_x, root_y)

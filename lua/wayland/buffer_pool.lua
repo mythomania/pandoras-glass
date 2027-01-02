@@ -6,8 +6,7 @@ local descriptors = require("linux.descriptors")
 local frame_buffer_pool = require("linux.frame_buffer_pool")
 local frame_renderer = require("wayland.frame_renderer")
 local glyph_images = require("text.glyphs")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
---: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 local memory = require("bind.memory")
 local wire = require("wayland.wire_format")
 
@@ -22,9 +21,9 @@ local u32 = wire.u32
 --:   create_shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }),
 --:   glyph_images = glyph_images.GlyphImages, card = Optional(cards.GpuProcess), dmabuf = Optional(shared_gpu_image_buffers.SharedGpuImageBuffers),
 --:   is_translucent = Boolean, on_release = Function({}, {}),
---:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
---: extends(BufferPoolOptions, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--: extends(BufferPoolOptions, pixel_row_blenders.PixelRowBlenderHolder)
 --: is_data_type(BufferPoolOptions)
 
 return function(options)
@@ -47,7 +46,7 @@ return function(options)
 	return frame_buffer_pool.create_frame_renderer({ frame_pixel_memory = options.memory, create_frame_memory = options.create_shared_memory,
 		glyph_image_cache = options.glyph_images, window_gpu_process = options.card, gpu_image_buffers = options.dmabuf,
 		are_frames_translucent = options.is_translucent,
-		blend_premultiplied_pixels_source_over = options.blend_premultiplied_pixels_source_over, on_buffer_released = options.on_release,
+		pixel_row_blender = options.pixel_row_blender, on_buffer_released = options.on_release,
 		create_shared_memory_buffer = create_shared_memory_buffer, on_shared_memory_written = function() end,
 		-- The protocol allows destroying a buffer that the compositor still reads, unless its memory is written again.
 		destroy_buffer = function(buffer_id) connection:destroy(buffer_id, 0) end })

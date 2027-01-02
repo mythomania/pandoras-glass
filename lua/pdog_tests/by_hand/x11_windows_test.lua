@@ -81,7 +81,7 @@ function T.a_surface_shows_its_frames()
 		create_frame_renderer = require("linux.frame_buffer_pool").create_frame_renderer, frame_pixel_memory = support.memory,
 		create_frame_memory = function(size) return descriptors.create_shared_memory("test", size) end, glyph_image_cache = support.glyphs(),
 		is_transparency_available = function() return state.has_compositing_manager end,
-		blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over },
+		pixel_row_blender = support.pixel_row_blender },
 		{ x = 20, y = 30, width = 100, height = 80 }, 1, false, true)
 	local shown_count = 0
 	surface:set_event_handler(function(event) if event == "frame" then shown_count = shown_count + 1 end end)

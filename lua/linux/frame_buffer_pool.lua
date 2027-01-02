@@ -10,8 +10,7 @@ local display_lists = require("draw.display_list")
 local frame_renderer = require("wayland.frame_renderer")
 --: local shared_gpu_image_buffers = require("linux.shared_gpu_image_buffers")
 local glyph_images = require("text.glyphs")
---: local vector_operation_interface = require("vector_operations.vector_operation_interface")
---: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
+--: local pixel_row_blenders = require("draw.pixel_row_blender")
 local gpu_painter = require("draw.gpu_painter")
 local memory = require("bind.memory")
 local partial_redraw = require("draw.partial_redraw")
@@ -41,9 +40,9 @@ local resampled_image = require("draw.resampled_image")
 --:   create_frame_memory = Function({ Number }, { Optional(SharedMemory), Optional(String) }),
 --:   glyph_image_cache = glyph_images.GlyphImages, window_gpu_process = Optional(cards.GpuProcess),
 --:   gpu_image_buffers = Optional(SharedGpuImageBuffers),
---:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
---: extends(FrameRenderingResources, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
+--: extends(FrameRenderingResources, pixel_row_blenders.PixelRowBlenderHolder)
 --: is_data_type(FrameRenderingResources)
 -- are_frames_translucent: Whether the content can have transparent parts.
 -- on_buffer_released: Called when the display server releases a buffer.
@@ -58,7 +57,7 @@ local resampled_image = require("draw.resampled_image")
 --:   gpu_image_buffers = Optional(SharedGpuImageBuffers), are_frames_translucent = Boolean, on_buffer_released = Function({}, {}),
 --:   create_shared_memory_buffer = Function({ SharedMemory, Number, Number, Boolean, Function({}, {}) }, { Number }),
 --:   on_shared_memory_written = Function({ Number, List(region.PixelBounds) }, {}), destroy_buffer = Function({ Number }, {}),
---:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
+--:   pixel_row_blender = pixel_row_blenders.PixelRowBlender,
 --: }
 --: extends(FrameBufferPoolOptions, FrameRenderingResources)
 --: is_data_type(FrameBufferPoolOptions)
@@ -164,7 +163,7 @@ function BufferPool:draw_on_cpu(buffer, display_list, changed_rects, scale)
 	local raster_surface, width, height, pixels = self.raster_surface, buffer.frame_width_px, buffer.frame_height_px, buffer.frame_pixels
 	if not pixels then error("the processor can't draw into this buffer", 0) end
 	if not raster_surface or raster_surface.width ~= width or raster_surface.height ~= height then
-		raster_surface = raster.wrap_pixels(self.options.frame_pixel_memory, pixels, width, height, self.options.blend_premultiplied_pixels_source_over)
+		raster_surface = raster.wrap_pixels(self.options.frame_pixel_memory, pixels, width, height, self.options.pixel_row_blender)
 		self.raster_surface = raster_surface
 	end
 	raster_surface.pixels = pixels

@@ -204,7 +204,7 @@ local function start(listening, password, as_table, says)
 	end
 	local person = { is_right_to_left = false, get_text_style = function() return style end }
 	--: is(person, elements.UserPreferences)
-	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept, create_root_element = root,
+	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, pixel_row_blender = support.pixel_row_blender, ui_state = kept, create_root_element = root,
 		width = 200, height = 160, clock = clock })
 	local l, heard = loop(), {}
 	local conn = l.conn
@@ -526,7 +526,7 @@ function T.cells_that_are_only_drawn()
 	local grid, kept = grids.new({ event_loop = tools, table = own }), keeping.new(nil)
 	local person = { is_right_to_left = false, get_text_style = function() return style end } --: is(person, elements.UserPreferences)
 	local part = shown_grids.new(grid, { user_preferences = person, ui_state = kept, accessible_name = "Fruit", get_colors = function() return { text_color = 0xff000000, background_color = 0xffffffff, opaque_background_color = 0xffffffff, accent_color = 0xff0000ff } end })
-	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, blend_premultiplied_pixels_source_over = support.blend_premultiplied_pixels_source_over, ui_state = kept, create_root_element = function() return part:create_element("table") end, width = 400, height = 200, clock = { now_ms = 0 } })
+	local trial = trials.new({ user_preferences = person, glyphs = support.glyphs(), memory = support.memory, pixel_row_blender = support.pixel_row_blender, ui_state = kept, create_root_element = function() return part:create_element("table") end, width = 400, height = 200, clock = { now_ms = 0 } })
 	for _ = 1, 5 do trial:advance_time(20) end
 	trial:press_key("tab") trial:press_key("down") trial:press_key("end", "ctrl")
 	for _ = 1, 3 do trial:advance_time(20) end

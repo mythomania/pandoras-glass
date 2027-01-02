@@ -5,6 +5,7 @@
 local browser_types = require("web.browser")
 local create_find_item_containing_folder = require("pdog.find_item_containing_folder")
 local dragged_items = require("pdog.dragged_items")
+local full_bar_value_trackers_by_rounded_maximum = require("pdog.full_bar_value_tracker_by_rounded_maximum")
 local program_part_types = require("browser_client.javascript_modules")
 local pdf_viewers = require("browser_client.pdf")
 local pdf_frames = require("browser_client.pdf_frame")
@@ -33,6 +34,7 @@ return function(browser, program_parts)
 	-- A page can't look up where a link leads. The computer refuses what would go wrong because of that (pdog.shared_folder).
 	local find_item_containing_folder = create_find_item_containing_folder({ get_item_location = resource.strip_version, get_folder_location = resource.strip_version }, function() return nil end)
 	program_parts.find_item_containing_folder = find_item_containing_folder
+	program_parts.create_full_bar_value_tracker = full_bar_value_trackers_by_rounded_maximum.create_full_bar_value_tracker
 	program_parts.dragged_items = dragged_items.create_dragged_items({ find_item_containing_folder = find_item_containing_folder, item_list_formats = {} })
 	local endpoint = codec.DATA_ONLY_ENDPOINT
 	local folder_change_json_codecs = { folder_json_codec = folder_codec.Folder(endpoint), folder_entry_destination_json_codec = folder_codec.EntryDestination(endpoint), new_file_json_codec = folder_codec.NewFile(endpoint),
