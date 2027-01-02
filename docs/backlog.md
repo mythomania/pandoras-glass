@@ -396,8 +396,9 @@ Still being discussed ("we're not done"), nothing built.
   shortcut for a modifier with the wheel in their portal call the command from their configuration. A check for the UI design, after the clock and the crank: it should be possible as user code.
 - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
   a password.
-- **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key
-  sounds let listeners work out passwords. Shipping a pack or two (CC BY 4.0): "maybe yeah".
+- **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs, and on Linux two services play them in all apps ([key_sounds.md](key_sounds.md)). Per-key
+  sounds let listeners work out passwords; random sounds and a lock are options. Missing: Windows, ZIP packs for all apps, trying real devices, and a screen for it (the key display can use
+  `input.key_and_button_press_source`). Shipping a pack or two (CC BY 4.0): "maybe yeah".
 - **Multiple people at once** (others' pointers drawn as windows, multi-seat); a small menu carried by the pointer as a "temp clipboard".
 - Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things the app thinks are friction)", MIDI controllers and rigging (low priority).
 - Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
