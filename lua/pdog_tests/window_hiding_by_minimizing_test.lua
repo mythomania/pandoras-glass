@@ -7,7 +7,7 @@ local wire = require("wayland.wire_format")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
-local u32, read_u32, eq = wire.u32, wire.read_u32, support.eq
+local u32, read_u32, read_string, eq = wire.u32, wire.read_u32, wire.read_string, support.eq
 
 local MINIMIZED, ACTIVATED = 1, 2
 
@@ -29,7 +29,9 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 	local globals = { wl_seat = 1 }
 	if protocol == "wlr" then globals.zwlr_foreign_toplevel_manager_v1 = 3 end
 	if protocol == "cosmic" then globals.ext_foreign_toplevel_list_v1, globals.zcosmic_toplevel_info_v1, globals.zcosmic_toplevel_manager_v1 = 1, 3, 4 end
-	local comp = support.compositor.new({ globals = globals })
+	-- Set below, once there is something to answer with.
+	local answer_request = function() end --: is(answer_request, Function({ String, Number, Number, String }, {}))
+	local comp = support.compositor.new({ globals = globals, on_request = function(interface, id, opcode, payload) answer_request(interface, id, opcode, payload) end })
 	-- by_handle: The toplevel_windows by the id of the object that the requests about them name.
 	local toplevel_windows, by_handle, activated, timers = {}, {}, {}, {}
 	local listing_object_id, last_server_id = nil, 0xff000000
@@ -46,7 +48,7 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 	local function announce_toplevel(window)
 		last_server_id = last_server_id + 1
 		window.id = last_server_id
-		comp.objects[window.id] = protocol == "wlr" and "zwlr_foreign_toplevel_handle_v1" or "ext_foreign_toplevel_handle_v1"
+		comp:add_server_object(window.id, protocol == "wlr" and "zwlr_foreign_toplevel_handle_v1" or "ext_foreign_toplevel_handle_v1")
 		comp:event(listing_object_id, 0, u32(window.id))
 		comp:event(window.id, protocol == "wlr" and 1 or 3, wire.string(window.app_id))
 		if protocol == "wlr" then
@@ -63,13 +65,13 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 		send_state(window)
 	end
 
-	local handle_request = comp.request
-	comp.request = function(self, id, opcode, payload)
-		local interface = self.objects[id]
-		handle_request(self, id, opcode, payload)
+	answer_request = function(interface, id, opcode, payload)
 		local listing_interface = protocol == "wlr" and "zwlr_foreign_toplevel_manager_v1" or "ext_foreign_toplevel_list_v1"
-		if interface == "wl_registry" and self.objects[self.last_id] == listing_interface then
-			listing_object_id = self.last_id
+		local bound_interface, bound_interface_end = nil, 0
+		if interface == "wl_registry" then bound_interface, bound_interface_end = read_string(payload, 4) end
+		if bound_interface == listing_interface then
+			-- The version comes between the name of the interface and the new object's id.
+			listing_object_id = read_u32(payload, bound_interface_end + 4)
 			for _, window in ipairs(toplevel_windows) do announce_toplevel(window) end
 		elseif interface == "zwlr_foreign_toplevel_handle_v1" then
 			if opcode == 2 or opcode == 3 then set_minimized(id, opcode == 2) end
@@ -90,14 +92,14 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 
 	local connection = nil
 	local hiding = window_hiding_by_minimizing.create_window_hiding_by_minimizing(function()
-		connection = comp:connect()
+		connection = comp:connect_without_window()
 		return connection
 	end, "org.example.Test", function(run, at) timers[run] = at end, function() return comp.now end)
 
 	-- As the event loop: delivers what was sent, and runs the timers that are due.
 	local function deliver_messages()
 		repeat
-			while #comp.out > 0 and connection do
+			while comp:has_unreceived_events() and connection do
 				connection:dispatch_while_kept_open()
 				if connection.disconnect_reason or not connection.should_stay_connected then break end
 			end
@@ -132,7 +134,7 @@ local function create_toplevel_compositor(protocol, ignores_minimize)
 	end
 
 	return { open_toplevel = open_toplevel, set_windows_hidden_and_wait = set_windows_hidden_and_wait, deliver_messages = deliver_messages, activated = activated, are_windows_hidden_by_minimizing = hiding.are_windows_hidden_by_minimizing,
-		is_closed = function() return comp.closed or false end }
+		is_connection_closed = function() return comp:is_connection_closed() end }
 end
 
 local function hides_and_shows(protocol)
@@ -155,7 +157,7 @@ local function hides_and_shows(protocol)
 	eq(join_as_text(front.is_minimized, back.is_minimized, opened_meanwhile.is_minimized, minimized_before.is_minimized), "false false false true")
 	eq(table.concat(compositor.activated, ", "), "front")
 	eq(compositor.are_windows_hidden_by_minimizing(), false)
-	eq(compositor.is_closed(), true)
+	eq(compositor.is_connection_closed(), true)
 end
 
 local function fails_as_unsupported(protocol, ignores_minimize)
