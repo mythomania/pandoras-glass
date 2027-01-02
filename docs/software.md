@@ -1,8 +1,17 @@
 # Installed software
 
-"Installed software" (`pdog do installed_software`) is one list of what is installed, from every source that can be read. It is read-only: nothing installs, removes or updates. It runs no package manager and doesn't use the network, so no source can list available updates.
+"Installed software" (`pdog do installed_software`) is one list of what is installed, from every package manager that can be read. It is read-only: nothing installs, removes or updates. It runs no package manager and doesn't use the network, so it can't list available updates.
 
-Code: `lua/software/` (`software_source.lua` is the interface, `installed_software.lua` joins the sources), `lua/pdog/startup/software.lua`, `lua/pdog/viewers/software.lua`.
+It opens with what was requested and what no package manager records either way; taking the filter off shows the dependencies too. It follows installs, removals and updates. A row's page lists what the software needs and what needs it (directly, not what those need in turn).
+
+Code, in `lua/packages/`:
+
+- `installed_package_reader.lua` is the interface of one package manager's reader, implemented by the `*_installed_package_reader.lua` files. Each is given a `files.restricted_file_reader` for its own directories.
+- `installed_software_listing.lua` joins them into the rows of `installed_software_rows.lua`.
+- `pdog/startup/installed_software_worker.lua` is a process that does all the reading, so that the window isn't blocked; `installed_software_listing_server.lua` and `remote_installed_software_listing.lua` carry the rows to the app. A worker process gets no environment, so the app passes the variables it needs as arguments.
+- `pdog/viewers/installed_software.lua` is a row's page.
+
+A change is noticed by looking at the modification times of the package managers' records every 2 s while something follows the list.
 
 ## Trying it
 
@@ -16,11 +25,11 @@ Code: `lua/software/` (`software_source.lua` is the interface, `installed_softwa
 - Only against made-up data: system Flatpak, dpkg, pacman, apk. The same author wrote that data and the readers, from memory of the formats, so their agreement shows nothing about real systems.
 - Never run: NixOS user packages (the made-up system has none), `nix-env` profiles (`manifest.nix`), the configuration copy in `/run/current-system`, real NixOS configurations, reading a Nix database while it's being written.
 - Flatpak's `deploy` file is decoded as the GVariant type `(ssasta{sv})`. The output was plausible but not compared with `flatpak list`.
-- In a window, only the made-up system was tried. Not tried there: the settings link, the tiles view, sorting by another column, "Always open … with this filter", opening a row whose software is gone, thousands of rows.
+- In a window, only the made-up system was tried, in a headless sway: the list with its default filter, a row's page with its needs, files and running process, and the list following an added dpkg package and a removed Flatpak runtime. Not tried there: "Needed by", the settings link, taking the filter off, the tiles view, sorting by another column, "Always open … with this filter", opening a row whose software is gone, thousands of rows.
 
 ## Joining rows
 
-The rules are at the top of `installed_software.lua`. What follows from them:
+The rules are at the top of `installed_software_listing.lua`. What follows from them:
 
 - One program installed through two sources (a Flatpak and a system package) is two rows on purpose: they are two installations.
 - Showing a process at the requested package that wraps its package (`firefox` running from `firefox-unwrapped`) is a guess. It's wrong when that package only uses a shared program.
@@ -30,7 +39,7 @@ The rules are at the top of `installed_software.lua`. What follows from them:
 
 The user, asked whether the app may read the NixOS configuration to know what was asked for: "sure".
 
-`nixos_configuration.lua` reads it as text because the app has no Nix evaluator. So a package that the system links to directly stays "requested (a guess)" when:
+`nixos_configuration_package_names.lua` reads it as text because the app has no Nix evaluator. So a package that the system links to directly stays "requested (a guess)" when:
 
 - its entry isn't a plain name (an override, a call, a flake input, a variable);
 - the configured name differs from the store's (`python3Packages.requests` is `python3.12-requests`, `nodejs_22` is `nodejs`);
@@ -45,14 +54,13 @@ A standalone home-manager configuration (`~/.config/home-manager`) isn't read. W
 ## Not built
 
 - Installing, removing, updating; listing available updates.
-- Following changes: sources are read only when the list is opened or reloaded.
 - Searching by package name or description (only row names match, as in every list).
 - One search result for an application, its installed software and its running process.
 - Sources for rpm, Snap, Homebrew, winget, MSI, game stores, pipx, cargo, npm; anything outside Linux. For rpm: since 4.16 the database is SQLite (`/var/lib/rpm/rpmdb.sqlite` or `/usr/lib/sysimage/rpm/`) with one binary header per package in the table `Packages`, and older ones are Berkeley DB or ndb; there was no real one to try against. Snap's state (`/var/lib/snapd/state.json`) is readable by root only. Both from memory. Installed Steam games are already read by `lua/games/steam.lua`.
 
 ## Design
 
-The user left the design to us ("up to u"). `lua/software/` and `lua/programs/` are replaced by `lua/packages/`, with separate interfaces for reading what is installed, finding what can be installed, planning and applying a change, and finding earlier states. Whoever only shows the list can't change anything.
+The user left the design to us ("up to u"). `lua/software/` (done) and `lua/programs/` (not yet) are replaced by `lua/packages/`, with separate interfaces for reading what is installed, finding what can be installed, planning and applying a change, and finding earlier states. Whoever only shows the list can't change anything.
 
 - The list opens with what was requested. Dependencies are shown with the software that needs them.
 - Install is offered in the search window, and Uninstall wherever a program is shown. They ask only if other software would be removed or something can't be undone. Settings stay unless the person chooses to delete them.

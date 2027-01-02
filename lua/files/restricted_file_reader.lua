@@ -8,6 +8,7 @@ local M = {}
 --: PathNotFound = { discriminator = "path not found" }
 M.path_not_found = { discriminator = "path not found" } --: is(M.path_not_found, PathNotFound)
 --: RestrictedFileReadError = OneOf(failures.AccessRevoked, failures.PermissionDenied, failures.RequestRejected, PathNotFound)
+-- file_modified_at_unix_seconds: with its fraction, so that two changes within one second differ.
 --: RestrictedFileStatus = { is_restricted_path_directory = Boolean, file_size_bytes = Number, file_modified_at_unix_seconds = Number }
 
 local RestrictedFileReader = {} --: is_interface(RestrictedFileReader)
@@ -38,7 +39,14 @@ function RestrictedFileReader.resolve_path_links(readable_path)
 	--: returns(String, Nil)
 	--: returns(Nil, RestrictedFileReadError)
 end
+-- Returns the address that a browser noted that the file was downloaded from, or "" if none is noted.
+function RestrictedFileReader.find_download_origin_url(readable_file_path)
+	--: is(readable_file_path, String)
+	--: returns(String, Nil)
+	--: returns(Nil, RestrictedFileReadError)
+end
 
+--: RestrictedFileReaderDependency = { restricted_file_reader = RestrictedFileReader }
 M.RestrictedFileReader = RestrictedFileReader
 M.restricted_file_reader_function_effects = {
 	[RestrictedFileReader.read_restricted_file_bytes] = { changes_nothing_observable = true },
@@ -46,6 +54,7 @@ M.restricted_file_reader_function_effects = {
 	[RestrictedFileReader.list_directory_entry_names] = { changes_nothing_observable = true },
 	[RestrictedFileReader.find_restricted_file_status] = { changes_nothing_observable = true },
 	[RestrictedFileReader.resolve_path_links] = { changes_nothing_observable = true },
+	[RestrictedFileReader.find_download_origin_url] = { changes_nothing_observable = true },
 }
 --: is(M.restricted_file_reader_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 

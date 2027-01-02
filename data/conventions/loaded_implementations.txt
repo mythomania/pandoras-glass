@@ -518,7 +518,7 @@ lua/pdog/viewers/metadata.lua: lua/image/metadata/image_metadata.lua lua/pdog/co
 lua/pdog/viewers/model.lua: lua/ui/chooser.lua lua/ui/window_renderer.lua
 lua/pdog/viewers/pdf.lua: lua/ui/elements.lua lua/ui/window_renderer.lua
 lua/pdog/viewers/script.lua: lua/terminals/terminal_element.lua lua/ui/window_renderer.lua lua/writing/shebang.lua
-lua/pdog/viewers/software.lua: lua/pdog/list_sorting.lua
+lua/pdog/viewers/installed_software.lua: lua/pdog/list_sorting.lua
 lua/pdog/viewers/sound_connections.lua: lua/ui/list.lua lua/web/codec.lua
 lua/pdog/viewers/sound_pack.lua: lua/key_sounds/typed_sounds.lua lua/pdog/viewers/alternative_views.lua
 lua/pdog/viewers/spectrogram.lua: lua/image/large_image.lua lua/pdog/viewers/alternative_views.lua lua/ui/window_renderer.lua
@@ -596,8 +596,7 @@ lua/settings/git.lua: lua/repositories/command_queue.lua
 lua/settings/gsettings.lua: lua/repositories/command_queue.lua lua/services/results_from_bus_calls.lua
 lua/settings/sysctl.lua: lua/folders/folder.lua lua/repositories/command_queue.lua
 lua/settings/sysfs_values.lua: lua/linux/files.lua
-lua/software/nix.lua: lua/tables/sqlite.lua
-lua/software/software_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/packages/installed_software_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
 lua/tables/csv.lua: lua/folders/folder.lua
 lua/tables/sqlite_apart.lua: lua/tables/sqlite.lua
 lua/tables/xlsx.lua: lua/documents/archive.lua lua/files/formats/zip.lua

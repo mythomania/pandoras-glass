@@ -8,7 +8,7 @@
 --     watch_drives(): from then on, a drive that is connected gets a notice that opens it. nil: not on this computer
 --     sounds: nil, or pdog.startup.sound_connections' `listed`: what gives and takes sound as a list
 --     trash: files.trash' Trash, which is a list if it can be listed
---     software: nil, or what pdog.startup.software gives: the installed software of all sources as a list
+--     software: nil, or what pdog.startup.installed_software gives: the installed software of all sources as a list
 --     extension_list: extensions.listed_extensions': the extensions of other programs as a list. nil: no such program was found
 --     open(at, title): shows what is at an address. written(name, value): as pdog.display_text writes a value
 --     begins: by address, as web.resource_server has them. tools: actions that need no window, by the ids that pdog.default_configuration has
@@ -43,9 +43,8 @@ local saved_searches = require("pdog.saved_searches")
 local service_rows = require("schedules.service_rows")
 local service_sources_of = require("schedules.service_sources")
 local shipped = require("pdog.default_configuration")
-local software_listed = require("software.installed_software")
-local software_rows = require("software.software_rows")
-local softwares = require("pdog.startup.software")
+local software_rows = require("packages.installed_software_rows")
+local softwares = require("pdog.startup.installed_software")
 local sound_connections = require("pdog.startup.sound_connections")
 local sound_rows = require("pdog.sound_rows")
 local sources_of = require("pdog.palette_sources")
@@ -186,12 +185,12 @@ return function(o)
 	end
 	local software = o.software
 	if software then
-		begins[SOFTWARE] = function(side) return require("software.software_rows_codec").Listing(side).write(software.listed().listing, SOFTWARE) end
+		begins[SOFTWARE] = function(side) return require("packages.installed_software_rows_codec").InstalledSoftwareListing(side).write(software.listed().installed_software_listing, SOFTWARE) end
 		add_tool("installed_software", SOFTWARE, "Installed software")
 		-- From what was read last: every typed text would otherwise read all sources again.
 		local function list_software(told)
-			--: is(told, results.ResultCallback(results.ListPage(software_rows.Row)))
-			return software.listed().list_known(told)
+			--: is(told, results.ResultCallback(results.ListPage(software_rows.InstalledSoftwareRow)))
+			return software.listed().list_last_received_rows(told)
 		end
 		add_source(SOFTWARE, list_kinds.software, "Installed", { "version", "source" }, list_software, function(row) return row end)
 	end

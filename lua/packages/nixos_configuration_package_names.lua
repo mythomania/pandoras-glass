@@ -1,8 +1,9 @@
 -- Which packages a NixOS configuration names, read from its files as text. Nix is a language and this doesn't evaluate it: it finds the lists that are written
 -- out for the options that install packages, and takes the entries that are plain names. docs/software.md, "The NixOS configuration", says what that leaves out.
 --
---   read({ disk, root, built_unix_seconds }) -> Names, or nil where no configuration is found that the running system can have been built from
---     root: "" or a path that stands before all others. built_unix_seconds: when the running system came into the store; nil: not known
+--   read_nixos_configuration_package_names({ restricted_file_reader, system_root_path, built_unix_seconds }) -> Names, or nil where no configuration is found
+--   that the running system can have been built from. A file that the reader may not read, such as an import from a home directory, is left out.
+--     system_root_path: "" or a path that stands before all others. built_unix_seconds: when the running system came into the store; nil: not known
 --   Names: system: the names in `environment.systemPackages`. by_user: by user name, those in `users.users.NAME.packages` and, with home-manager as a NixOS
 --     module, `home-manager.users.NAME.home.packages`. A name is the last part of what is written ("pkgs.kdePackages.kate": "kate"), in lower case
 --     undecided: how many entries were something else than a name (a call, an override, a package of a flake's input). files: what was read
@@ -14,15 +15,17 @@
 -- A configuration elsewhere (a flake in a home folder, given to nixos-rebuild by hand) isn't found: nothing on a running system records where it was built from.
 --
 -- A file of /etc/nixos that was changed after the system was built makes the whole answer nil: the system that runs was built from something else.
-local sources = require("software.software_source")
+--: local reader_support = require("packages.installed_package_reader_support")
+local restricted_file_readers = require("files.restricted_file_reader")
 
 local M = {}
 
 --: Options = {
---:   disk = sources.Disk,
---:   root = String,
+--:   restricted_file_reader = restricted_file_readers.RestrictedFileReader, system_root_path = String,
 --:   built_unix_seconds = Optional(Number),
 --: }
+--: extends(Options, restricted_file_readers.RestrictedFileReaderDependency)
+--: extends(Options, reader_support.SystemRootPathDependency)
 --: Names = {
 --:   system = Set(String),
 --:   package_names_by_user = Map(String, Set(String)),
@@ -144,10 +147,18 @@ local function target_of(path)
 	return user
 end
 
-function M.read(o)
+function M.read_nixos_configuration_package_names(o)
 	--: is(o, Options)
 	--: returns(Optional(Names))
-	local disk, root = o.disk, o.root
+	local restricted_file_reader, root = o.restricted_file_reader, o.system_root_path
+
+	local function find_file_type(path)
+		--: is(path, String)
+		--: returns(Optional(String))
+		local status = restricted_file_reader.find_restricted_file_status(path)
+		if not status then return nil end
+		return status.is_restricted_path_directory and "dir" or "file"
+	end
 	local names = { system = {}, package_names_by_user = {}, undecided = 0, files = {} } --: is(names, Names)
 	local seen = {} --: is(seen, Set(String))
 	local is_newer = false
@@ -161,18 +172,19 @@ function M.read(o)
 		-- A file copied into the store was written beside the others of the configuration.
 		if from == root .. COPIED then folder = root .. FOLDER end
 		local path = written:sub(1, 1) == "/" and root .. written or folder .. "/" .. written
-		if disk.find_file_type(path) == "dir" then path = path .. "/default.nix" end
+		if find_file_type(path) == "dir" then path = path .. "/default.nix" end
 		read(path, prefix)
 	end
 
 	read = function(path, prefix)
-		local real = disk.real(path)
+		local real = restricted_file_reader.resolve_path_links(path)
 		if not real or seen[real] or #names.files >= MOST_FILES then return end
 		seen[real] = true
-		local source = disk.read_file(real)
+		local source = restricted_file_reader.read_restricted_file_bytes(real)
 		if not source then return end
 		names.files[#names.files + 1] = real
-		local changed, built = disk.read_modified_unix_seconds(real), o.built_unix_seconds
+		local status, built = restricted_file_reader.find_restricted_file_status(real), o.built_unix_seconds
+		local changed = status and math.floor(status.file_modified_at_unix_seconds)
 		if path ~= root .. COPIED and changed and built and changed > built then is_newer = true end
 		local tokens = tokens_of(source)
 		local open, bindings, withs = {}, {}, {} --: is(open, List(Frame)); is(bindings, List(Binding)); is(withs, List(Number))
@@ -306,7 +318,7 @@ function M.read(o)
 	end
 
 	for _, path in ipairs({ root .. COPIED, root .. FOLDER .. "/flake.nix", root .. FOLDER .. "/configuration.nix" }) do
-		if disk.find_file_type(path) == "file" then
+		if find_file_type(path) == "file" then
 			read(path, {})
 			break
 		end

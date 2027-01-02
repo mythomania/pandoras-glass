@@ -1,5 +1,5 @@
 -- The kinds of lists that aren't folders, as data (pdog.list_sorting's Kind): what each can show, be sorted by and be filtered by. The id of a part is the name of the property
--- that it shows (processes.program_rows, schedules.service_rows, pdog.sound_rows, pdog.history_rows, software.software_rows, disks.drive_rows), and its name ends as pdog.display_text writes its values.
+-- that it shows (processes.program_rows, schedules.service_rows, pdog.sound_rows, pdog.history_rows, packages.installed_software_rows, disks.drive_rows), and its name ends as pdog.display_text writes its values.
 --
 --   list_kinds.programs: what runs. list_kinds.services: the services of the init systems. list_kinds.sounds: what gives and takes sound. list_kinds.history: the steps that can be undone and redone. list_kinds.trash: what is in the trash (files.trash_rows, shown by pdog.viewers.trash). list_kinds.software: what is installed. list_kinds.extensions: the extensions of other apps (extensions.listed_extensions). list_kinds.drives: the volumes of the disks. list_kinds.places: the addresses of the lists that are places, as a folder is: the drives. list_kinds.all: all of them. list_kinds.every: those and folders (arranging.FOLDER): every kind of list that the settings have a table for
 local arranging = require("pdog.list_sorting")
@@ -118,7 +118,7 @@ M.history = { id = "history", label = "History", has_folders = false, words_in =
 	} }
 --: is(M.history, arranging.Kind)
 
--- A choice of a text group is found by its id, which is the value itself: here a source's name as pdog.startup.software gives it, one word.
+-- A choice of a text group is found by its id, which is the value itself: here a package manager's name as pdog.startup.installed_software_worker gives it, one word.
 -- The id of a group is letters only: the view reads a choice as the group's id, a space and the choice's.
 M.software = { id = "software", label = "Installed software", has_folders = false, words_in = nil,
 	parts = {
@@ -138,8 +138,10 @@ M.software = { id = "software", label = "Installed software", has_folders = fals
 		{ id = "source", label = "Source", name = "source", discriminator = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
 			choice("Flatpak-system", "Flatpak (system)", nil, nil), choice("Flatpak-user", "Flatpak (user)", nil, nil), choice("dpkg", "dpkg", nil, nil), choice("pacman", "pacman", nil, nil), choice("apk", "apk", nil, nil),
 			choice("Files", "Files only", nil, nil) } },
-		{ id = "reason", label = "Installed as", name = "installed_as", discriminator = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil) } },
-	} }
+		{ id = "reason", label = "Installed as", name = "installed_as", discriminator = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil), choice("unknown", "Not recorded", nil, nil) } },
+	},
+	-- Software of which nobody knows whether it was asked for is shown too, as it may have been.
+	default_filter = { reason = "requested unknown" } }
 --: is(M.software, arranging.Kind)
 
 -- An app is chosen by its command, as extensions.vscode_relatives knows it.

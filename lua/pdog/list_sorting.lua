@@ -2,6 +2,7 @@
 --
 --   Kind: what can be shown, sorted and filtered in one kind of list, such as folders (arranging.FOLDER). Nothing in it is a function
 --     label: what such lists are called, as a plural. parts, groups, sort, layout: below. has_folders: some of its things contain others, which can come first. words_in: the property that the words of the filter have to be in; nil: any
+--     default_filter: the filter (below) that a list of this kind is shown with where the settings don't say one; nil: everything is shown
 --     squares_by: the id of the part, a number, that is the area of each thing in the layout "squares" (pdog.treemap); nil: the kind has no such layout
 --   Part: something that is known about a thing, such as its size. It can be a column of the list, a line below the names of the tiles, and what the list is sorted by; "sort_by_" and "show_" with its id are
 --     the actions for it (shipped.people). name: as properties are called, with the unit at the end. wide: its column, in heights of the text.
@@ -120,6 +121,7 @@ local M = {}
 --:   has_folders = Boolean,
 --:   words_in = Optional(String),
 --:   squares_by = Optional(String),
+--:   default_filter = Optional(Map(String, String)),
 --: }
 -- A piece of a filter's text. from, to: the first byte and the one after its last, as string.sub counts. conditions: what it compares, if the supply knows it as more than a
 -- word; colon: then, the byte after the colon behind its name. word: as it is typed.
