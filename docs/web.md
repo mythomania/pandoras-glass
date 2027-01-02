@@ -117,7 +117,7 @@ The boundary between the two implementations is `windows:open(options)` of `lua/
 
 `lua/window/window_stack.lua` has no DOM and no drawing, because a compositor needs the same logic. Windows in a page aren't `iframe`s: menus would be cut off at the window's edge, and every window would load the program again.
 
-Appearance changed in the page is kept in that browser (`localStorage`) on top of the computer's settings and never changes them: a phone may need something else, and a device that can only view can have its own appearance.
+Today, appearance changed in the page is kept only in that browser (`localStorage`), on top of the computer's settings. That isn't how it should be: a device is to be one layer of the common settings cascade, and can also write to the other layers that it was handed ([changeable_ui.md](changeable_ui.md), "One settings cascade").
 
 ### HTML
 
