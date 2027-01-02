@@ -100,8 +100,9 @@ local function contents(folder)
 	for _, one in ipairs(disk.list_directory(folder) or {}) do if one.file_type ~= "dir" then out[disk.read_file(folder .. "/" .. one.name)] = one.name end end
 	return out
 end
-local function computer(files)
-	return { files = files, random_bytes = support.files.random, now_unix_seconds = function() return 86400 * 20000 end, replace_database_file = function(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end, memory = support.memory }
+local function merge_fallback_folder_on(files, folder, stand_in, places)
+	local function replace_database_file(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end
+	return taking_over.merge_fallback_folder(folder, stand_in, places, files, support.memory, replace_database_file, support.files.random, function() return 86400 * 20000 end)
 end
 
 -- A folder, the stand-in that was filled from it, and what each of the two had since.
@@ -157,7 +158,7 @@ end
 function T.what_was_only_in_memory_comes_after_what_nobody_changed()
 	local own, folder, stand_in = begun(here)
 	local places = { { moved_from = stand_in, moved_to = folder } }
-	local tells = assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, places))
+	local tells = assert(merge_fallback_folder_on(disk, folder, stand_in, places))
 	eq(#tells, 0) eq(disk.find_file_type(stand_in), nil)
 	after_one(folder)
 	local place = own_places.app_folder_from_path(disk, folder)
@@ -182,7 +183,7 @@ end
 
 function T.what_was_only_read_in_memory_leaves_the_folder_alone()
 	local own, folder, stand_in = begun(function() end, there)
-	eq(#assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, {})), 0)
+	eq(#assert(merge_fallback_folder_on(disk, folder, stand_in, {})), 0)
 	local seen = seen_in(folder)
 	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.pdog, "first third") eq(disk.find_file_type(stand_in), nil)
 	eq(#disk.list_directory(folder .. "/drafts"), 2)
@@ -191,7 +192,7 @@ end
 
 function T.of_two_versions_both_stay_and_the_person_is_told()
 	local own, folder, stand_in = begun(here, there)
-	local tells = assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
+	local tells = assert(merge_fallback_folder_on(disk, folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
 	after_both(folder, stand_in)
 	local all = table.concat(tells, "\n")
 	for _, what in ipairs({ "devices.json", "clipboard history", "“both.txt”", "“one.txt”" }) do assert(all:find(what, 1, true), what .. ": " .. all) end
@@ -220,14 +221,14 @@ local function stopped_anywhere(change_there, check)
 			local own, folder, stand_in = begun(here, change_there)
 			local places = { { moved_from = stand_in, moved_to = folder } }
 			local files, is_stopped = stopped_at(count, is_killed, folder)
-			local tells = taking_over.merge_fallback_folder(computer(files), folder, stand_in, places)
+			local tells = merge_fallback_folder_on(files, folder, stand_in, places)
 			is_over = not is_stopped()
 			if not tells then
 				-- The program goes on there.
 				local seen = seen_in(stand_in)
 				assert(seen.typed["typed in memory"] and seen.typed["another one"] and seen.stores.pdog == "first second", "the stand-in is whole")
 			end
-			if disk.find_file_type(stand_in) then assert(taking_over.merge_fallback_folder(computer(disk), folder, stand_in, places)) end
+			if disk.find_file_type(stand_in) then assert(merge_fallback_folder_on(disk, folder, stand_in, places)) end
 			local ok, why = pcall(check, folder, stand_in)
 			assert(ok, (is_killed and "killed" or "full") .. " at " .. count .. ": " .. tostring(why))
 			own.remove()

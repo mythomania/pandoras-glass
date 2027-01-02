@@ -11,6 +11,7 @@ local documents = require("documents.document")
 local markdown = require("documents.markdown")
 local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
+local html_serializers = require("documents.html_serializer")
 
 local M = {}
 
@@ -172,10 +173,10 @@ local function add_spoken_marks(block)
 end
 
 -- The documents can't be changed.
-function M.create_reader(event_loop)
-	--: is(event_loop, results.EventLoop)
+function M.create_reader(html_serializer, event_loop)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentReader)
-	local markdown_reader = markdown.create_reader(event_loop, create_chat_syntax())
+	local markdown_reader = markdown.create_reader(html_serializer, event_loop, create_chat_syntax())
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument); is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		return markdown_reader.read_document(serialized_document, function(result)

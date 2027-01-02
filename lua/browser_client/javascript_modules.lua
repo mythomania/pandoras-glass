@@ -6,6 +6,7 @@ local browsers = require("web.browser")
 local colorers = require("writing.syntax_highlighter")
 local controls = require("ui.control")
 local documents = require("ui.window_renderer")
+local markup = require("ui.markup")
 local document_way = require("pdog.viewers.document")
 local pdf = require("browser_client.pdf")
 local elements = require("ui.elements")
@@ -47,9 +48,9 @@ local ways = require("pdog.viewer")
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
 --: Difference = { before = List(String), after = List(String), regions = List(Region) }
--- What browser_client.presentation needs. native: for browser_client.dom_renderer. document_in: what a view has under that name, as browser_client.dom_renderer takes it. addressed: the same pictures; those of a page have an address. difference: what was changed in a text, if that is to be shown. read_only: the text of a field that can't be changed. is_text: whether that is a field for text.
+-- What browser_client.presentation needs. formatted_text_converter: creates the nodes for the formatted texts of pages. native: for browser_client.dom_renderer. document_in: what a view has under that name, as browser_client.dom_renderer takes it. addressed: the same pictures; those of a page have an address. difference: what was changed in a text, if that is to be shown. read_only: the text of a field that can't be changed. is_text: whether that is a field for text.
 -- show_line: selects that line of a textarea, counted from 1.
---: Bridge = { picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), native = showing.Native, addressed = Function({ Function({ String }, { Optional(pixel_images.PixelImage) }) }, { filling_css.GetPictureResource }), document_in = Function({ ways.View, String }, { Optional(surfaces.Surface) }),
+--: Bridge = { formatted_text_converter = markup.CreateFormattedTextNodes, picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), native = showing.Native, addressed = Function({ Function({ String }, { Optional(pixel_images.PixelImage) }) }, { filling_css.GetPictureResource }), document_in = Function({ ways.View, String }, { Optional(surfaces.Surface) }),
 --:   difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.FieldElement }, { things.TextElement }), is_read_only = Function({ Optional(browsers.EventTarget) }, { Boolean }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil. file_of(part): of a thing that is one
 --: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})

@@ -15,13 +15,14 @@ M.BASE_CSS, M.create_css = style_sheet_css.BASE_CSS, style_sheet_css.create_css
 -- max_table_rows: the maximum number of rows per table. The page still contains the total number.
 -- style_sheet_urls: in order. alternative_style_sheet_urls: other style sheets that a script can switch to. script_urls: those of modules.
 -- initial_data_json: JSON for the scripts, written to a script element of this type.
--- get_picture_resource: as for create_css(). get_document_url: as in ui.markup.
+-- get_picture_resource: as for create_css(). get_document_url, create_formatted_text_nodes: as in ui.markup.
 --: HtmlPageOptions = {
 --:   language = String, is_right_to_left = Boolean, max_table_rows = Number, style_sheet_urls = List(String), alternative_style_sheet_urls = Optional(List(String)),
 --:   initial_data_json = Optional(String), script_urls = Optional(List(String)), get_picture_resource = Optional(object_fit_css.GetPictureResource),
---:   get_document_url = Optional(Function({ String }, { String })),
+--:   get_document_url = Optional(Function({ String }, { String })), create_formatted_text_nodes = Optional(markup.CreateFormattedTextNodes),
 --: }
 --: is_data_type(HtmlPageOptions)
+--: extends(HtmlPageOptions, markup.FormattedTextPageOptions)
 
 local function escape_text(text)
 	--: is(text, String)
@@ -42,11 +43,11 @@ local function create_element(tag, attributes, children)
 	return { discriminator = "element", tag = tag, attributes = attributes, children = children }
 end
 
-local VOID_TAGS = { input = true, meta = true, link = true, img = true }
+local VOID_TAGS = { input = true, meta = true, link = true, img = true, hr = true }
 --: is(VOID_TAGS, Map(String, Boolean))
 -- Elements whose children are written on separate lines. Whitespace between these has no effect.
 local BLOCK_TAGS = { html = true, head = true, body = true, header = true, main = true, aside = true, table = true, thead = true, tbody = true, nav = true, div = true, menu = true, search = true,
-	fieldset = true, details = true, dialog = true, select = true, figure = true }
+	fieldset = true, details = true, dialog = true, select = true, figure = true, ul = true, ol = true, blockquote = true }
 --: is(BLOCK_TAGS, Map(String, Boolean))
 
 -- written_ids: the ids that were already used.
@@ -95,7 +96,7 @@ function M.create_html(page, options)
 	for _, address in ipairs(options.alternative_style_sheet_urls or {}) do head[#head + 1] = create_element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
 	for _, address in ipairs(options.script_urls or {}) do head[#head + 1] = create_element("script", { { "type", "module" }, { "src", address } }, {}) end
 	if options.initial_data_json then head[#head + 1] = create_element("script", { { "type", "application/json" } }, { { discriminator = "words", text = options.initial_data_json } }) end
-	local body, parts = markup.create_body_nodes(page, { get_picture_resource = options.get_picture_resource, get_document_url = options.get_document_url, get_visible_rows = function() return 1, options.max_table_rows end }), { "<!doctype html>" }
+	local body, parts = markup.create_body_nodes(page, { get_picture_resource = options.get_picture_resource, get_document_url = options.get_document_url, create_formatted_text_nodes = options.create_formatted_text_nodes, get_visible_rows = function() return 1, options.max_table_rows end }), { "<!doctype html>" }
 	--: is(parts, List(String))
 	local ids = {}
 	--: is(ids, Map(String, Boolean))

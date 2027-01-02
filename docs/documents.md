@@ -16,6 +16,22 @@ has the reasons and limits that the code doesn't show.
   without a warning.
 - Our Markdown reader differs from CommonMark 0.31 on, among others: tabs right after a list or quote marker, rare HTML entity names, link
   titles over several lines, and HTML interrupted by blank lines.
+- **Every output that is a tree of elements comes from the same conversion,** `documents.document_conversion`: pages, windows, formatted texts
+  and the explanations in help popups. It nests overlapping marks and numbers the footnotes, and is handed one converter per kind of block and mark
+  (`documents.document_block_converters`). HTML files are text with indentation, so `documents.html` has its own conversion of blocks with the
+  same kinds of converters. `lua/pdog/startup/` chooses the converters. The type checker reports a missing one.
+- **Other code can add kinds of blocks and marks.** The types have parameters for the blocks and marks inside, so a `OneOf` can combine the
+  built-in kinds with others:
+
+  ```lua
+  --: function ChartBlock(D) return { discriminator = "chart", bar_heights = List(Number), caption_blocks = List(BlockWithCharts(D)) } end
+  --: function BlockWithCharts(D) return OneOf(documents.BuiltInDocumentBlock(BlockWithCharts(D), documents.InlineMarkWithDestination(D)), ChartBlock(D)) end
+  ```
+
+  The converter for `BlockWithCharts` converts a chart itself and passes other blocks to `convert_document_block`. A
+  `documents.document_content_kinds` tells the conversion where a chart contains blocks. If it doesn't visit them, the type checker can't
+  notice, and the first footnote in a chart raises an error. Writers such as Markdown's only take the built-in kinds, so
+  `documents.document_block_mapping` replaces the others first.
 - LibreOffice and language servers only run sandboxed, because documents come from strangers. pandoc always runs with `--sandbox`.
 
 ## Tables

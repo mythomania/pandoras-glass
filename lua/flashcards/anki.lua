@@ -6,6 +6,7 @@
 --
 -- When it comes back is told to about a day, as Anki counts whole days from a certain hour. Cards of notes with other fields than "Front" and "Back" can be learned and removed, but not changed.
 -- Anki can't be told to change something only if nobody else did: it's looked at right before.
+local html_serializers = require("documents.html_serializer")
 local anki_connect = require("services.anki_connect")
 local decks = require("flashcards.deck")
 local documents = require("documents.document")
@@ -23,7 +24,8 @@ local M = {}
 --: local Running = results.Operation
 --: local Json = json.Json
 --: local Card = decks.Card
---: Options = { tools = results.EventLoop, connection = services.Connection, secret = Optional(String), name = String, note_type = String }
+--: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, connection = services.Connection, secret = Optional(String), name = String, note_type = String }
+--: extends(Options, html_serializers.HtmlSerializerDependency)
 --: Entry = { info = Json, tags = List(String), is_due = Boolean, back = Optional(Number) }
 
 local VERSION = 6
@@ -66,12 +68,12 @@ local function blocks_of(text)
 	html.add_page(reading, 1, text, false)
 	return reading.blocks
 end
-local function written(blocks)
-	--: is(blocks, List(documents.DocumentBlock))
+local function written(html_serializer, blocks)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(blocks, List(documents.DocumentBlock))
 	--: returns(String, Optional(String))
 	local why = nil
 	--: is(why, Optional(String))
-	local text = html.serialize(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1)
+	local text = html_serializer.serialize_document_blocks_as_html(blocks, function(what, reason) why = why or what .. ": " .. reason end, 1)
 	return (text:gsub("%s+$", "")), why
 end
 local function in_quotes(text)
@@ -201,8 +203,8 @@ function M.open(options)
 		if field(fields, FRONT) and field(fields, BACK) then
 			own.change = function(text, told)
 				local steps = results.create_operation_sequence()
-				local front, why = written(text.question)
-				local back, reason = written(text.answer)
+				local front, why = written(options.html_serializer, text.question)
+				local back, reason = written(options.html_serializer, text.answer)
 				if why or reason then return results.deliver_later(tools, told, results.failed(why or reason or "")) end
 				-- The second card of a note asks for the front.
 				if schema.number_from_json(field(info, "ord")) == 1 then front, back = back, front end
@@ -265,8 +267,8 @@ function M.open(options)
 			if one.text:find("%s") or one.text == "" then return results.deliver_later(tools, told, results.failed(("%q can't be a tag in Anki: it has a space"):format(one.text))) end
 			tags[#tags + 1] = one.text
 		end
-		local front, why = written(card.question)
-		local back, reason = written(card.answer)
+		local front, why = written(options.html_serializer, card.question)
+		local back, reason = written(options.html_serializer, card.answer)
 		if why or reason then return results.deliver_later(tools, told, results.failed(why or reason or "")) end
 		local wanted = object({ deckName = options.name, modelName = options.note_type, fields = object({ [FRONT] = front, [BACK] = back }), tags = { discriminator = "list", items = tags } })
 		ask(steps, "createDeck", { deck = options.name }, true, told, function()

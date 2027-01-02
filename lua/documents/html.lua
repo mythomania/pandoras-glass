@@ -4,12 +4,15 @@
 -- suggested deletion, and <s> is struck text. Scripts aren't run. White space that a browser collapses isn't in the texts. A change to a
 -- text with two consecutive spaces therefore fails, except in paragraphs and headings with `white-space: pre-wrap`. A DocumentWriter gives
 -- them that style if they would lose spaces otherwise, as the HTML standard recommends for editors (6.8.3).
+local document_block_converters = require("documents.document_block_converters")
+local document_content_kinds = require("documents.document_content_kinds")
 local documents = require("documents.document")
 local nested_markup = require("documents.nested_markup")
 local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
 local source_mapped_xml = require("documents.source_mapped_xml")
 local timestamps = require("documents.timestamps")
+local html_serializers = require("documents.html_serializer")
 
 local M = {}
 
@@ -439,43 +442,71 @@ local function serialize_size_attributes(mark)
 	return (width and ' width="' .. source_mapped_xml.escape_text(width) .. '"' or "") .. (height and ' height="' .. source_mapped_xml.escape_text(height) .. '"' or "")
 end
 
--- Returns the markup around the text of a mark, or nil if HTML has none. Calls report_data_loss if something is lost. Footnotes aren't
--- supported here, because their text goes elsewhere.
-function M.serialize_mark(mark, marked_text, report_data_loss)
-	--: is(mark, Mark); is(marked_text, String); is(report_data_loss, nested_markup.DataLossCallback)
-	--: returns(Optional(nested_markup.MarkMarkup))
-	local function create_element_markup(name, attributes)
-		--: is(name, String); is(attributes, Optional(String))
-		--: returns(nested_markup.MarkMarkup)
-		return { opening = "<" .. name .. (attributes or "") .. ">", closing = "</" .. name .. ">", replacement = nil }
-	end
-	if mark.discriminator == "style" then return create_element_markup(ELEMENT_NAME_BY_STYLE[mark.text_style] or "span")
-	elseif mark.discriminator == "code" then return create_element_markup("code")
-	elseif mark.discriminator == "link" then return create_element_markup("a", ' href="' .. source_mapped_xml.escape_text(mark.destination) .. '"' .. serialize_title_attribute(mark.title))
-	elseif mark.discriminator == "image" then return { opening = '<img src="' .. source_mapped_xml.escape_text(mark.destination) .. '" alt="', closing = '"' .. serialize_title_attribute(mark.title) .. serialize_size_attributes(mark) .. "/>", replacement = source_mapped_xml.escape_text(marked_text) }
-	elseif mark.discriminator == "formula" then
-		if mark.notation == "MathML" then return { opening = "", closing = "", replacement = mark.source } end
-		if mark.notation == "Office" then
-			report_data_loss("a formula", "HTML has no such formulas", marked_text)
+-- get_footnote_markup: returns the markup of the reference to a footnote, and remembers the footnote, whose text comes after the block.
+--: function HtmlMarkContext(B) return { marked_text = String, get_footnote_markup = Function({ documents.FootnoteMarkWithBlocks(B) }, { Optional(nested_markup.MarkMarkup) }) } end
+-- serialize_inner_blocks: gets the blocks and their indentation. serialize_marked_text: its callback escapes a text without marks.
+--: function HtmlBlockContext(B, K) return { indentation = String, serialize_inner_blocks = Function({ List(B), String }, { String }), serialize_marked_text = Function({ String, List(K), Function({ String }, { String }) }, { String }) } end
+-- serialize_footnote_text: gets the number, the footnote, the indentation and a function like serialize_inner_blocks.
+--: function HtmlFootnoteSerializers(B) return { create_footnote_reference_markup = Function({ Number }, { nested_markup.MarkMarkup }), serialize_footnote_text = Function({ Number, documents.FootnoteMarkWithBlocks(B), String, Function({ List(B), String }, { String }) }, { String }) } end
+-- Everything that depends on the kinds of blocks and marks in the document.
+-- create_html_mark_markup: returns nil to write the text without the mark.
+--: function HtmlBlockSerialization(B, K) return { get_marked_text_range = Function({ K }, { documents.MarkedTextRange }), serialize_html_block = Function({ B, HtmlBlockContext(B, K) }, { String }), create_html_mark_markup = Function({ K, HtmlMarkContext(B) }, { Optional(nested_markup.MarkMarkup) }), footnote_serializers = HtmlFootnoteSerializers(B) } end
+--: extends(HtmlBlockSerialization(B, K), document_content_kinds.MarkedTextRangeGetter(K)); is_data_type(HtmlBlockSerialization); is_data_type(HtmlMarkContext)
+--: function NumberedHtmlFootnote(B) return { footnote_number = Number, footnote_mark = documents.FootnoteMarkWithBlocks(B) } end
+
+local function create_element_markup(name, attributes)
+	--: is(name, String); is(attributes, Optional(String))
+	--: returns(nested_markup.MarkMarkup)
+	return { opening = "<" .. name .. (attributes or "") .. ">", closing = "</" .. name .. ">", replacement = nil }
+end
+
+-- The converters return nil if HTML can't express a mark, and call report_data_loss if something is lost.
+function M.create_html_mark_converters(report_data_loss)
+	--: is(report_data_loss, nested_markup.DataLossCallback)
+	--: returns(document_block_converters.InlineMarkConverters(results.Content(String), B, HtmlMarkContext(B), Optional(nested_markup.MarkMarkup)))
+	return {
+		convert_style_mark = function(mark) return create_element_markup(ELEMENT_NAME_BY_STYLE[mark.text_style] or "span") end,
+		convert_code_mark = function() return create_element_markup("code") end,
+		convert_link_mark = function(mark) return create_element_markup("a", ' href="' .. source_mapped_xml.escape_text(mark.destination) .. '"' .. serialize_title_attribute(mark.title)) end,
+		convert_image_mark = function(mark, context) return { opening = '<img src="' .. source_mapped_xml.escape_text(mark.destination) .. '" alt="', closing = '"' .. serialize_title_attribute(mark.title) .. serialize_size_attributes(mark) .. "/>", replacement = source_mapped_xml.escape_text(context.marked_text) } end,
+		convert_formula_mark = function(mark, context)
+			if mark.notation == "MathML" then return { opening = "", closing = "", replacement = mark.source } end
+			if mark.notation == "Office" then
+				report_data_loss("a formula", "HTML has no such formulas", context.marked_text)
+				return nil
+			end
+			return { opening = '<span class="math ' .. (mark.is_display and "display" or "inline") .. '">', closing = "</span>", replacement = source_mapped_xml.escape_text((mark.is_display and "\\[" or "\\(") .. mark.source .. (mark.is_display and "\\]" or "\\)")) }
+		end,
+		convert_footnote_mark = function(mark, context) return context.get_footnote_markup(mark) end,
+		convert_citation_mark = function(mark, context)
+			local keys = {}
+			--: is(keys, List(String))
+			for _, cited_source in ipairs(mark.cited_sources) do
+				keys[#keys + 1] = cited_source.key
+				if cited_source.prefix .. cited_source.suffix ~= "" and not context.marked_text:find(cited_source.suffix, 1, true) then report_data_loss("what is said with a citation", "HTML only has what is cited", cited_source.key) end
+			end
+			return create_element_markup("span", ' class="citation" data-cites="' .. source_mapped_xml.escape_text(table.concat(keys, " ")) .. '"')
+		end,
+		convert_insertion_mark = function(mark) return create_element_markup("ins", serialize_author_attributes(mark)) end,
+		convert_deletion_mark = function(mark) return create_element_markup("del", serialize_author_attributes(mark)) end,
+		convert_comment_mark = function(mark)
+			report_data_loss("a comment", "HTML has no comments for readers", mark.text)
 			return nil
-		end
-		return { opening = '<span class="math ' .. (mark.is_display and "display" or "inline") .. '">', closing = "</span>", replacement = source_mapped_xml.escape_text((mark.is_display and "\\[" or "\\(") .. mark.source .. (mark.is_display and "\\]" or "\\)")) }
-	elseif mark.discriminator == "citation" then
-		local keys = {}
-		--: is(keys, List(String))
-		for _, cited_source in ipairs(mark.cited_sources) do
-			keys[#keys + 1] = cited_source.key
-			if cited_source.prefix .. cited_source.suffix ~= "" and not marked_text:find(cited_source.suffix, 1, true) then report_data_loss("what is said with a citation", "HTML only has what is cited", cited_source.key) end
-		end
-		return create_element_markup("span", ' class="citation" data-cites="' .. source_mapped_xml.escape_text(table.concat(keys, " ")) .. '"')
-	elseif mark.discriminator == "insertion" then return create_element_markup("ins", serialize_author_attributes(mark))
-	elseif mark.discriminator == "deletion" then return create_element_markup("del", serialize_author_attributes(mark))
-	elseif mark.discriminator == "comment" then report_data_loss("a comment", "HTML has no comments for readers", mark.text)
-	elseif mark.discriminator == "tag" then report_data_loss("that something is a tag", "HTML has none", mark.name)
-	elseif mark.discriminator == "embed" then report_data_loss("embedded content", "it can't be found without the original location", mark.destination)
-	elseif mark.discriminator == "unknown" then report_data_loss("something", "it wasn't understood when it was read", mark.description)
-	else return nil end
-	return nil
+		end,
+		convert_tag_mark = function(mark)
+			report_data_loss("that something is a tag", "HTML has none", mark.name)
+			return nil
+		end,
+		convert_embed_mark = function(mark)
+			report_data_loss("embedded content", "it can't be found without the original location", mark.destination)
+			return nil
+		end,
+		convert_placeholder_mark = function() return nil end,
+		convert_unknown_mark = function(mark)
+			report_data_loss("something", "it wasn't understood when it was read", mark.description)
+			return nil
+		end,
+	}
 end
 
 local function serialize_footnote_reference(name)
@@ -484,87 +515,124 @@ local function serialize_footnote_reference(name)
 	return '<a href="#' .. name .. '" role="doc-noteref"><sup>' .. (name:match("%d+$") or "*") .. "</sup></a>"
 end
 
--- Returns the blocks as HTML. Footnotes are numbered from first_footnote_number.
-function M.serialize(blocks, report_data_loss, first_footnote_number)
-	--: is(blocks, List(Block)); is(report_data_loss, nested_markup.DataLossCallback); is(first_footnote_number, Number)
+local function serialize_element_with_blocks(name, attributes, blocks, context)
+	--: is(name, String); is(attributes, String); is(blocks, List(B)); is(context, HtmlBlockContext(B, K))
 	--: returns(String)
-	local html_segments, footnote_number = {}, first_footnote_number - 1
-	--: is(html_segments, List(String))
-	local function append_html(text)
-		--: is(text, String)
-		--: returns()
-		html_segments[#html_segments + 1] = text
+	return context.indentation .. "<" .. name .. attributes .. ">\n" .. context.serialize_inner_blocks(blocks, context.indentation .. "\t") .. context.indentation .. "</" .. name .. ">\n"
+end
+
+-- Returns the style attribute and the escape function for the text of a paragraph or heading.
+local function get_white_space_handling(text)
+	--: is(text, String)
+	--: returns(String, Function({ String }, { String }))
+	if has_collapsible_spaces(text) then return ' style="white-space: pre-wrap"', serialize_pre_wrap_text end
+	return "", serialize_text
+end
+
+function M.create_html_block_converters(report_data_loss)
+	--: is(report_data_loss, nested_markup.DataLossCallback)
+	--: returns(document_block_converters.DocumentBlockConverters(B, K, HtmlBlockContext(B, K), String))
+	return {
+		convert_paragraph_block = function(block, context)
+			local style_attribute, escape_text = get_white_space_handling(block.text)
+			return context.indentation .. "<p" .. style_attribute .. ">" .. context.serialize_marked_text(block.text, block.marks, escape_text) .. "</p>\n"
+		end,
+		convert_heading_block = function(block, context)
+			local style_attribute, escape_text = get_white_space_handling(block.text)
+			local text, level = context.serialize_marked_text(block.text, block.marks, escape_text), math.min(block.level, 6)
+			if block.level > 6 then report_data_loss(("level %d of a heading"):format(block.level), "HTML has six", block.text) end
+			return context.indentation .. "<h" .. level .. (block.name and ' id="' .. source_mapped_xml.escape_text(block.name) .. '"' or "") .. style_attribute .. ">" .. text .. "</h" .. level .. ">\n"
+		end,
+		convert_code_block = function(block, context)
+			return context.indentation .. "<pre><code" .. (block.language and ' class="language-' .. source_mapped_xml.escape_text(block.language) .. '"' or "") .. ">" .. context.serialize_marked_text(block.text, block.marks, source_mapped_xml.escape_text) .. (block.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n"
+		end,
+		convert_list_block = function(block, context)
+			local indentation, name = context.indentation, block.is_ordered and "ol" or "ul"
+			local html_segments = { indentation .. "<" .. name .. (block.is_ordered and block.first_item_number ~= 1 and ' start="' .. block.first_item_number .. '"' or "") .. ">\n" }
+			--: is(html_segments, List(String))
+			for _, item in ipairs(block.items) do
+				local checkbox = item.is_checked ~= nil and '<input type="checkbox" disabled=""' .. (item.is_checked and " checked=\"\"" or "") .. "/>" or ""
+				html_segments[#html_segments + 1] = indentation .. "<li>" .. checkbox .. "\n" .. context.serialize_inner_blocks(item.blocks, indentation .. "\t") .. indentation .. "</li>\n"
+			end
+			return table.concat(html_segments) .. indentation .. "</" .. name .. ">\n"
+		end,
+		convert_quote_block = function(block, context) return serialize_element_with_blocks("blockquote", "", block.blocks, context) end,
+		convert_group_block = function(block, context)
+			local name = nil
+			--: is(name, Optional(String))
+			for element_name, group_role in pairs(GROUP_ROLE_BY_ELEMENT_NAME) do if group_role == block.group_role and (not name or element_name < name) then name = element_name end end
+			if name == "caption" then name = "figcaption" end
+			return serialize_element_with_blocks(name or "div", "", block.blocks, context)
+		end,
+		convert_table_block = function(block, context)
+			local html_segments = { context.indentation .. "<table>\n" }
+			--: is(html_segments, List(String))
+			for _, row in ipairs(block.rows) do
+				html_segments[#html_segments + 1] = context.indentation .. "<tr>\n"
+				for _, cell in ipairs(row) do
+					html_segments[#html_segments + 1] = serialize_element_with_blocks(cell.is_header and "th" or "td", (cell.column_span > 1 and ' colspan="' .. cell.column_span .. '"' or "") .. (cell.row_span > 1 and ' rowspan="' .. cell.row_span .. '"' or ""), cell.blocks, context)
+				end
+				html_segments[#html_segments + 1] = context.indentation .. "</tr>\n"
+			end
+			return table.concat(html_segments) .. context.indentation .. "</table>\n"
+		end,
+		convert_thematic_break_block = function(_, context) return context.indentation .. "<hr/>\n" end,
+		convert_unknown_block = function(block)
+			report_data_loss("something", "it wasn't understood when it was read", block.description)
+			return ""
+		end,
+	}
+end
+
+function M.create_html_footnote_serializers()
+	--: returns(HtmlFootnoteSerializers(B))
+	return {
+		create_footnote_reference_markup = function(footnote_number) return { opening = serialize_footnote_reference("note-" .. footnote_number), closing = "", replacement = nil } end,
+		serialize_footnote_text = function(footnote_number, footnote, indentation, serialize_inner_blocks)
+			return indentation .. '<aside id="note-' .. footnote_number .. '" role="doc-footnote">\n' .. serialize_inner_blocks(footnote.blocks, indentation .. "\t") .. indentation .. "</aside>\n"
+		end,
+	}
+end
+
+-- Writes each footnote after the block with its reference, as e-books do. Footnotes are numbered from first_footnote_number.
+function M.serialize_blocks_as_html(blocks, html_block_serialization, first_footnote_number)
+	--: is(blocks, List(B)); is(html_block_serialization, HtmlBlockSerialization(B, K)); is(first_footnote_number, Number)
+	--: returns(String)
+	local last_footnote_number, pending_footnotes = first_footnote_number - 1, {}
+	--: is(pending_footnotes, List(NumberedHtmlFootnote(B)))
+	local function get_footnote_markup(footnote_mark)
+		--: is(footnote_mark, documents.FootnoteMarkWithBlocks(B))
+		--: returns(Optional(nested_markup.MarkMarkup))
+		last_footnote_number = last_footnote_number + 1
+		local numbered_footnote = { footnote_number = last_footnote_number, footnote_mark = footnote_mark }
+		--: is(numbered_footnote, NumberedHtmlFootnote(B))
+		pending_footnotes[#pending_footnotes + 1] = numbered_footnote
+		return html_block_serialization.footnote_serializers.create_footnote_reference_markup(last_footnote_number)
 	end
-	local function append_blocks(child_blocks, indent)
-		--: is(child_blocks, List(Block)); is(indent, String)
-		--: returns()
-		for _, block in ipairs(child_blocks) do
-			local text_block = documents.text_block_from_block(block)
-			if text_block then
-				local footnotes = {}
-				--: is(footnotes, List({ name = String, blocks = List(Block) }))
-				local is_pre_wrap = text_block.discriminator ~= "code" and has_collapsible_spaces(text_block.text)
-				local style_attribute = is_pre_wrap and ' style="white-space: pre-wrap"' or ""
-				local text = nested_markup.serialize_nested_marks(text_block.text, text_block.marks, text_block.discriminator == "code" and source_mapped_xml.escape_text or is_pre_wrap and serialize_pre_wrap_text or serialize_text, function(mark, marked_text)
-					if mark.discriminator == "footnote" then
-						footnote_number = footnote_number + 1
-						local name = "note-" .. footnote_number
-						footnotes[#footnotes + 1] = { name = name, blocks = mark.blocks }
-						return { opening = serialize_footnote_reference(name), closing = "", replacement = nil }
-					else return M.serialize_mark(mark, marked_text, report_data_loss) end
-				end)
-				if text_block.discriminator == "heading" then
-					local level = math.min(text_block.level, 6)
-					if text_block.level > 6 then report_data_loss(("level %d of a heading"):format(text_block.level), "HTML has six", text_block.text) end
-					append_html(indent .. "<h" .. level .. (text_block.name and ' id="' .. source_mapped_xml.escape_text(text_block.name) .. '"' or "") .. style_attribute .. ">" .. text .. "</h" .. level .. ">\n")
-				elseif text_block.discriminator == "code" then append_html(indent .. "<pre><code" .. (text_block.language and ' class="language-' .. source_mapped_xml.escape_text(text_block.language) .. '"' or "") .. ">" .. text .. (text_block.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n")
-				else append_html(indent .. "<p" .. style_attribute .. ">" .. text .. "</p>\n") end
-				for _, footnote in ipairs(footnotes) do
-					append_html(indent .. '<aside id="' .. footnote.name .. '" role="doc-footnote">\n')
-					append_blocks(footnote.blocks, indent .. "\t")
-					append_html(indent .. "</aside>\n")
-				end
-			elseif block.discriminator == "list" then
-				local name = block.is_ordered and "ol" or "ul"
-				append_html(indent .. "<" .. name .. (block.is_ordered and block.first_item_number ~= 1 and ' start="' .. block.first_item_number .. '"' or "") .. ">\n")
-				for _, item in ipairs(block.items) do
-					append_html(indent .. "<li>" .. (item.is_checked ~= nil and '<input type="checkbox" disabled=""' .. (item.is_checked and " checked=\"\"" or "") .. "/>" or "") .. "\n")
-					append_blocks(item.blocks, indent .. "\t")
-					append_html(indent .. "</li>\n")
-				end
-				append_html(indent .. "</" .. name .. ">\n")
-			elseif block.discriminator == "quote" then
-				append_html(indent .. "<blockquote>\n")
-				append_blocks(block.blocks, indent .. "\t")
-				append_html(indent .. "</blockquote>\n")
-			elseif block.discriminator == "group" then
-				local name = nil
-				--: is(name, Optional(String))
-				for element_name, group_role in pairs(GROUP_ROLE_BY_ELEMENT_NAME) do if group_role == block.group_role and (not name or element_name < name) then name = element_name end end
-				if name == "caption" then name = "figcaption" end
-				append_html(indent .. "<" .. (name or "div") .. ">\n")
-				append_blocks(block.blocks, indent .. "\t")
-				append_html(indent .. "</" .. (name or "div") .. ">\n")
-			elseif block.discriminator == "table" then
-				append_html(indent .. "<table>\n")
-				for _, row in ipairs(block.rows) do
-					append_html(indent .. "<tr>\n")
-					for _, cell in ipairs(row) do
-						local name = cell.is_header and "th" or "td"
-						append_html(indent .. "<" .. name .. (cell.column_span > 1 and ' colspan="' .. cell.column_span .. '"' or "") .. (cell.row_span > 1 and ' rowspan="' .. cell.row_span .. '"' or "") .. ">\n")
-						append_blocks(cell.blocks, indent .. "\t")
-						append_html(indent .. "</" .. name .. ">\n")
-					end
-					append_html(indent .. "</tr>\n")
-				end
-				append_html(indent .. "</table>\n")
-			elseif block.discriminator == "thematic break" then append_html(indent .. "<hr/>\n")
-			elseif block.discriminator == "unknown" then report_data_loss("something", "it wasn't understood when it was read", block.description)
-			else continue end
+	local function serialize_marked_text(text, marks, escape_text)
+		--: is(text, String); is(marks, List(K)); is(escape_text, Function({ String }, { String }))
+		--: returns(String)
+		return nested_markup.serialize_nested_marks_of_any_kind(text, marks, html_block_serialization.get_marked_text_range, escape_text, function(mark, marked_text)
+			return html_block_serialization.create_html_mark_markup(mark, { marked_text = marked_text, get_footnote_markup = get_footnote_markup })
+		end)
+	end
+	local function serialize_inner_blocks(inner_blocks, indentation)
+		--: is(inner_blocks, List(B)); is(indentation, String)
+		--: returns(String)
+		-- The footnotes of the outer block come after that block.
+		local outer_pending_footnotes, html_segments = pending_footnotes, {}
+		--: is(html_segments, List(String))
+		local context = { indentation = indentation, serialize_inner_blocks = serialize_inner_blocks, serialize_marked_text = serialize_marked_text }
+		--: is(context, HtmlBlockContext(B, K))
+		for _, block in ipairs(inner_blocks) do
+			pending_footnotes = {}
+			html_segments[#html_segments + 1] = html_block_serialization.serialize_html_block(block, context)
+			for _, numbered_footnote in ipairs(pending_footnotes) do html_segments[#html_segments + 1] = html_block_serialization.footnote_serializers.serialize_footnote_text(numbered_footnote.footnote_number, numbered_footnote.footnote_mark, indentation, serialize_inner_blocks) end
 		end
+		pending_footnotes = outer_pending_footnotes
+		return table.concat(html_segments)
 	end
-	append_blocks(blocks, "")
-	return table.concat(html_segments)
+	return serialize_inner_blocks(blocks, "")
 end
 
 local function find_free_footnote_number(parts)
@@ -603,8 +671,21 @@ function M.create_suggestion_edits(place, change, suggestion, escaped_text)
 	return edits, nil
 end
 
+-- Creates the edits that remove a mark. Markdown and Org use it too. keeps_text: as in source_mapped_document.DocumentSyntax.
+function M.create_unmark_edits(parts, block, place, mark, parsed_document, keeps_text)
+	--: is(parts, List(String)); is(block, documents.TextBlock); is(place, source_mapped_document.TextPlace); is(mark, Mark); is(parsed_document, ParsedDocument); is(keeps_text, Boolean)
+	--: returns(Optional(List(source_mapped_document.SourceEdit)), Optional(String))
+	local mark_place = parsed_document.mark_places[mark]
+	if mark_place and keeps_text and mark_place.inner_start_byte == mark_place.inner_end_byte and mark.start_byte < mark.end_byte then
+		-- The text is from an attribute, or was made from the content.
+		return { { part_index = mark_place.part_index, source_start_byte = mark_place.source_start_byte, source_end_byte = mark_place.source_end_byte, text = serialize_text_in_place(block.text:sub(mark.start_byte + 1, mark.end_byte), place) } }, nil
+	end
+	return source_mapped_document.create_unwrapping_edits(parts, block, place, mark, parsed_document, keeps_text)
+end
+
 -- Creates the DocumentSyntax for HTML. parse: Parses the parts of the document, because EPUB has several.
-function M.create_syntax(parse)
+function M.create_syntax(html_serializer, parse)
+	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(parse, Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }))
 	--: returns(source_mapped_document.DocumentSyntax)
 	local function serialize_without_losses(blocks, first_footnote_number)
@@ -612,7 +693,7 @@ function M.create_syntax(parse)
 		--: returns(Optional(String), Optional(String))
 		local data_loss_message = nil
 		--: is(data_loss_message, Optional(String))
-		local text = M.serialize(blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number)
+		local text = html_serializer.serialize_document_blocks_as_html(blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number)
 		if data_loss_message then return nil, data_loss_message end
 		return text, nil
 	end
@@ -646,20 +727,13 @@ function M.create_syntax(parse)
 			local data_loss_message = nil
 			--: is(data_loss_message, Optional(String))
 			local marked_text = block.text:sub(mark.start_byte + 1, mark.end_byte)
-			local mark_markup = M.serialize_mark(mark, marked_text, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
+			local mark_markup = html_serializer.serialize_inline_mark_as_html(mark, marked_text, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
 			if not mark_markup or data_loss_message then return nil, data_loss_message or "HTML has nothing for this" end
 			local replacement = mark_markup.replacement
 			if not replacement then return source_mapped_document.create_wrapping_edits(parts, block, place, mark, parsed_document, mark_markup.opening, mark_markup.closing) end
 			return source_mapped_document.create_replacing_edits(parts, block, place, mark, parsed_document, mark_markup.opening .. replacement .. mark_markup.closing)
 		end,
-		create_unmark_edits = function(parts, block, place, mark, parsed_document, keeps_text)
-			local mark_place = parsed_document.mark_places[mark]
-			if mark_place and keeps_text and mark_place.inner_start_byte == mark_place.inner_end_byte and mark.start_byte < mark.end_byte then
-				-- The text is from an attribute, or was made from the content.
-				return { { part_index = mark_place.part_index, source_start_byte = mark_place.source_start_byte, source_end_byte = mark_place.source_end_byte, text = serialize_text_in_place(block.text:sub(mark.start_byte + 1, mark.end_byte), place) } }, nil
-			end
-			return source_mapped_document.create_unwrapping_edits(parts, block, place, mark, parsed_document, keeps_text)
-		end,
+		create_unmark_edits = function(parts, block, place, mark, parsed_document, keeps_text) return M.create_unmark_edits(parts, block, place, mark, parsed_document, keeps_text) end,
 		serialize_blocks = function(parts, blocks, block_place)
 			local text, error_message = serialize_without_losses(blocks, find_free_footnote_number(parts))
 			if not text then return nil, error_message end
@@ -681,13 +755,13 @@ local function parse(parts)
 	return parsed_document, nil
 end
 
-function M.create_reader(event_loop)
-	--: is(event_loop, results.EventLoop)
+function M.create_reader(html_serializer, event_loop)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local syntax, data_losses = M.create_syntax(parse), {}
+		local syntax, data_losses = M.create_syntax(html_serializer, parse), {}
 		--: is(data_losses, List(results.DataLoss))
 		local parsed_document, error_message = syntax.parse({ serialized_document.content })
 		if not parsed_document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
@@ -695,15 +769,15 @@ function M.create_reader(event_loop)
 	end }
 end
 
-function M.create_writer(event_loop)
-	--: is(event_loop, results.EventLoop)
+function M.create_writer(html_serializer, event_loop)
+	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentWriter)
 	return { supported_formats = { M.FORMAT }, write_document = function(new_document, callback)
 		--: is(new_document, documents.NewDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(String)))
 		local data_losses = {}
 		--: is(data_losses, List(results.DataLoss))
-		local text = M.serialize(new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
+		local text = html_serializer.serialize_document_blocks_as_html(new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
 		return results.deliver_later(event_loop, callback, results.success_with_data_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. source_mapped_xml.escape_text(new_document.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", data_losses))
 	end }
 end
