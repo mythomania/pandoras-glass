@@ -697,6 +697,15 @@ end
 function messages.interface_target()
 	return "'is_interface' needs a local of this file that isn't inside of anything and begins as an empty table, as in local Notifier = {} --: is_interface(Notifier)"
 end
+function messages.invalid_interface_type_parameter()
+	return "a type parameter of an interface is a capital letter that nothing declares, optionally with a digit, as in is_interface(Repository(T))"
+end
+function messages.interface_type_parameter_also_declared(letter, interface_name)
+	return "'" .. letter .. "' is a type parameter of " .. interface_name .. " and also declared in this file: rename one of them"
+end
+function messages.interface_member_needs_extends(member_name, interface_name, shared_from_interface_name)
+	return "'" .. member_name .. "' is a member of " .. shared_from_interface_name .. ", which has type parameters: say what they are, with extends(" .. interface_name .. ", " .. shared_from_interface_name .. "(...))"
+end
 function messages.interface_field_target()
 	return "'is_interface_field' needs a member of an interface that is an empty table, as in Service.name = {} --: is_interface_field(Service.name, String)"
 end

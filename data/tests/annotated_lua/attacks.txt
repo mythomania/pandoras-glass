@@ -6236,3 +6236,83 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
 4: 'f' needs a True, but 'false' is a False
 == 101 a Boolean where it has to be True
 2: 'f' needs a True, but 'y' is a Boolean
+== 102 interface with a type parameter: wrong add
+6: 'songs.add' needs a Song, but 'film' is a Film, which has no 'name'
+== 102 interface with a type parameter: wrong read
+7: no field 'title' on type Song
+== 102 interface with a type parameter: inferred mix
+8: '+' needs a Number, but 's' is a String
+== 102 interface with a type parameter: missing nil check
+5: 'songs.get(1)' is possibly nil
+   help: put it in a local and test that, as in: local value = songs.get(1)
+== 102 interface with a type parameter: nominal
+15: 'use' needs an Other(Song), but 'songs' is a Repository(Song), which isn't declared as one
+   help: r.Repository(T) has everything an Other(T) needs. If it's meant to be one, write --: extends(r.Repository(T), Other(T))
+== 102 interface with a type parameter: generic function mismatch
+12: 'copy' needs a Repository(Song), but 'b' is a Repository(Film)
+== 102 interface with a type parameter: generic function body: wrong T
+7: 'to.add' needs a T, but 1 is a Number
+   help: whoever calls the function decides what T is, so only what it got as T fits
+== 102 interface with a type parameter: generic function body: two Ts
+8: 'to.add' needs a T2, but 'one' is a T
+== 102 interface with a type parameter: literal implementation wrong
+4: no field 'title' on type Song
+== 102 interface with a type parameter: invariance
+13: 'add_animal' needs a Repository(Animal), but 'dogs' is a Repository(Dog)
+   help: the types in Repository have to be the same, as its fields can be assigned
+== 102 interface with a type parameter: without argument
+4: 'Repository' needs 1 type in parentheses
+   help: write it as in Repository(Number)
+== 102 interface with a type parameter: extends specific wrong member
+4: 'Songs.add' takes a Film, but it has to take a Song
+== 102 interface with a type parameter: a shared member keeps the argument
+17: no field 'title' on type Song
+== 102 interface with a type parameter: a shared member over another interface, with other letters
+21: no field 'title' on type Song
+== 102 interface with a type parameter: a shared member without extends
+12: 'Songs.put' is a member of Store, which has type parameters: say what they are, with extends(Songs, Store(...))
+== 102 interface with a type parameter: the extended interface has the argument that extends says
+11: 'Songs.take' returns a Film, but it has to return a Song or nil
+== 102 interface with a type parameter: a letter that isn't a parameter
+13: 'U' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+== 102 interface with a type parameter: a parameter that is also a type
+3: a type parameter of an interface is a capital letter that nothing declares, optionally with a digit, as in is_interface(Repository(T))
+12: a type parameter of an interface is a capital letter that nothing declares, optionally with a digit, as in is_interface(Repository(T))
+== 102 interface with a type parameter: a parameter that is also a local
+12: a type parameter of an interface is a capital letter that nothing declares, optionally with a digit, as in is_interface(Repository(T))
+14: 'U' is not a type
+   help: write a type, as in String, List(Number) or { name = String }
+== 102 interface with a type parameter: a parameter that isn't a letter
+11: a type parameter of an interface is a capital letter that nothing declares, optionally with a digit, as in is_interface(Repository(T))
+== 102 interface with a type parameter: a parameter twice
+11: two parameters have the name 'T'
+== 102 interface with a type parameter: nothing in the parentheses
+11: 'is_interface' needs a local of this file that isn't inside of anything and begins as an empty table, as in local Notifier = {} --: is_interface(Notifier)
+== 102 interface with a type parameter: growing parameters
+11: 'Tree' contains itself with a larger type each time, as Tree(List(T))
+   help: use it in itself only with its own parameters
+== 102 interface with a type parameter: one that refers to itself
+22: no field 'title' on type Song
+== 102 interface with a type parameter: two that name each other
+25: no field 'title' on type Song
+== 102 interface with a type parameter: assigning a member through a more general argument
+19: 'replace' needs a Store(Named), but 'songs' is a Store(Song)
+   help: the types in Store have to be the same, as its fields can be assigned
+== 102 interface with a type parameter: the type parameter of the caller is kept
+19: 'swap' needs a Song, but 'film' is a Film, which has no 'name'
+== 102 interface with a type parameter: a class that implements it
+20: 'put' needs a Film, but 'item' is a Song, which has no 'title'
+== 102 interface with a type parameter: a value of a type parameter doesn't leave its call
+15: a value of type T cannot be kept outside of the function, where T can be another type
+   help: keep it in a table that the function gets or makes
+19: 'last.value' can be of any type here, so it has no field 'title'
+   help: write a type with this field instead of T
+== 102 interface with a type parameter: an exported object without a stated argument takes nothing from two users
+first.lua:2: 'M.shared' needs a type in shared.lua, as this puts a Number into it
+   help: write --: is(M.shared, Number) there
+== 102 interface with a type parameter: an exported object keeps the argument of its own file
+2: 'M.shared' needs a type in shared.lua, as this puts a String into it
+4: 'text' is a Number, which has no method 'upper'
+== 102 interface with a type parameter: one object isn't used with two arguments
+6: 'text' is a Number, which has no method 'upper'

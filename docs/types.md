@@ -315,7 +315,65 @@ return clock
 - `is_interface_field(Clock.clock_name, T)` declares a field that isn't a function, or a function that can be missing.
 - `AlarmClock.get_time = Clock.get_time` says that it is the same member. `extends` has the same meaning as for other types, and needs each member of the other interface.
 - A member has the type `InterfaceMember`. It can be a key, such as in a table with metadata, and can't be called.
-- Members are declared at the top level of the file, once. An interface has no type parameters.
+- Members are declared at the top level of the file, once.
+
+An interface can have type parameters, written as capital letters: `is_interface(Repository(T))`. It is then a type with parameters, as in "Generics": `Repository(String)` is one type, and `Repository(T)` in a function's signature is one for any `T`.
+
+```lua
+-- repository.lua
+local Repository = {} --: is_interface(Repository(T))
+function Repository.add(value)
+	--: is(value, T)
+	--: returns()
+end
+function Repository.find(position)
+	--: is(position, Number)
+	--: returns(Optional(T))
+end
+return { Repository = Repository }
+```
+
+```lua
+-- memory_repository.lua
+--: local repository = require("repository")
+local memory_repository = {}
+function memory_repository.create()
+	--: returns(repository.Repository(T))
+	local values = {} --: is(values, List(T))
+	return {
+		add = function(value) values[#values + 1] = value end,
+		find = function(position) return values[position] end,
+	}
+end
+return memory_repository
+```
+
+The composition root loads the implementation and hands the object on:
+
+```lua
+local memory_repository = require("memory_repository")
+--: local repository = require("repository")
+--: Song = { title = String }
+
+local function add_each_value(target_repository, values)
+	--: is(target_repository, repository.Repository(T)); is(values, List(T))
+	--: returns()
+	for _, value in ipairs(values) do
+		target_repository.add(value)
+	end
+end
+
+local songs = memory_repository.create() --: is(songs, repository.Repository(Song))
+local first_song = { title = "One" } --: is(first_song, Song)
+add_each_value(songs, { first_song })
+local found_song = songs.find(1)
+return found_song and found_song.title:upper()
+```
+
+- Members are fields, which can be assigned, so a parameter that a member uses is invariant: a `Repository(Single)` isn't a `Repository(Song)`.
+- `extends` gives the parameters of the other interface: `extends(SongRepository, Repository(Song))`, or `extends(SortedRepository(T), Repository(T))`.
+- A member that is shared with an interface that has parameters, `SongRepository.add = Repository.add`, has the types that `extends` says, so it needs that `extends`.
+- A signature in an interface can only use the interface's parameters: a member can't have type parameters of its own.
 
 ### Files
 

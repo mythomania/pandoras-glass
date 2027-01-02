@@ -26,6 +26,24 @@ return function(sources)
 					declared[file][target.name] = statement.func or statement.values[1]
 				end
 			end
+			-- An interface with type parameters, as the declaration of a type that has some. Only its fields with `is_interface_field` are looked at, not its functions.
+			local name, args = nil, nil
+			if node.type == "CallStatement" and node.call.callee and node.call.args then
+				name, args = node.call.callee.name, node.call.args
+			end
+			if name == "is_interface" and args[1].type == "Call" then
+				local params = {}
+				for index, argument in ipairs(args[1].args) do
+					params[index] = { name = argument.name }
+				end
+				declared[file][args[1].callee.name] = { params = params, body = { { values = { { type = "Table", items = {} } } } } }
+			elseif name == "is_interface_field" then
+				local found = declared[file][args[1].object.name]
+				if found then
+					local items = found.body[1].values[1].items
+					items[#items + 1] = { key = args[1].key, value = args[2] }
+				end
+			end
 			for _, field in ipairs(syntax.children[node.type]) do
 				local value = node[field]
 				for _, item in ipairs(value and (value.type and { value } or value) or {}) do
@@ -76,7 +94,7 @@ return function(sources)
 		elseif node.type == "Index" then
 			local other = node.object.type == "Name" and modules[file][node.object.name]
 			local found = other and declared[other] and declared[other][node.key.value]
-			if found then
+			if found and found.type then
 				return holds(other, found, value, level)
 			end
 			return type(value) ~= "table" and "a " .. type(value) .. " instead of an instance" or nil
