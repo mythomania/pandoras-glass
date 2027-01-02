@@ -222,50 +222,13 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 
 ## The UI is Lua that can be changed on the screen
 
-"the fact that our ui is hardcoded at all". Designed in talk on December 30; not built. The default UI is checked, sandboxed Lua that can do nothing a user's can't, and changing it on screen
-changes the Lua (a file format of its own would also be code: "what's the difference between data and code", "whats the difference between the structure and the lua"). Same work as automation.
+The design, what exists of it and the order of work are in [changeable_ui.md](changeable_ui.md). Almost all of it is still to be built. Same work as automation. Smaller things that belong to it:
 
-- **No place that knows all controls,** neither a function nor a list ("monolith never acceptable"; "no" to "The default controls are an ordinary function"). The proposed pieces, each replaceable
-  alone: actions, controls (how an action is used), item sources (placed by hand, recently used, the files of a folder, "custom functions"; or grouping, sorting and filtering another source) and areas
-  (which arrange items). The files of a folder and the buttons of a window work the same way.
-- **The main row** is one ordered list: "the default is just initial data". Nothing is stored until the person changes it. Then the list is theirs, and resetting deletes it. There are no two layers, and
-  nothing is wrapped around a default. New default buttons: "just surface it". Built for picture windows (`lua/controls/`), stored per file type.
-  Default for a picture: previous, next, zoom, Edit, Share, Delete, Search, Close. The last four are in every window, at the end, same order. What can't be done now is grayed out and keeps its place.
-  Edit and Share are groups shown in the row; one more level; an action can be in several and says which.
-- **What a change applies to:** everything, a type, an item or a place, as settled.md says for all defaults. "the unit of manipulation must be the decision". To choose it,
-  "worst case a dialog that says 'apply to x'/'apply to y' and/or a list of changes you can review later. better controls we can figure out as low prio".
-- **One settings cascade** for everything: "arbitrary layers (tab, device etc), layer ordering, settings presets... of course as compositions that produce an 'all your settings'". Prior art: the user's
-  SillyTavern fork, `src/settings-cascade.js`. A layer is an incomplete set of settings, and a preset is a layer that somebody turns on. The layer order and the presets that are on are settings themselves
-  ("if it *is* a setting then it's trivial to reorder"), resolved as there: from the default order, repeated until nothing changes; a cycle stops at the first repeat and is shown. The built-in defaults
-  are always last. Each value keeps the name of its layer. A preset that is turned on is put into the order right above the layer it was turned on in, so that it takes effect.
-  A web page gets the layers, not only the resulting values, and writes to those that its device was handed. Today only `appearance` has layers, the page keeps its own in the browser only, and the button
-  row has separate handling per file type. Declared state has layers of its own, which should use the same composition.
-- **The app doesn't have to understand code that somebody wrote** ("we dont have to fucking understand all code"). Changes on screen use the same code generation as automations.
-- **The user's Quickshell setup is the measure** ("isnt the same true for pdog vs all of qml"): its bar, clock, crank and panorama have to be possible to write as user code. pdog's own views are written
-  the same way. Needed: values that update when what they depend on changes, composition, animation, input, drawing, shaders, 3D, windows at screen edges, notifications, sound, battery.
-  Windows and pages can both already show what a program draws itself (`DrawingElement` in `ui.elements`, `DocumentElement` in `ui.page_description`), but not through one interface:
-  the buttons in `lua/controls/` only work in windows, not in the web page.
-- **Suggested actions in the second row** (the user's idea; built for picture windows, `lua/actions/action_suggester.lua`). Missing: the other windows; an action that changed nothing still counts as used;
-  "Clear suggestion history…" keeps the marking menu's usage habits and the remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
-- The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
-- Groups by dragging one button onto another, with move or group visible while dragging; unnamed groups show their icons.
-- A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
-- Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
-- "right click can show the context menu and seven directions": the menu takes one of eight (probably the lower), its action moves into the menu.
+- **Suggested actions in the second row.** Missing: the other windows; an action that changed nothing still counts as used; "Clear suggestion history…" keeps the marking menu's usage habits and the
+  remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
 - **"Show in folder" in the right-click menu** waits for the menu that can hold more than eight entries: every window's eight places are taken, Close and Copy path included.
-- Settings window with search: changed first, then by purpose, each with where it applies; shortcuts on a drawn keyboard; also from the tray.
-- Search finds actions, groups and settings by aliases ("we should have a complete set of aliases"; a check refuses actions without), with typos ("like 'trun' or 'rotte'"; not checked today).
-- Learning from wrong guesses ("we want to approach zero"): an action sought in Share and used from Edit is added to Share the first time, also after giving up. Only appends, only removes its
-  own unused additions; the user's moves and removals win.
-- Folders: one function each for a file's look, the arrangement, and filter and order, composable, working without visiting every file. A mode for editing, as dragging moves files.
-- **Rejected by the user:** a UI generated from interfaces (every action in a toolbar); adding buttons by dragging from a menu, pins, right-click on the row or a window of all actions
-  ("why is everything inside a menu", "listing them all out is clutter").
-- Still to design: which screen changes become which Lua; what the functions get; how actions are known to belong together; the player and search window; default updates to changed parts.
 - Building the UI in the app: "wysiwyg css + html editor".
-- **Areas for arranging things anywhere:** "sticky areas (optionally freeform) in various places", "might need canvas (infinite, 1d infinite, finite, toroidal etc)", "and 3d transforms (or
-  arbitrary remapping)) (but not monolithic)". What "sticky" means is open. Proposed: layout (where the items are), space (finite, endless, wrapping around) and projection (a function from the
-  screen to the space, as `lens/lens.lua` has for drawing and clicking) are separate functions that can be combined, generalized from boards. In a wrapping space, one item can be visible
-  several times. An endless one needs an action that brings all items into view.
+- The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
 
 ## Other UI
 
