@@ -1301,6 +1301,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 					end)
 				end,
 				is_draft_path = function(path) return draft_files.is_draft_address(disk_addresses.entry_address_from_path(reach, path)) end,
+				is_file_known_to_be_missing = function(key) return key:sub(1, 1) == "/" and o.kind(key) == nil end,
 			})
 		end,
 		create_offers_with_unsaved_changes = o.unsaved_changes_offers_constructor, create_files_writing_unsaved_changes = o.unsaved_changes_writing_constructor,

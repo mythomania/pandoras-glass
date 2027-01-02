@@ -10,7 +10,7 @@ local T = {}
 local function create_given(content) return { name = "shown", type = "text/plain", unsaved_content_identifier = content, write = function(on_written) on_written(content) end } end
 
 -- windows: { path, content or nil }, where no content means no unsaved changes. kept: what closed windows left unsaved, by path.
-local function create_contents(windows, kept, draft_path)
+local function create_contents(windows, kept, draft_path, missing_path)
 	local opened = {}
 	local contents = unsaved_file_contents.create_unsaved_file_contents({
 		list_open_file_windows = function()
@@ -31,6 +31,7 @@ local function create_contents(windows, kept, draft_path)
 			on_opened({ given = function() return create_given(kept[path]) end, unsaved = function() return true end, close = function() opened[#opened + 1] = "closed" end }, "")
 		end,
 		count_kept_view_states_of_path = function(path) return kept[path] and 1 or 0 end, is_draft_path = function(path) return path == draft_path end,
+		is_file_known_to_be_missing = function(path) return path == missing_path end,
 	})
 	return contents, opened
 end
@@ -65,6 +66,12 @@ function T.a_folder_is_copied_with_the_changes_of_the_files_in_it()
 	eq(inside[1].path_inside_folder, "c") eq(inside[1].changed_file_content.shown_file_bytes, "kept")
 	eq(inside[2].path_inside_folder, "inner/a") eq(inside[2].changed_file_content.shown_file_bytes, "changed")
 	eq(contents.has_any_unsaved_changes({ "/box/inner" }), true) eq(contents.has_any_unsaved_changes({ "/box/other", "/bo" }), false)
+end
+
+function T.a_folder_is_copied_without_files_that_were_removed_from_it()
+	local contents, opened = create_contents({}, { ["/box/removed"] = "kept" }, nil, "/box/removed")
+	eq(#read(contents.capture_file_contents({ "/box" }, nil))["/box"].changed_files_inside, 0) eq(#opened, 0)
+	eq(contents.has_any_unsaved_changes({ "/box" }), false)
 end
 
 function T.changes_that_cannot_be_read_stop_the_copy()

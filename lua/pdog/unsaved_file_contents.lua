@@ -45,12 +45,14 @@ local M = {}
 -- which includes files that a window shows. open_view_without_window(path, on_opened): restores the view of the file there, as a
 -- window would: on_opened(view), or on_opened(nil, why). The caller closes it. count_kept_view_states(path): of how many closed
 -- windows of the file there are unsaved changes that can be different (pdog.edited_texts). is_draft_path: pdog.program's drafts.
+-- is_file_known_to_be_missing(path): false also where that can't be told without waiting, such as on a server.
 --: UnsavedFileContentsDependencies = {
 --:   list_open_file_windows = Function({}, { List(OpenFileWindow) }),
 --:   list_paths_with_kept_unsaved_changes = Function({}, { List(String) }),
 --:   open_view_without_window = Function({ String, Function({ Optional(way.View), String }, {}) }, {}),
 --:   count_kept_view_states_of_path = Function({ String }, { Number }),
 --:   is_draft_path = Function({ String }, { Boolean }),
+--:   is_file_known_to_be_missing = Function({ String }, { Boolean }),
 --: }
 --: is_data_type(UnsavedFileContentsDependencies)
 
@@ -172,7 +174,8 @@ function M.create_unsaved_file_contents(dependencies)
 				read(path, function(content) entry.shown_content = content end)
 			end
 			for changed_path in pairs(changed) do
-				if is_inside(changed_path, path) then
+				-- Unsaved changes are kept also of a file that was removed from the folder, and a copy of the folder doesn't contain it.
+				if is_inside(changed_path, path) and not dependencies.is_file_known_to_be_missing(changed_path) then
 					read(changed_path, function(content)
 						entry.changed_files_inside[#entry.changed_files_inside + 1] = { path_inside_folder = changed_path:sub(#path + 2), changed_file_content = content }
 					end)
@@ -228,7 +231,10 @@ function M.create_unsaved_file_contents(dependencies)
 		for changed_path in pairs(list_changed_paths()) do
 			local ancestor = changed_path --: is(ancestor, Optional(String))
 			while ancestor do
-				if is_asked_about[ancestor] then return true end
+				if is_asked_about[ancestor] then
+					if ancestor == changed_path or not dependencies.is_file_known_to_be_missing(changed_path) then return true end
+					break
+				end
 				ancestor = ancestor:match("^(.+)/[^/]*$")
 			end
 		end
