@@ -449,6 +449,24 @@ return function(c)
 		return field(c.value(node), shape == "list" and "length" or "size")
 	end
 
+	-- Whether the keys are literal strings that an object keeps in the order written, and the values aren't all of the same kinds.
+	local function has_values_of_several_kinds(items)
+		local kinds_of_first, is_mixed
+		for _, item in ipairs(items) do
+			local key = strip(item.key)
+			if key.type ~= "String" or key.value == "__proto__" or key.value:find("^%d+$") then return false end
+			local kinds = {}
+			for kind in pairs(c.kinds_of(item.value)) do
+				kinds[#kinds + 1] = kind
+			end
+			table.sort(kinds)
+			local joined = table.concat(kinds, " ")
+			kinds_of_first = kinds_of_first or joined
+			is_mixed = is_mixed or joined ~= kinds_of_first
+		end
+		return is_mixed
+	end
+
 	local function table_literal(node)
 		local shape, of = c.made_shape(node)
 		if not shape then
@@ -486,8 +504,18 @@ return function(c)
 					entries[index] = array({ c.value(item.key), c.value(item.value) })
 				end
 			end
+			local argument = { k = "array", items = entries }
+			-- TypeScript takes the type of a map's values from the first of a list of entries, and rejects entries of other types. From the
+			-- entries of an object, it takes all of them.
+			if shape == "map" and #entries == #node.items and has_values_of_several_kinds(node.items) then
+				local properties = {}
+				for index, item in ipairs(node.items) do
+					properties[index] = { name = strip(item.key).value, value = entries[index].items[2] }
+				end
+				argument = { k = "call", f = field({ k = "global", name = "Object" }, "entries"), args = { { k = "object", items = properties } } }
+			end
 			return { k = "new", f = { k = "global", name = shape == "set" and "Set" or "Map" },
-				args = #entries > 0 and { { k = "array", items = entries } } or {}, at = node.from }
+				args = #entries > 0 and { argument } or {}, at = node.from }
 		end
 		local list, last = {}, node.from
 		for index, item in ipairs(node.items) do
