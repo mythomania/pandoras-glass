@@ -4745,3 +4745,15 @@ lua/persistent_processes/persistent_process.lua KeptProgram: kept_id program_kin
 lua/schedules/service_rows.lua Row: key name properties
 lua/persistent_processes/persistent_process.lua ProgramAbout: kept_id program_kind program_note runs_in_directory
 lua/search/searchable.lua SearchableSource: find_items
+lua/cancellation_signal.lua TaskCanceled: discriminator
+lua/declared_state/declared_state_target.lua DeclaredInteger: discriminator
+lua/declared_state/declared_state_target.lua DeclaredDateTime: discriminator
+lua/declared_state/declared_state_target.lua DeclaredList: discriminator
+lua/declared_state/declared_state_target.lua DeclaredRecord: discriminator
+lua/declared_state/declared_state_target.lua TargetEntriesUpgrade: discriminator
+lua/declared_state/declared_state_target.lua TargetVersionRestoration: discriminator
+lua/declared_state/declared_state_target.lua TargetStateOutdated: discriminator
+lua/declared_state/declared_state_target.lua TargetChangeImpossible: discriminator
+lua/declared_state/declared_state_target.lua TargetPlacementRequired: discriminator
+lua/declared_state/declared_state_target.lua UserAgreementMissing: discriminator
+lua/declared_state/declared_state_target.lua TargetChangeIncomplete: discriminator
