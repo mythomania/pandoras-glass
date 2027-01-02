@@ -20,6 +20,7 @@ M.INTERFACE = "zwlr_layer_shell_v1"
 --:   connection = connections.Connection, layer_shell_id = Number, layer_shell_version = Number, surface_id = Number, namespace = String,
 --:   output_id = Optional(Number), on_configured = Function({ Number, Number }, {}), on_closed = Function({}, {}),
 --: }
+--: is_data_type(LayerSurfaceOptions)
 
 local LAYER_NUMBERS = { ["behind all"] = 0, ["behind windows"] = 1, ["above windows"] = 2, ["above all"] = 3 }
 --: is(LAYER_NUMBERS, Map(String, Number))

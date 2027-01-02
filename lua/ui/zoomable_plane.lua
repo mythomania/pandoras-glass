@@ -67,6 +67,7 @@ local FIT_MODES_BY_NAME = { whole = "whole", all = "all", wide = "wide", cover =
 --:   accessible_name = String, marks = Optional(List(PlaneMark)), list_box = Optional(list_boxes.ListBox),
 --:   on_press = Optional(Function({ controls.PressEvent }, {})),
 --: }
+--: is_data_type(PlaneContent)
 
 -- x, y: in units of the plane, with fractions. They can be outside of the plane. units_per_pixel: how many units a logical pixel is.
 -- press_count: 2 for the second press of a double click. button: "left" or "middle", for on_pointer_down.
@@ -79,16 +80,33 @@ local FIT_MODES_BY_NAME = { whole = "whole", all = "all", wide = "wide", cover =
 -- on_key: receives the name of a key without Ctrl, such as "shift+left". Returns whether it used it.
 -- cancel_stroke: called when the press was canceled. Returns whether there was one.
 -- get_cursor_shape: returns the shape of the pointer, or nil for the usual one.
---: PlaneTool = {
---:   uses_middle_button = Optional(Boolean), on_key = Optional(Function({ String }, { Boolean })),
---:   on_pointer_down = Function({ PlanePointerEvent }, {}), on_pointer_move = Function({ PlanePointerEvent }, {}),
---:   on_pointer_up = Function({ PlanePointerEvent }, {}), cancel_stroke = Function({}, { Boolean }),
---:   get_cursor_shape = Function({ Optional(PlanePointerEvent) }, { Optional(windows.MouseCursorShape) }),
---: }
+local PlaneTool = {} --: is_interface(PlaneTool)
+PlaneTool.uses_middle_button = {} --: is_interface_field(PlaneTool.uses_middle_button, Optional(Boolean))
+PlaneTool.on_key = {} --: is_interface_field(PlaneTool.on_key, Optional(Function({ String }, { Boolean })))
+function PlaneTool.on_pointer_down(pointer_event)
+	--: is(pointer_event, PlanePointerEvent)
+	--: returns()
+end
+function PlaneTool.on_pointer_move(pointer_event)
+	--: is(pointer_event, PlanePointerEvent)
+	--: returns()
+end
+function PlaneTool.on_pointer_up(pointer_event)
+	--: is(pointer_event, PlanePointerEvent)
+	--: returns()
+end
+function PlaneTool.cancel_stroke()
+	--: returns(Boolean)
+end
+function PlaneTool.get_cursor_shape(pointer_event)
+	--: is(pointer_event, Optional(PlanePointerEvent))
+	--: returns(Optional(windows.MouseCursorShape))
+end
 -- A drawing above the picture of the plane and below its marks. draw() receives the size of the whole plane in logical pixels. It must
 -- always be the same function. It's called again when `version` has changed.
 -- needs_visible_box: draw() receives the visible part in status.visible_box, and is called again when that changes.
 --: PlaneOverlay = { draw = elements.DrawFunction, version = Number, needs_visible_box = Optional(Boolean) }
+--: is_data_type(PlaneOverlay)
 -- An element on the plane, above the overlay and below the marks. x, y, width, height: in units of the plane. The element is laid out in
 -- this area at the current scale and clipped by it.
 -- takes_pointer: if false, the pointer and the wheel affect the plane as if the element wasn't there. Only windows show these elements
@@ -97,9 +115,15 @@ local FIT_MODES_BY_NAME = { whole = "whole", all = "all", wide = "wide", cover =
 
 --: WindowRectCallback = Function({ display_lists.LogicalRect }, { Optional(display_lists.LogicalRect) })
 -- move_and_resize: as in window.window. schedule_after(ms, callback): calls the callback after this time.
---: ResizableWindow = {
---:   move_and_resize = Function({ WindowRectCallback, Function({}, {}) }, {}), schedule_after = Function({ Number, Function({}, {}) }, {}),
---: }
+local ResizableWindow = {} --: is_interface(ResizableWindow)
+function ResizableWindow.move_and_resize(compute_rect, on_refused)
+	--: is(compute_rect, WindowRectCallback); is(on_refused, Function({}, {}))
+	--: returns()
+end
+function ResizableWindow.schedule_after(delay_ms, callback)
+	--: is(delay_ms, Number); is(callback, Function({}, {}))
+	--: returns()
+end
 -- The view when the window has this size: the whole plane, or this scale and position.
 --: RequestedView = { scale = Number, left = Number, top = Number, width = Number, height = Number, shows_whole_plane = Boolean }
 -- A zoom that waits until the window is resized. x, y: the point of the view that stays in place, nil for the center.
@@ -929,5 +953,8 @@ function PlaneView:get_control(plane_content)
 end
 
 M.snap_area_to_grid = snap_area_to_grid
+
+M.PlaneTool = PlaneTool
+M.ResizableWindow = ResizableWindow
 
 return M

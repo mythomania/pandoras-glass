@@ -38,6 +38,7 @@ local ROW_RELEASE_DELAY_MS = 400
 --:   key = String, placement = String, anchor_box = Optional(Box), create_content = Function({ String }, { elements.Element }),
 --:   receives_raw_pointer_input = Boolean, is_always_visible = Boolean,
 --: }
+--: is_data_type(AdjacentControl)
 -- Receives an event type, the key of the control, and the position of the pointer.
 -- "enter", "over" for a movement, "leave". For controls with receives_raw_pointer_input also "press", and then either "click", or "drag"
 -- when the pointer has moved far enough, "move" for each movement after that, and "drop".
@@ -63,6 +64,7 @@ local ROW_RELEASE_DELAY_MS = 400
 --:   find_inner_row = Function({ AdjacentControl }, { Optional(String) }), open_popup = OpenAttachedPopup, on_pointer_event = ControlPointerCallback, now_ms = Function({}, { Number }),
 --:   has_open_popup = Function({}, { Boolean }),
 --: }
+--: is_data_type(AdjacentControlsOptions)
 -- has_no_room_below: there is no space beyond the row between the control and the window. inner_row_y, inner_row_height: the position of
 -- that row when this was determined.
 -- line_start: set if the control starts a line. "after": beyond the previous controls. "back": on their other side.

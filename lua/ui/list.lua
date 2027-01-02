@@ -37,6 +37,7 @@ local huge = math.huge
 --:   paste_text = Optional(Function({ String }, {})), get_tree_position = Optional(Function({ String }, { Optional(controls.TreePosition), Optional(Boolean) })),
 --:   on_press_before_list = Optional(Function({ String, controls.PressEvent }, { Boolean })),
 --: }
+--: is_data_type(ListBoxOptions)
 
 local ListBox = {}
 ListBox.__index = ListBox

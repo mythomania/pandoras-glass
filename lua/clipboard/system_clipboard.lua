@@ -11,10 +11,30 @@ local selections = require("window.data_exchange")
 local M = {}
 
 --: Change = { clipboard_content = Optional(selections.DataOffer), find_program = Function({ Function({ Optional(String), Boolean }, {}) }, {}) }
+--: is_data_type(Change)
 --: ClipboardChangeCallback = Function({ Change }, {})
---: SystemClipboard = { follow = Function({ ClipboardChangeCallback }, {}), offer = Function({ selections.DataSource }, {}), close = Function({}, {}) }
+local SystemClipboard = {} --: is_interface(SystemClipboard)
+function SystemClipboard.follow(on_change)
+	--: is(on_change, ClipboardChangeCallback)
+	--: returns()
+end
+function SystemClipboard.offer(data_source)
+	--: is(data_source, selections.DataSource)
+	--: returns()
+end
+function SystemClipboard.close()
+	--: returns()
+end
 -- Clipboards: of a desktop. open(can_start_x11) -> the one for programs without focus, or nil where there is none. name_of(id): what the program with that id is called
---: Clipboards = { open = Function({ Boolean }, { Optional(SystemClipboard) }), get_app_name = Function({ String }, { String }) }
+local Clipboards = {} --: is_interface(Clipboards)
+function Clipboards.open(can_start_x11)
+	--: is(can_start_x11, Boolean)
+	--: returns(Optional(SystemClipboard))
+end
+function Clipboards.get_app_name(app_id)
+	--: is(app_id, String)
+	--: returns(String)
+end
 
 function M.with_marker_type(offered, mark)
 	--: is(offered, selections.DataSource); is(mark, String)
@@ -26,5 +46,8 @@ function M.with_marker_type(offered, mark)
 		offered.provide_data(type_, give)
 	end }
 end
+
+M.SystemClipboard = SystemClipboard
+M.Clipboards = Clipboards
 
 return M

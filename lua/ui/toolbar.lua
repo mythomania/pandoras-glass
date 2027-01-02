@@ -46,6 +46,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   on_pointer_leave = Optional(Function({}, {})), min_toolbar_width_px = Optional(Number),
 --:   get_waveform = Optional(Function({}, { Optional(Waveform) })), get_live_value = Optional(Function({}, { Number })),
 --: }
+--: is_data_type(ToolbarSlider)
 -- widest_text: the widest text that can appear here. The item always has its width, so that nothing moves when the text changes.
 --: ToolbarText = { discriminator = "text", id = String, text = String, widest_text = String, min_toolbar_width_px = Optional(Number) }
 -- A display that moves with the sound. A click runs the action with action_id, or else that with `id`.
@@ -61,10 +62,12 @@ local floor, max, min = math.floor, math.max, math.min
 --:   min_toolbar_width_px = Optional(Number),
 --:   action_id = Optional(String),
 --: }
+--: is_data_type(SoundLevelsDisplay)
 --: ToolbarItem = OneOf(ToolbarButton, ToolbarSlider, ToolbarText, SoundLevelsDisplay)
 -- is_idle_hidden: returns whether the toolbar disappears while the pointer doesn't move, as during a video. list_items: returns the current
 -- items from left to right.
 --: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), list_items = Function({}, { List(ToolbarItem) }) }
+--: is_data_type(Toolbar)
 -- on_hovered_tip_changed(get_tip): the pointer has moved over a slider with a tooltip. nil: it has left the slider.
 -- on_hint_changed(label): the pointer is over a button, whose label isn't visible. nil: it has left the button.
 -- on_slider_wheel(id): the user has turned the wheel over a slider.
@@ -73,6 +76,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   on_hovered_tip_changed = Function({ Optional(Function({}, { SliderTip })) }, {}), on_hint_changed = Optional(Function({ Optional(String) }, {})),
 --:   on_slider_wheel = Function({ String }, {}),
 --: }
+--: is_data_type(ToolbarOptions)
 
 -- In logical pixels. MIN_SLIDER_WIDTH_PX: that of a slider that gets the remaining space. KNOB_RADIUS_PX: also the distance between the
 -- ends of the track and the ends of the slider.

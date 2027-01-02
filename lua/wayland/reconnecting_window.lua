@@ -32,6 +32,7 @@ local windows = require("window.window")
 --:   connect = Function({}, { Optional(Connection), Optional(String) }), open = OpenWindowFunction, now_ms = Function({}, { Number }),
 --:   wait = Function({ Number }, { Boolean }),
 --: }
+--: is_data_type(ReconnectingWindowSystem)
 -- What the compositor has reported last.
 -- placement: For compositors without sessions.
 --: SessionState = { desktop_session_id = Optional(String), placement = Optional(saved_positions.WindowPlacement) }

@@ -22,11 +22,18 @@ local M = {}
 -- em_px: the unit of lengths in style sheets: the size of normal text without the scale factor of the user's fonts. nil: that of
 -- get_text_style(16).
 -- prefers_dark_colors, has_no_hover: nothing detects these yet.
---: UserPreferences = {
---:   em_px = Optional(Number), get_text_style = Function({ Number, Optional(Number) }, { text_layouts.TextStyle }),
---:   find_text_style_in_font = Optional(Function({ Number, String }, { Optional(text_layouts.TextStyle) })), has_font_weights = Optional(Boolean), is_right_to_left = Boolean,
---:   prefers_dark_colors = Optional(Boolean), prefers_reduced_motion = Optional(Boolean), has_no_hover = Optional(Boolean),
---: }
+local UserPreferences = {} --: is_interface(UserPreferences)
+UserPreferences.em_px = {} --: is_interface_field(UserPreferences.em_px, Optional(Number))
+function UserPreferences.get_text_style(size, weight)
+	--: is(size, Number); is(weight, Optional(Number))
+	--: returns(text_layouts.TextStyle)
+end
+UserPreferences.find_text_style_in_font = {} --: is_interface_field(UserPreferences.find_text_style_in_font, Optional(Function({ Number, String }, { Optional(text_layouts.TextStyle) })))
+UserPreferences.has_font_weights = {} --: is_interface_field(UserPreferences.has_font_weights, Optional(Boolean))
+UserPreferences.is_right_to_left = {} --: is_interface_field(UserPreferences.is_right_to_left, Boolean)
+UserPreferences.prefers_dark_colors = {} --: is_interface_field(UserPreferences.prefers_dark_colors, Optional(Boolean))
+UserPreferences.prefers_reduced_motion = {} --: is_interface_field(UserPreferences.prefers_reduced_motion, Optional(Boolean))
+UserPreferences.has_no_hover = {} --: is_interface_field(UserPreferences.has_no_hover, Optional(Boolean))
 
 -- Layouts ask the children for their widths, measure them in the available space, and set their positions.
 -- max_overscroll_before, max_overscroll_after: how far a view can scroll beyond its first and last item. horizontal_scroll_position: set
@@ -42,22 +49,38 @@ local M = {}
 --:   set_position = Method({ Number, Number }, {}),
 --: }
 -- Views create a child when it's requested.
---: LayoutChildren = { count = Number, get_child = Function({ Number }, { LayoutChild }) }
---: LayoutManager = {
---:   measure_intrinsic_widths = Function({ LayoutChildren }, { Number, Number }),
---:   place_children = Function({ LayoutChildren, AvailableSpace }, { Number, Number }),
---: }
+local LayoutChildren = {} --: is_interface(LayoutChildren)
+LayoutChildren.count = {} --: is_interface_field(LayoutChildren.count, Number)
+function LayoutChildren.get_child(index)
+	--: is(index, Number)
+	--: returns(LayoutChild)
+end
+local LayoutManager = {} --: is_interface(LayoutManager)
+function LayoutManager.measure_intrinsic_widths(children)
+	--: is(children, LayoutChildren)
+	--: returns(Number, Number)
+end
+function LayoutManager.place_children(children, available_space)
+	--: is(children, LayoutChildren); is(available_space, AvailableSpace)
+	--: returns(Number, Number)
+end
 
 -- place_visible_items(items, space, index, offset): places the visible items, starting with this item at this offset. An offset of
 -- math.huge means the end. Returns the index and the offset of the first visible item.
 -- find_item_delta_for_key(key, space, visible_count, index, count): returns by how many items a key moves, or nil. index: that of the
 -- active item, or 0.
 -- leading_space_px, trailing_space_px: the space before the first and after the last item.
---: ScrollingLayout = {
---:   leading_space_px = Optional(Number), trailing_space_px = Optional(Number),
---:   place_visible_items = Function({ LayoutChildren, AvailableSpace, Number, Number }, { Number, Number }),
---:   find_item_delta_for_key = Function({ String, AvailableSpace, Number, Number, Number }, { Optional(Number) }),
---: }
+local ScrollingLayout = {} --: is_interface(ScrollingLayout)
+ScrollingLayout.leading_space_px = {} --: is_interface_field(ScrollingLayout.leading_space_px, Optional(Number))
+ScrollingLayout.trailing_space_px = {} --: is_interface_field(ScrollingLayout.trailing_space_px, Optional(Number))
+function ScrollingLayout.place_visible_items(items, available_space, first_index, first_offset)
+	--: is(items, LayoutChildren); is(available_space, AvailableSpace); is(first_index, Number); is(first_offset, Number)
+	--: returns(Number, Number)
+end
+function ScrollingLayout.find_item_delta_for_key(key_name, available_space, visible_count, active_index, item_count)
+	--: is(key_name, String); is(available_space, AvailableSpace); is(visible_count, Number); is(active_index, Number); is(item_count, Number)
+	--: returns(Optional(Number))
+end
 
 -- The state of the nearest enclosing element with a `control`, for drawings. is_focused: also true for the active item of a focused view.
 -- visible_box, pixels_per_unit: only for drawings with needs_visible_box: the visible area, and device pixels per logical pixel.
@@ -76,6 +99,7 @@ local M = {}
 --: OverlayPlacement = {
 --:   measure_and_place = Function({ LayoutChild, controls.Box, AvailableSpace }, {}), on_outside_press = Optional(Function({}, { Boolean })),
 --: }
+--: is_data_type(OverlayPlacement)
 
 -- What a text field shows in addition to its text. Compared by identity.
 -- should_wrap_lines: if false, long lines scroll horizontally. has_indentation_guides: vertical lines for the levels of indentation.
@@ -114,8 +138,10 @@ local M = {}
 --:   discriminator = "drawing", key = Optional(String), control = Optional(controls.ControlProperties), draw = DrawFunction, draw_arguments = List(Number),
 --:   width = Number, height = Number, needs_visible_box = Optional(Boolean), background_corner_radius = Optional(Number),
 --: }
+--: is_data_type(DrawingElement)
 -- Drawn behind a group at the position and size of the window, but only visible where the group is.
 --: GroupBackdrop = { draw = DrawFunction, draw_arguments = List(Number) }
+--: is_data_type(GroupBackdrop)
 -- Draws the group as one picture with these effects, as in ui.style_sheets, but with lengths in logical pixels. The layout doesn't change,
 -- so the picture can overlap its siblings.
 --: GroupEffects = {
@@ -153,6 +179,7 @@ local M = {}
 --:   scroll_position = Optional(scroll_positions.ScrollPosition), scroll_bar_state = Optional(scroll_bars.ScrollBarState), create_placeholder = Optional(Function({ String }, { Element })),
 --:   item_source = controls.ItemSource, create_item_element = Function({ String }, { Element }), scrolling_layout = ScrollingLayout,
 --: }
+--: is_data_type(ViewElement)
 -- The state of a UI that is embedded in a part. The names of its state start at the part, as if it was the root of a window
 -- (ui.persistent_state). Another embedded UI needs another key.
 -- is_quiet: nothing inside can request the focus, unless the focus is already inside. Only the user can move it there.
@@ -162,6 +189,7 @@ local M = {}
 --:   get_scroll_position = Function({ String }, { scroll_positions.ScrollPosition }), discard_state = Function({ String }, {}), interaction_state = interaction_states.InteractionState, timer_queue = timers.TimerQueue,
 --:   item_query_queue = item_queries.ItemQueryQueue,
 --: }
+--: is_data_type(NestedUiContext)
 -- create_element(argument): only called again if the function or the argument has changed, or something that it has read.
 --: PartElement = {
 --:   nested_ui_context = Optional(NestedUiContext), discriminator = "part", is_page_root = Optional(Boolean), key = Optional(String),
@@ -195,5 +223,10 @@ function M.create_single_element_view(element, scrolling_layout, scroll_bar_stat
 	--: returns(Element)
 	return { discriminator = "view", key = "all", single_element = element, item_source = SINGLE_ITEM_SOURCE, create_item_element = create_empty_drawing, scrolling_layout = scrolling_layout, scroll_bar_state = scroll_bar_state, should_fit_content = should_fit_content, anchored_style_sheet = anchored_style_sheet }
 end
+
+M.UserPreferences = UserPreferences
+M.LayoutChildren = LayoutChildren
+M.LayoutManager = LayoutManager
+M.ScrollingLayout = ScrollingLayout
 
 return M

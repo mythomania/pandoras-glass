@@ -10,8 +10,19 @@ local M = {}
 
 --: local Face = fonts.Face
 --: local Path = paths.SvgPath
---: CreateFontList = Function({ List(Face), Optional(fonts.FontListOptions) }, { fonts.FontList })
---: FontProvider = { family_face = Function({ String, Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), preferred_face = Function({ List(String), Optional(Number), Optional(choices.FontChoice) }, { Optional(Face) }), list = CreateFontList }
+local FontProvider = {} --: is_interface(FontProvider)
+function FontProvider.family_face(family_name, weight, font_choice)
+	--: is(family_name, String); is(weight, Optional(Number)); is(font_choice, Optional(choices.FontChoice))
+	--: returns(Optional(Face))
+end
+function FontProvider.preferred_face(family_names, weight, font_choice)
+	--: is(family_names, List(String)); is(weight, Optional(Number)); is(font_choice, Optional(choices.FontChoice))
+	--: returns(Optional(Face))
+end
+function FontProvider.list(faces, font_list_options)
+	--: is(faces, List(Face)); is(font_list_options, Optional(fonts.FontListOptions))
+	--: returns(fonts.FontList)
+end
 --: extends(fonts.FontList, layouts.LayoutFonts)
 
 local GENERIC_FONT_FAMILIES = { ["sans-serif"] = true, serif = true, monospace = true, ["system-ui"] = true, cursive = true, fantasy = true, math = true, emoji = true } --: is(GENERIC_FONT_FAMILIES, Set(String))
@@ -131,5 +142,7 @@ function M.create_text_shaper(font_provider)
 	end
 	return shape_text
 end
+
+M.FontProvider = FontProvider
 
 return M

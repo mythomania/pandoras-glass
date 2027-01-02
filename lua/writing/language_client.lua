@@ -38,6 +38,7 @@ local M = {}
 -- on_refresh_needed(): The problems can be different although no text has changed, or the server has ended and the texts have to be opened
 -- again.
 --: LanguageClientOptions = { event_loop = results.EventLoop, server_name = Optional(String), program = process_runner.Program, server_command = argument_list.Call, folder = folders.Folder, folder_capability = path_capabilities.PathCapability, home_folder_capability = Optional(path_capabilities.PathCapability), language_id_by_extension = Map(String, String), response_timeout_ms = Number, max_memory_bytes = Optional(Number), watch_files = Optional(WatchFiles), on_refresh_needed = Optional(Function({}, {})) }
+--: is_data_type(LanguageClientOptions)
 --: ServerProcess = { peer = rpc.JsonRpcPeer, stop = Function({}, {}) }
 -- A server that has been initialized. last_version_by_uri: Also has the texts that were closed, because a version number must not be used
 -- twice. text_change_count: How often any text was opened, changed or closed. sends_unversioned_diagnostics: It has sent diagnostics without a

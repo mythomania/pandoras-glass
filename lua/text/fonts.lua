@@ -32,10 +32,21 @@ local huge = math.huge
 --: SystemFaceDatabase = { faces = List(SystemFace), faces_by_family_key = Map(String, List(SystemFace)) }
 -- is_strong: The preference is more important than the language that a face is made for.
 --: FamilyPreference = { family_name = String, is_strong = Boolean }
---: SystemFonts = { get_database = Function({}, { SystemFaceDatabase }), list_preferred_families = Function({ Optional(String), Optional(List(String)) }, { List(FamilyPreference) }) }
+local SystemFonts = {} --: is_interface(SystemFonts)
+function SystemFonts.get_database()
+	--: returns(SystemFaceDatabase)
+end
+function SystemFonts.list_preferred_families(language, family_names)
+	--: is(language, Optional(String)); is(family_names, Optional(List(String)))
+	--: returns(List(FamilyPreference))
+end
 --: local File = font_file.FontFile
 --: local View = memory.View
---: FileAccess = { open_file_for_reading = Function({ String }, { Optional(File), Optional(String) }) }
+local FileAccess = {} --: is_interface(FileAccess)
+function FileAccess.open_file_for_reading(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(File), Optional(String))
+end
 -- tables_by_face: Empty if it isn't a font. harfbuzz_face_by_index: From 0. file_content: The whole file, once it was read.
 --: OpenedFontFile = { file = File, tables_by_face = List(font_file.FontTablesByTag), harfbuzz_face_by_index = Map(Number, harfbuzz.Face), file_content = Optional(View) }
 --: Options = { harfbuzz = harfbuzz.HarfBuzz, files = FileAccess, locale = String, system_fonts = Optional(SystemFonts), home_folder_path = Optional(String) }

@@ -21,6 +21,7 @@ local M = {}
 --: ScreencopyOptions = {
 --:   connection = connections.Connection, create_shared_memory = CreateSharedMemoryFunction, memory = memories.Memory,
 --: }
+--: is_data_type(ScreencopyOptions)
 -- format: A value of wl_shm.format.
 --: BufferFormat = { format = Number, width = Number, height = Number, bytes_per_row = Number }
 -- x, y, scale, transform: From wl_output.

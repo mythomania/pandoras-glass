@@ -21,6 +21,7 @@ local M = {}
 --:   item_delta = Optional(Number), compute_item_delta_from = Optional(Function({ Optional(String) }, { Optional(Number) })), key_name = Optional(String),
 --:   text = Optional(String), is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Boolean, is_super_pressed = Boolean, is_repeat = Boolean, time_ms = Number,
 --: }
+--: is_data_type(Key)
 -- x, y: relative to the element. device: "mouse", "touch", "pen", "keyboard", or "reader" for a screen reader.
 --: PressEvent = { x = Number, y = Number, element_width = Number, element_height = Number, press_count = Number, is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, device = String }
 
@@ -42,7 +43,15 @@ local M = {}
 --: }
 
 -- The selection of a view, for screen readers. list_selected_keys: in the order of the view.
---: ItemSelection = { is_multiple = Boolean, list_selected_keys = Function({}, { List(String) }), set_selected_keys = Function({ List(String) }, {}) }
+local ItemSelection = {} --: is_interface(ItemSelection)
+ItemSelection.is_multiple = {} --: is_interface_field(ItemSelection.is_multiple, Boolean)
+function ItemSelection.list_selected_keys()
+	--: returns(List(String))
+end
+function ItemSelection.set_selected_keys(keys)
+	--: is(keys, List(String))
+	--: returns()
+end
 
 -- The position of a row in a tree. depth: counted from 1. sibling_index: the index among its siblings.
 --: TreePosition = { depth = Number, sibling_index = Number, sibling_count = Number }
@@ -52,12 +61,29 @@ local M = {}
 -- count_rows: returns nil if the number isn't known. find_row_index, find_row_key: return nil if the row isn't loaded. get_active_cell:
 -- returns the key of the row and the index of the column. find_cell_at(x, y): returns the same for a position relative to the table.
 --: CellDescription = { name = String, is_selected = Boolean, box = Optional(Box) }
---: TableCells = {
---:   count_rows = Function({}, { Optional(Number) }), find_row_index = Function({ String }, { Optional(Number) }),
---:   find_row_key = Function({ Number }, { Optional(String) }), describe_cell = Function({ String, Number }, { Optional(CellDescription) }),
---:   get_active_cell = Function({}, { Optional(String), Optional(Number) }),
---:   find_cell_at = Function({ Number, Number }, { Optional(String), Optional(Number) }),
---: }
+local TableCells = {} --: is_interface(TableCells)
+function TableCells.count_rows()
+	--: returns(Optional(Number))
+end
+function TableCells.find_row_index(row_key)
+	--: is(row_key, String)
+	--: returns(Optional(Number))
+end
+function TableCells.find_row_key(row_index)
+	--: is(row_index, Number)
+	--: returns(Optional(String))
+end
+function TableCells.describe_cell(row_key, column_index)
+	--: is(row_key, String); is(column_index, Number)
+	--: returns(Optional(CellDescription))
+end
+function TableCells.get_active_cell()
+	--: returns(Optional(String), Optional(Number))
+end
+function TableCells.find_cell_at(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns(Optional(String), Optional(Number))
+end
 
 -- An element that is drawn inside of another one without being an element of the UI, only for screen readers. control: with `press` if it
 -- can be pressed. box: its position in the outer element, nil if it isn't visible.
@@ -73,6 +99,7 @@ local M = {}
 --:   can_start_in_items = Optional(Boolean), on_cancel = Optional(Function({}, {})), should_start = Function({ String }, { Boolean }),
 --:   on_keys_changed = Function({ List(String), Boolean }, {}), fill_color = Number, line_color = Number, inner_line_color = Optional(Number),
 --: }
+--: is_data_type(SelectionFrame)
 --: FocusChange = { is_focused = Boolean, is_by_keyboard = Boolean }
 -- What an element means to the user, and the input that it accepts.
 --
@@ -132,6 +159,7 @@ local M = {}
 --:   paste_data_offer = Optional(Function({ data_exchange.DataOffer }, {})), text_field = Optional(text_fields.Field),
 --:   on_focus_change = Optional(Function({ FocusChange }, {})),
 --: }
+--: is_data_type(ControlProperties)
 
 -- The items of a view in order, identified by keys.
 -- find_key_at(index): returns nil if the item exists but isn't loaded. The call should start loading it. After that, something that
@@ -143,11 +171,28 @@ local M = {}
 -- is_partially_loaded: not all items are loaded, so nothing should request more of them than it displays.
 -- find_scroll_anchor(key): called once after the order has changed, with the item whose position in the view would be kept. Returns the
 -- item to keep instead, because this one has moved, or nil for this one, and whether to scroll to the first item instead.
---: ItemSource = {
---:   count_items = Function({}, { Number }), find_key_at = Function({ Number }, { Optional(String) }),
---:   find_index_of = Function({ String }, { Optional(Number), Boolean }), get_name = Function({ String }, { String }),
---:   get_font_family = Optional(Function({ String }, { Optional(String) })), is_partially_loaded = Optional(Boolean),
---:   find_scroll_anchor = Optional(Function({ String }, { Optional(String), Boolean })),
---: }
+local ItemSource = {} --: is_interface(ItemSource)
+function ItemSource.count_items()
+	--: returns(Number)
+end
+function ItemSource.find_key_at(index)
+	--: is(index, Number)
+	--: returns(Optional(String))
+end
+function ItemSource.find_index_of(key)
+	--: is(key, String)
+	--: returns(Optional(Number), Boolean)
+end
+function ItemSource.get_name(key)
+	--: is(key, String)
+	--: returns(String)
+end
+ItemSource.get_font_family = {} --: is_interface_field(ItemSource.get_font_family, Optional(Function({ String }, { Optional(String) })))
+ItemSource.is_partially_loaded = {} --: is_interface_field(ItemSource.is_partially_loaded, Optional(Boolean))
+ItemSource.find_scroll_anchor = {} --: is_interface_field(ItemSource.find_scroll_anchor, Optional(Function({ String }, { Optional(String), Boolean })))
+
+M.ItemSelection = ItemSelection
+M.TableCells = TableCells
+M.ItemSource = ItemSource
 
 return M

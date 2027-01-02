@@ -17,18 +17,40 @@ local M = {}
 -- get_min_and_empty_width(index): returns the minimum width from the style rule or nil, and the width without content. As in CSS, a child
 -- with a minimum width can be that narrow even if its content needs more.
 -- measure_height(index, width). place_child(index, x, y, width, height): height: nil for the height that the child needs at this width.
---: LayoutChildren = {
---:   count = Number, style_names = List(String), get_intrinsic_widths = Function({ Number }, { Number, Number }),
---:   get_min_and_empty_width = Function({ Number }, { Optional(Number), Number }), measure_height = Function({ Number, Number }, { Number }),
---:   place_child = Function({ Number, Number, Number, Number, Optional(Number) }, {}),
---: }
+local LayoutChildren = {} --: is_interface(LayoutChildren)
+LayoutChildren.count = {} --: is_interface_field(LayoutChildren.count, Number)
+LayoutChildren.style_names = {} --: is_interface_field(LayoutChildren.style_names, List(String))
+function LayoutChildren.get_intrinsic_widths(index)
+	--: is(index, Number)
+	--: returns(Number, Number)
+end
+function LayoutChildren.get_min_and_empty_width(index)
+	--: is(index, Number)
+	--: returns(Optional(Number), Number)
+end
+function LayoutChildren.measure_height(index, width)
+	--: is(index, Number); is(width, Number)
+	--: returns(Number)
+end
+function LayoutChildren.place_child(index, x, y, width, height)
+	--: is(index, Number); is(x, Number); is(y, Number); is(width, Number); is(height, Optional(Number))
+	--: returns()
+end
 -- The minimum and maximum width of the container.
 --: ContainerWidthLimits = { min_width = Optional(Number), max_width = Optional(Number) }
 -- place_children: returns the total height. create_css_declarations: returns the equivalent CSS for pages.
---: Layout = {
---:   compute_intrinsic_widths = Function({ LayoutChildren, ContainerWidthLimits }, { Number, Number }), place_children = Function({ AvailableSize, LayoutChildren }, { Number }),
---:   create_css_declarations = Function({}, { List(String) }),
---: }
+local Layout = {} --: is_interface(Layout)
+function Layout.compute_intrinsic_widths(children, width_limits)
+	--: is(children, LayoutChildren); is(width_limits, ContainerWidthLimits)
+	--: returns(Number, Number)
+end
+function Layout.place_children(available_size, children)
+	--: is(available_size, AvailableSize); is(children, LayoutChildren)
+	--: returns(Number)
+end
+function Layout.create_css_declarations()
+	--: returns(List(String))
+end
 
 -- Formats a number for CSS with at most four decimal places.
 function M.format_number(x)
@@ -50,5 +72,8 @@ function M.format_rem(x)
 	if x == 0 then return "0" end
 	return (M.format_number(x):gsub("^(-?)0%.", "%1.")) .. "rem"
 end
+
+M.LayoutChildren = LayoutChildren
+M.Layout = Layout
 
 return M

@@ -31,6 +31,7 @@ local M = {}
 --: Group = { node = Element, lines = Optional(List(Line)), is_near = Boolean, names = String, height = Optional(Number), stands = Optional(String), reader = changes.ChangeReader }
 --: Ids = { all = List(String), is_here = Boolean }
 --: Options = { browser = browsers.Window, matcher = matching.Matcher, when_idle = Function({ Function({}, {}) }, {}), table = Element, port = ports.Port, el = Table, make = Function({ String, Number, Boolean }, { Wanted }), soon = Function({}, {}), shown = Function({}, {}) }
+--: is_data_type(Options)
 
 -- About as many lines in a group.
 local SIZE = 100

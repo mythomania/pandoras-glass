@@ -32,6 +32,7 @@ M.BUTTONS = "buttons"
 --: local Difference = parts.Difference
 --: local Rule = Function({ String }, { Optional(looks.StyleRule) })
 --: Options = { tabs_above = Boolean, title = String, above = List(parts.Above), controls = List(presentations.Control), seen = seens.Theme, rule = Rule, opened = Optional(String), open_chooser = Function({ Optional(String) }, {}), close = Optional(Function({}, {})), menu = Function({}, { List(things.MenuItem) }) }
+--: is_data_type(Options)
 --: local PictureOf = Function({ String, Number, Number }, { pixel_images.PixelImage })
 --: Made = { group = things.GroupElement, panels = List(things.DialogElement) }
 --: Bar = { of = Function({ Options }, { Made }), pictures = Function({ String }, { Optional(pixel_images.PixelImage) }) }

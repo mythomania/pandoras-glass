@@ -21,16 +21,24 @@ local thing = require("pdog.resource")
 
 local M = {}
 
---: Sound = {
---:   first_volume = Function({}, { Number }),
---:   after = Function({}, { String }),
---:   master = Function({}, { Number }),
---:   display = Function({}, { moving_levels.Display }),
---: }
+local Sound = {} --: is_interface(Sound)
+function Sound.first_volume()
+	--: returns(Number)
+end
+function Sound.after()
+	--: returns(String)
+end
+function Sound.master()
+	--: returns(Number)
+end
+function Sound.display()
+	--: returns(moving_levels.Display)
+end
 --: Files = {
 --:   waveforms = Function({ Function({ waveforms.Waveforms }, {}) }, {}),
 --:   file_of = Function({ thing.Resource }, { files.File }),
 --: }
+--: is_data_type(Files)
 
 -- MediaError's.
 local NETWORK = 2
@@ -239,5 +247,7 @@ function M.new(browser, types, sound, from)
 	end } --: is(own, playing_here.Voices)
 	return own
 end
+
+M.Sound = Sound
 
 return M

@@ -28,6 +28,7 @@ local abs, floor, max = math.abs, math.floor, math.max
 --:   send_request = HyprlandRequestFunction, process_id = Number, log = Function({ String }, {}),
 --:   subscribe_to_window_changes = Optional(Function({ Function({}, {}) }, {})),
 --: }
+--: is_data_type(HyprlandOptions)
 -- A window that is hidden now.
 -- workspace: The one to return it to, as commands name it.
 -- screen_name: The monitor of that workspace.

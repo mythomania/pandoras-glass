@@ -16,6 +16,7 @@ local MAX_STDERR_BYTES = 4096
 
 -- root: The folder of this program, as a path of lua/path.lua.
 --: WorkerProcessDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, root = String, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(WorkerProcessDependencies)
 
 local M = {}
 

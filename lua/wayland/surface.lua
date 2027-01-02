@@ -28,6 +28,7 @@ local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 --:   memory = memory.Memory, create_shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }),
 --:   glyph_images = glyph_images.GlyphImages, card = Optional(cards.GpuProcess), dmabuf = Optional(dmabufs.Dmabuf),
 --: }
+--: is_data_type(SurfaceContext)
 
 -- "scale", "resize": The scale or the size changed.
 -- "frame": can_draw_frame() may have become true.

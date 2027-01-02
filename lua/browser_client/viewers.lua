@@ -62,6 +62,7 @@ local M = {}
 
 --: Options = { browser = browsers.Window, parts = in_page.Parts, side = carried.Endpoint, buffers = Function({}, { asking.Buffers }), reach = reaching.ResourceClient, file_of = Function({ thing.Resource }, { files.File }), seen = Function({ Optional(String), Optional(String), Optional(Number) }, { seens.Theme }), blank = pixel_images.PixelImage, can_change = Boolean, has_models = Boolean, linked = Function({ String, String }, { Optional(String) }), view_of = Function({ String }, { Optional(String) }), types = described.TypeDescriptions, now_ms = Function({}, { Number }), log = Function({ String }, {}),
 --:   sound = playing_here.Sound }
+--: is_data_type(Options)
 
 -- What the computer has under this name, for all who ask for it, once it's there.
 local function coming(name, kind, side, log)

@@ -16,10 +16,24 @@ local file_system = require("files.file_system")
 local paths = require("path")
 
 --: local File = file_system.OpenFile
---: Machine = { list_directory = Function({ String }, { Optional(List(paths.DirectoryEntry)), Optional(String) }),
---:     realpath = Function({ String }, { Optional(String), Optional(String) }),
---:     open_file_for_reading = Function({ String }, { Optional(File), Optional(String) }),
---:     getenv = Function({ String }, { Optional(String) }), architecture = String }
+local Machine = {} --: is_interface(Machine)
+function Machine.list_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(List(paths.DirectoryEntry)), Optional(String))
+end
+function Machine.realpath(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function Machine.open_file_for_reading(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(File), Optional(String))
+end
+function Machine.getenv(variable_name)
+	--: is(variable_name, String)
+	--: returns(Optional(String))
+end
+Machine.architecture = {} --: is_interface_field(Machine.architecture, String)
 -- libc: "glibc" or "musl", which the driver is built for. loader: the program
 -- that starts others with that C library. directory: where that library is, if
 -- the loader doesn't know it by itself.

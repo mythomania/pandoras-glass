@@ -28,14 +28,49 @@ local M = {}
 --: Part = { x = Number, y = Number, w = Number, h = Number }
 -- shape: a filled "rectangle" or "ellipse"; border: the edge of one, inside its box. round: of the corners. polygon, stroke: x1, y1, x2, y2, …
 -- measure(words, width) -> its width and height
---: Pen = { shape = Function({ String, Box, Number, Number }, {}), border = Function({ String, Box, Number, Number, Number }, {}), polygon = Function({ List(Number), Number }, {}), stroke = Function({ List(Number), Number, Number }, {}),
---:   words = Function({ Words, Box, Number }, {}), measure = Function({ Words, Number }, { Number, Number }), picture = Function({ pixel_images.PixelImage, Box, Part, Boolean, Boolean }, {}) }
+local Pen = {} --: is_interface(Pen)
+function Pen.shape(shape_name, box, corner_radius, fill_color)
+	--: is(shape_name, String); is(box, Box); is(corner_radius, Number); is(fill_color, Number)
+	--: returns()
+end
+function Pen.border(shape_name, box, corner_radius, border_width, line_color)
+	--: is(shape_name, String); is(box, Box); is(corner_radius, Number); is(border_width, Number); is(line_color, Number)
+	--: returns()
+end
+function Pen.polygon(points, fill_color)
+	--: is(points, List(Number)); is(fill_color, Number)
+	--: returns()
+end
+function Pen.stroke(points, line_width, line_color)
+	--: is(points, List(Number)); is(line_width, Number); is(line_color, Number)
+	--: returns()
+end
+function Pen.words(words, box, text_color)
+	--: is(words, Words); is(box, Box); is(text_color, Number)
+	--: returns()
+end
+function Pen.measure(words, max_width)
+	--: is(words, Words); is(max_width, Number)
+	--: returns(Number, Number)
+end
+function Pen.picture(image, box, visible_part, is_mirrored_across, is_mirrored_down)
+	--: is(image, pixel_images.PixelImage); is(box, Box); is(visible_part, Part); is(is_mirrored_across, Boolean); is(is_mirrored_down, Boolean)
+	--: returns()
+end
 -- is_dark: the background is dark, so the colors of a drawing that was made on white are turned around, as Excalidraw does it.
 --: Colors = { ink = Number, muted_color = Number, line = Number, raised = Number, is_dark = Boolean }
 -- A file on the board. image, text: its preview. why: why there is none.
 --: FilePreview = { name = String, image = Optional(pixel_images.PixelImage), text = Optional(String), error_message = Optional(String) }
 -- picture(address): the picture in a data: URL, or nil and why it isn't there, "" while it's being read.
---: Sources = { picture = Function({ String }, { Optional(pixel_images.PixelImage), String }), file = Function({ String }, { FilePreview }) }
+local Sources = {} --: is_interface(Sources)
+function Sources.picture(address)
+	--: is(address, String)
+	--: returns(Optional(pixel_images.PixelImage), String)
+end
+function Sources.file(address)
+	--: is(address, String)
+	--: returns(FilePreview)
+end
 
 local abs, atan2, cos, floor, max, min, sin = math.abs, math.atan2, math.cos, math.floor, math.max, math.min, math.sin
 
@@ -505,5 +540,8 @@ function M.item(pen, item, colors, sources, is_far)
 		note(pen, "Can't show “" .. what.name .. "”.", inside(box, CARD_EDGE, CARD_EDGE), colors.muted_color, is_far, true)
 	end
 end
+
+M.Pen = Pen
+M.Sources = Sources
 
 return M

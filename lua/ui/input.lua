@@ -24,11 +24,17 @@ local DRAG_THRESHOLDS_PX = { mouse = 4, pen = 6, touch = 10 }
 local MULTI_PRESS_INTERVAL_MS, WHEEL_TARGET_HOLD_MS = 400, 150
 
 --: local SelectionName = data_exchange.SelectionName
---: ClipboardAccess = {
---:   set_text = Function({ SelectionName, String }, {}), read_text = Function({ SelectionName, Function({ Optional(String) }, {}) }, {}),
---:   set_data_source = Optional(Function({ SelectionName, data_exchange.DataSource }, {})),
---:   get_data_offer = Optional(Function({ SelectionName }, { Optional(data_exchange.DataOffer) })),
---: }
+local ClipboardAccess = {} --: is_interface(ClipboardAccess)
+function ClipboardAccess.set_text(selection_name, text)
+	--: is(selection_name, SelectionName); is(text, String)
+	--: returns()
+end
+function ClipboardAccess.read_text(selection_name, on_text)
+	--: is(selection_name, SelectionName); is(on_text, Function({ Optional(String) }, {}))
+	--: returns()
+end
+ClipboardAccess.set_data_source = {} --: is_interface_field(ClipboardAccess.set_data_source, Optional(Function({ SelectionName, data_exchange.DataSource }, {})))
+ClipboardAccess.get_data_offer = {} --: is_interface_field(ClipboardAccess.get_data_offer, Optional(Function({ SelectionName }, { Optional(data_exchange.DataOffer) })))
 -- time_ms: as for keys.
 --: PointerModifiers = { device = String, is_shift_pressed = Boolean, is_ctrl_pressed = Boolean, is_alt_pressed = Optional(Boolean), time_ms = Number }
 -- text: the selected text that is dragged. element_paths: the elements where the pointer was pressed, from the inside out.
@@ -1390,5 +1396,7 @@ function Input:get_focused_text_field()
 end
 
 M.Input = Input
+
+M.ClipboardAccess = ClipboardAccess
 
 return M

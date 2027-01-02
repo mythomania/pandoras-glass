@@ -25,6 +25,7 @@ local EDGE = 10
 local LEAST_PART, BETWEEN = 120, 8
 
 --: Entry = { root = browsers.Element, keep = Function({}, {}), moved = Function({}, {}), y = Number, is_shown = Boolean }
+--: is_data_type(Entry)
 --: At = { x = Number, y = Number, is_filling = Boolean }
 --: Held = { pointer = Number, x = Number, y = Number, by = Function({ Number, Number }, {}), done = Function({}, {}) }
 --: Edge = { id = String, at = stacks.WindowGeometry, across = Number, down = Number }

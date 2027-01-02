@@ -31,9 +31,11 @@ local M = {}
 
 --: local Copy = shelves.Copy
 --: Source = { types = List(String), read = Function({ String, Function({ Optional(String) }, {}) }, {}), types_to_store = Optional(List(String)), origin = String, program = Optional(String), is_guess = Boolean, is_encrypted = Boolean, is_removable = Boolean }
+--: is_data_type(Source)
 --: Described = { bytes = String, title = String, name = String }
 --: AppTypeConverters = Map(String, Function({ String, Optional(String) }, { Optional(Described) }))
 --: Options = { disk = Optional(shelves.Shelf), memory = shelves.Shelf, settings = Function({}, { rules.Settings }), special = AppTypeConverters, now_unix_seconds = Function({}, { Number }), hour = Function({}, { Number }), now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: How = { name = Optional(String), title = Optional(String), only_copies = Boolean, added_at_unix_seconds = Optional(Number) }
 --: History = { add_to_shelf = Function({ Source, How, Function({ Optional(Copy), Optional(String) }, {}) }, {}), list_shelf_copies = Function({ Function({ List(Copy) }, {}) }, {}), set_on_shelf = Function({ List(Copy), Boolean, shelves.Ended }, {}), record_copy = Function({ Source }, {}), find_copies = Function({ String, Function({ List(Copy) }, {}) }, {}), find_copy_by_name = Function({ String, Function({ Optional(Copy) }, {}) }, {}), get_current_copy = Function({}, { Optional(Copy) }), find_previous_session_copy = Function({ Function({ Optional(Copy) }, {}) }, {}), mark_as_current_copy = Function({ Copy }, {}),
 --:   hide = Function({ List(Copy), Boolean, shelves.Ended }, {}), erase = Function({ List(Copy), shelves.Ended }, {}), erase_all = Function({ shelves.Ended }, {}), pause = Function({ Optional(Number) }, {}), paused = Function({}, { Optional(Number) }),

@@ -22,6 +22,7 @@ local M = {}
 --:   create_root_element = Function({ String }, { elements.Element }), width = Number, height = Number, scale = Optional(Number), clock = TestClock,
 --:   process_external_input = Optional(Function({}, { Boolean })), should_focus_first_element = Optional(Boolean),
 --: }
+--: is_data_type(TestWindowOptions)
 --: PressModifiers = { is_shift_pressed = Optional(Boolean), is_ctrl_pressed = Optional(Boolean), is_alt_pressed = Optional(Boolean), is_touch = Optional(Boolean) }
 
 local TestWindow = {}

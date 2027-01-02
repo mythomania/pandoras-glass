@@ -22,6 +22,7 @@ local M = {}
 --: SwayRequestFunction = Function({ Number, String, Function({ Optional(String) }, {}) }, {})
 -- process_id: This program's.
 --: SwayOptions = { send_request = SwayRequestFunction, process_id = Number, log = Function({ String }, {}) }
+--: is_data_type(SwayOptions)
 -- The position of a container in its parent.
 -- outer_rect: With sway's border, as sway's commands use it.
 -- previous_id, next_id: The containers beside it. nil if it's floating.

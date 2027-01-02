@@ -37,6 +37,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   get_slider_colors = Function({}, { markings.ControlColors }),
 --:   set_axis = Function({ String, Number }, {}),
 --: }
+--: is_data_type(FontViewOptions)
 -- A text size. requested_width, requested_epoch: The width and the epoch for which it was requested. The epoch changes with the axes, the
 -- features and the text.
 -- glyph_request_count: The number of requests in this epoch.

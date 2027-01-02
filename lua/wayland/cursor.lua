@@ -14,6 +14,7 @@ local u32 = wire.u32
 --:   load_cursor_image = Function({ String, Number }, { Optional(cursor_theme.CursorImage) }), memory = memory.Memory,
 --:   create_shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }),
 --: }
+--: is_data_type(PointerCursorOptions)
 -- hotspot_x, hotspot_y: Logical pixels.
 --: CursorBuffer = { buffer_id = Number, buffer_scale = Number, hotspot_x = Number, hotspot_y = Number }
 

@@ -32,13 +32,17 @@ local M = {}
 
 -- What the operating system provides (linux.system).
 -- create_idle_garbage_collector, collect_garbage_for_ms: give back memory while the program has nothing else to do.
---: WindowSystem = {
---:   now_ms = Function({}, { Number }),
---:   open_window = Function({ windows.WindowOptions, Optional(window_roles.WindowRole) }, { Optional(windows.Window), Optional(String) }),
---:   find_window_role_error = Optional(Function({ window_roles.WindowRole }, { Optional(String) })),
---:   create_idle_garbage_collector = Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })),
---:   collect_garbage_for_ms = Optional(Function({ Number }, { Boolean })),
---: }
+local WindowSystem = {} --: is_interface(WindowSystem)
+function WindowSystem.now_ms()
+	--: returns(Number)
+end
+function WindowSystem.open_window(window_options, window_role)
+	--: is(window_options, windows.WindowOptions); is(window_role, Optional(window_roles.WindowRole))
+	--: returns(Optional(windows.Window), Optional(String))
+end
+WindowSystem.find_window_role_error = {} --: is_interface_field(WindowSystem.find_window_role_error, Optional(Function({ window_roles.WindowRole }, { Optional(String) })))
+WindowSystem.create_idle_garbage_collector = {} --: is_interface_field(WindowSystem.create_idle_garbage_collector, Optional(Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) })))
+WindowSystem.collect_garbage_for_ms = {} --: is_interface_field(WindowSystem.collect_garbage_for_ms, Optional(Function({ Number }, { Boolean })))
 -- A menu for the right button and the menu key where nothing else in the window uses them. It can extend beyond the window.
 --: WindowMenu = { style_sheet = style_sheets.StyleSheet, list_items = Function({}, { List(page_description.MenuItem) }) }
 -- The exchange of data with other programs. Element paths are listed from the inside out.
@@ -58,6 +62,7 @@ local M = {}
 --:   on_drag_over_changed = Function({ Boolean }, {}),
 --:   on_drop_or_paste = Function({ data_exchange.DataOffer, Optional(Number), Optional(Number) }, {}),
 --: }
+--: is_data_type(DataTransferCallbacks)
 -- Something that covers the whole window, such as a magnifier.
 -- uses_pointer: whether it handles the pointer instead of the window.
 -- on_unhandled_key: receives each key press that nothing in the window has handled. Returns whether it used the key.
@@ -65,12 +70,27 @@ local M = {}
 -- filter_event: receives each event before anything else. Returns the event for the window, or nil to drop it.
 -- draw_over: receives the window's display list and the areas that have changed, in device pixels. Returns both for the result.
 -- is_redraw_needed: whether it has to be drawn again although the window's display list is the same.
---: WindowOverlay = {
---:   uses_pointer = Boolean, on_unhandled_key = Function({ windows.KeyPressEvent }, { Boolean }),
---:   choose_cursor_shape = Function({ windows.MouseCursorShape }, { windows.MouseCursorShape }), filter_event = Function({ windows.WindowEvent }, { Optional(windows.WindowEvent) }),
---:   draw_over = Function({ display_lists.DisplayList, List(regions.PixelBounds) }, { display_lists.DisplayList, List(regions.PixelBounds) }),
---:   is_redraw_needed = Function({}, { Boolean }),
---: }
+local WindowOverlay = {} --: is_interface(WindowOverlay)
+WindowOverlay.uses_pointer = {} --: is_interface_field(WindowOverlay.uses_pointer, Boolean)
+function WindowOverlay.on_unhandled_key(key_press)
+	--: is(key_press, windows.KeyPressEvent)
+	--: returns(Boolean)
+end
+function WindowOverlay.choose_cursor_shape(wanted_shape)
+	--: is(wanted_shape, windows.MouseCursorShape)
+	--: returns(windows.MouseCursorShape)
+end
+function WindowOverlay.filter_event(window_event)
+	--: is(window_event, windows.WindowEvent)
+	--: returns(Optional(windows.WindowEvent))
+end
+function WindowOverlay.draw_over(display_list, changed_areas)
+	--: is(display_list, display_lists.DisplayList); is(changed_areas, List(regions.PixelBounds))
+	--: returns(display_lists.DisplayList, List(regions.PixelBounds))
+end
+function WindowOverlay.is_redraw_needed()
+	--: returns(Boolean)
+end
 --: local Box = controls.Box
 --: DataSourceCallback = Function({ data_exchange.DataSource }, { data_exchange.DataSource })
 --: PendingUseCallbacks = { callbacks = List(Function({ windows.Window }, {})) }
@@ -105,13 +125,33 @@ local M = {}
 -- get_focused_text_field: returns the extension's text field that receives the keys, the position of its text, and the popup that contains
 -- it.
 -- list_backdrop_areas: where popups cover the window, and how the content there is changed.
---: WindowExtension = {
---:   list_faded_areas = Optional(Function({}, { List(window_fade.FadedArea) })), hide = Optional(Function({}, {})),
---:   handle_event = Function({ windows.WindowEvent }, { Boolean }), on_unhandled_event = Function({ windows.WindowEvent }, {}),
---:   draw_if_changed = Function({}, {}), is_drawn = Function({}, { Boolean }), get_ms_until_next_event = Function({}, { Optional(Number) }),
---:   close = Function({}, {}), get_focused_text_field = Function({}, { Optional(text_fields.Field), Number, Number, Optional(popups.Popup) }),
---:   list_backdrop_areas = Optional(Function({}, { List(backdrop_renderer.BackdropArea) })),
---: }
+local WindowExtension = {} --: is_interface(WindowExtension)
+WindowExtension.list_faded_areas = {} --: is_interface_field(WindowExtension.list_faded_areas, Optional(Function({}, { List(window_fade.FadedArea) })))
+WindowExtension.hide = {} --: is_interface_field(WindowExtension.hide, Optional(Function({}, {})))
+function WindowExtension.handle_event(window_event)
+	--: is(window_event, windows.WindowEvent)
+	--: returns(Boolean)
+end
+function WindowExtension.on_unhandled_event(window_event)
+	--: is(window_event, windows.WindowEvent)
+	--: returns()
+end
+function WindowExtension.draw_if_changed()
+	--: returns()
+end
+function WindowExtension.is_drawn()
+	--: returns(Boolean)
+end
+function WindowExtension.get_ms_until_next_event()
+	--: returns(Optional(Number))
+end
+function WindowExtension.close()
+	--: returns()
+end
+function WindowExtension.get_focused_text_field()
+	--: returns(Optional(text_fields.Field), Number, Number, Optional(popups.Popup))
+end
+WindowExtension.list_backdrop_areas = {} --: is_interface_field(WindowExtension.list_backdrop_areas, Optional(Function({}, { List(backdrop_renderer.BackdropArea) })))
 --: InitialSize = { width = Number, height = Number }
 -- wrap_in_frame(element, close, title): adds a title bar, for compositors that don't draw one. A press on an element with the role "title
 -- bar" moves the window.
@@ -145,6 +185,7 @@ local M = {}
 --:   wrap_in_frame = Function({ elements.Element, Function({}, {}), String }, { elements.Element }), on_focus_lost = Function({}, {}),
 --:   on_events_handled = Optional(Function({}, {})), on_closed = Function({ Optional(String) }, {}), log = Function({ String }, {}),
 --: }
+--: is_data_type(UiWindowOptions)
 
 -- In logical pixels.
 local WHEEL_STEP_PX = 108
@@ -1160,5 +1201,9 @@ function Windows:run()
 end
 
 M.Windows = Windows
+
+M.WindowSystem = WindowSystem
+M.WindowOverlay = WindowOverlay
+M.WindowExtension = WindowExtension
 
 return M

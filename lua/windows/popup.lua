@@ -211,6 +211,7 @@ end
 -- on_popup_closed(popup): Called for every popup, just before its native window is closed.
 -- on_popup_dismissed(popup): Called after on_popup_closed, if the popup wasn't closed by popup:close().
 --: PopupListener = { on_popup_opened = Function({ Popup }, {}), on_popup_resized = Function({ Popup }, {}), on_popup_closed = Function({ Popup }, {}), on_popup_dismissed = Function({ Popup }, {}) }
+--: is_data_type(PopupListener)
 
 -- Creates the empty collection of popups of one window.
 -- window_flags: Flags of win.h that every popup gets in addition to its own.

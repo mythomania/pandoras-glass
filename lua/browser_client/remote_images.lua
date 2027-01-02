@@ -30,6 +30,7 @@ local M = {}
 --: local Stop = Function({}, {})
 -- Exactly one of the two: address: of all of it. tiles: it comes in these.
 --: Opened = { width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, address = Optional(String), tiles = Optional(stepped.TiledImage(String)), close = Stop, problem = Optional(String), shows_preview = Optional(Boolean) }
+--: is_data_type(Opened)
 --: Found = { address = String, width = Number }
 --: Shown = { picture = Optional(pixel_images.PixelImage), large = Optional(tiled.Large) }
 --: Options = { browser = browsers.Window, tiles = tiles_of.ImageTileReader, bytes = asking.Bytes, side = carried.Endpoint }

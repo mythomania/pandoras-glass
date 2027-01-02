@@ -23,6 +23,7 @@ local thing = require("pdog.resource")
 --: ToShow = { address = String, names = Function({ List(Number), Function({ List(String) }, {}) }, {}), copy = Function({ String }, {}), set_axis = Function({ String, Number }, {}) }
 --: NewSpecimen = Function({ ToShow }, { Specimen })
 --: Options = { fonts = Function({ Function({ font_views.FontViews }, {}) }, {}), file_of = Function({ thing.Resource }, { files.File }), address_of = Function({ thing.Resource }, { String }), specimen = NewSpecimen, picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), ink = Function({}, { Number }) }
+--: is_data_type(Options)
 
 -- Of the side of a preview, that the letters fill at most.
 local FILLED = 0.7

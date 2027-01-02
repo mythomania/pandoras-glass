@@ -14,12 +14,27 @@ local M = {}
 -- request_highlights(start_byte, end_byte, callback): Replaces the previous request. Calls back each time that something becomes
 -- known about this part, but never during a call of this session. Doesn't call back while the highlights can't be determined, for example
 -- because it takes too long. An edit starts another attempt.
---: HighlightingSession = { apply_edits = Function({ List(HighlighterEdit) }, {}), request_highlights = Function({ Number, Number, HighlightCallback }, {}), close = Function({}, {}) }
+local HighlightingSession = {} --: is_interface(HighlightingSession)
+function HighlightingSession.apply_edits(edits)
+	--: is(edits, List(HighlighterEdit))
+	--: returns()
+end
+function HighlightingSession.request_highlights(start_byte, end_byte, on_highlights)
+	--: is(start_byte, Number); is(end_byte, Number); is(on_highlights, HighlightCallback)
+	--: returns()
+end
+function HighlightingSession.close()
+	--: returns()
+end
 -- open_session(language_name, read_text, surrounding_language_name): Returns nil if the language isn't known or can't be highlighted.
 -- read_text(max_byte_count): Returns the current text with all edits that were reported, or nil if it's longer. Can be called at any time
 -- until the session is closed, but not during apply_edits. surrounding_language_name: The other language of a template, as
 -- languages.find_language_by_file returns it.
---: SyntaxHighlighter = { open_session = Function({ String, Function({ Number }, { Optional(String) }), Optional(String) }, { Optional(HighlightingSession) }) }
+local SyntaxHighlighter = {} --: is_interface(SyntaxHighlighter)
+function SyntaxHighlighter.open_session(language_name, read_text, surrounding_language_name)
+	--: is(language_name, String); is(read_text, Function({ Number }, { Optional(String) })); is(surrounding_language_name, Optional(String))
+	--: returns(Optional(HighlightingSession))
+end
 
 -- Returns the index of the first range that ends after this byte, or #ranges + 1.
 function M.find_first_range_index_after(ranges, byte_offset)
@@ -59,5 +74,8 @@ function M.move_ranges_by_edits(ranges, edits)
 	end
 	return ranges
 end
+
+M.HighlightingSession = HighlightingSession
+M.SyntaxHighlighter = SyntaxHighlighter
 
 return M

@@ -7,6 +7,7 @@
 --: ServerStart = { program_path = String, arguments = List(String) }
 -- find_installed(name): Returns the path of an installed program, or nil. processor_architecture: "x86_64" or "aarch64".
 --: ServerStartContext = { find_installed = Function({ String }, { Optional(String) }), is_existing_file = Function({ String }, { Boolean }), processor_architecture = String }
+--: is_data_type(ServerStartContext)
 -- setting_name: The setting that enables it. display_name: As in "clangd isn't installed". language_names: As in writing.languages.
 -- language_id_by_extension: The language IDs of the protocol, by file extension without the dot.
 -- root_marker_paths: Files in the root folder of a project. The server is started for the nearest folder above the file that has one of
@@ -23,6 +24,7 @@
 --:   requires_root_marker = Boolean,
 --:   find_start = Function({ String, ServerStartContext }, { Optional(ServerStart) }),
 --: }
+--: is_data_type(ServerEntry)
 
 local M = {}
 

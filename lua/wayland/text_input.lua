@@ -16,6 +16,7 @@ local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_
 --:   connection = connections.Connection, seat_id = Number,
 --:   get_surface_position = Function({ Number }, { Optional(Number), Optional(Number) }), emit = Function({ InputMethodEvent }, {}),
 --: }
+--: is_data_type(TextInputOptions)
 -- What was sent to the compositor last. The strings are payloads of requests. nil: Nothing was sent since the last enter or enable.
 --: SentTextInputState = {
 --:   is_enabled = Optional(Boolean), surrounding_text = Optional(String), content_type = Optional(String),

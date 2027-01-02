@@ -9,6 +9,7 @@ local M = {}
 --:   name = String, source = controls.ItemSource, selected_key = Optional(String), on_value_changed = Function({ String }, {}), disabled = Optional(Boolean),
 --:   is_right_to_left = Boolean,
 --: }
+--: is_data_type(RadioGroupOptions)
 
 local RadioGroup = {}
 RadioGroup.__index = RadioGroup
