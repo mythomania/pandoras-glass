@@ -37,7 +37,7 @@ function M.Row(endpoint)
 				return codec.serve_call(undo_from_step_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "pdog.history_rows.Row", codec.create_json_object_without_null_fields({ { field_name = "key", field_value = codec.text.write(value.key, path .. "/key") }, { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "properties", field_value = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") } }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.history_rows.Row", codec.create_json_object_without_null_fields({ { json_field_name = "key", json_field_value = codec.text.write(value.key, path .. "/key") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "properties", json_field_value = codec.list(property_codec.Property(endpoint), endpoint).write(value.properties, path .. "/properties") } }), remote_methods)
 		Row_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end
@@ -76,7 +76,7 @@ function M.Changes(endpoint)
 		--: is(value, history_rows.Changes)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "changed_rows", field_value = codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows") }, { field_name = "removed_keys", field_value = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "changed_rows", json_field_value = codec.list(M.Row(endpoint), endpoint).write(value.changed_rows, path .. "/changed_rows") }, { json_field_name = "removed_keys", json_field_value = codec.list(codec.text, endpoint).write(value.removed_keys, path .. "/removed_keys") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

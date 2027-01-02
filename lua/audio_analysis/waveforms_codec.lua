@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "68b55bc2"
+local TYPES_HASH = "b39ba36e"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Waveforms_by_registered_object = weak_maps.create() --: is(Waveforms_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, waveforms.Waveforms))
@@ -20,7 +20,7 @@ function M.Waveform(endpoint)
 		--: is(value, waveforms.Waveform)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "sample_ranges", field_value = codec.list(codec.number, endpoint).write(value.sample_ranges, path .. "/sample_ranges") }, { field_name = "duration_seconds", field_value = codec.number.write(value.duration_seconds, path .. "/duration_seconds") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "sample_ranges", json_field_value = codec.list(codec.number, endpoint).write(value.sample_ranges, path .. "/sample_ranges") }, { json_field_name = "duration_seconds", json_field_value = codec.number.write(value.duration_seconds, path .. "/duration_seconds") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

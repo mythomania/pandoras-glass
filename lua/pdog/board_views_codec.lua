@@ -8,7 +8,7 @@ local board_codec = require("boards.board_codec")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "9edaa35c"
+local TYPES_HASH = "2db2cccd"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local BoardViews_by_registered_object = weak_maps.create() --: is(BoardViews_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, board_views.BoardViews))
@@ -21,7 +21,7 @@ function M.What(endpoint)
 		--: is(value, board_views.What)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "file", field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { field_name = "text", field_value = codec.optional(codec.content).write(value.text, path .. "/text") }, { field_name = "format", field_value = codec.text.write(value.format, path .. "/format") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "file", json_field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { json_field_name = "text", json_field_value = codec.optional(codec.content).write(value.text, path .. "/text") }, { json_field_name = "format", json_field_value = codec.text.write(value.format, path .. "/format") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -43,7 +43,7 @@ function M.ToChange(endpoint)
 		--: is(value, board_views.ToChange)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "file", field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { field_name = "format", field_value = codec.text.write(value.format, path .. "/format") }, { field_name = "edits", field_value = codec.list(board_codec.Edit(endpoint), endpoint).write(value.edits, path .. "/edits") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "file", json_field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { json_field_name = "format", json_field_value = codec.text.write(value.format, path .. "/format") }, { json_field_name = "edits", json_field_value = codec.list(board_codec.Edit(endpoint), endpoint).write(value.edits, path .. "/edits") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -65,7 +65,7 @@ function M.Changed(endpoint)
 		--: is(value, board_views.Changed)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "content", field_value = codec.content.write(value.content, path .. "/content") }, { field_name = "unfit", field_value = codec.list(board_codec.Edit(endpoint), endpoint).write(value.unfit, path .. "/unfit") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "content", json_field_value = codec.content.write(value.content, path .. "/content") }, { json_field_name = "unfit", json_field_value = codec.list(board_codec.Edit(endpoint), endpoint).write(value.unfit, path .. "/unfit") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

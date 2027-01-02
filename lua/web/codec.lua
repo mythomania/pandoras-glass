@@ -123,7 +123,7 @@ end, key_from_value = no_key, types_hash = "" } --: is(M.credentials, JsonCodec(
 
 local NULL = { discriminator = "null" } --: is(NULL, Json)
 
---: JsonObjectField = { field_name = String, field_value = Optional(Json) }
+--: JsonObjectField = { json_field_name = String, json_field_value = Optional(Json) }
 
 -- Returns a JSON object with these fields, which are serialized in this order, except those whose value is nil or null: an absent value has no field.
 local function create_json_object_without_null_fields(object_fields_in_order)
@@ -132,12 +132,12 @@ local function create_json_object_without_null_fields(object_fields_in_order)
 	local present_fields, field_order = {}, {}
 	--: is(present_fields, Map(String, Json)); is(field_order, List(String))
 	for _, object_field in ipairs(object_fields_in_order) do
-		local value, is_present = object_field.field_value, true
+		local value, is_present = object_field.json_field_value, true
 		if value == nil then is_present = false
 		elseif type(value) ~= "table" then is_present = true
 		elseif value.discriminator == "null" then is_present = false
 		else end
-		if is_present then present_fields[object_field.field_name], field_order[#field_order + 1] = value, object_field.field_name end
+		if is_present then present_fields[object_field.json_field_name], field_order[#field_order + 1] = value, object_field.json_field_name end
 	end
 	return { discriminator = "object", fields = present_fields, field_order = field_order }
 end
@@ -157,8 +157,8 @@ end
 
 M.data_loss = { write = function(value)
 	local content = value.identifying_content
-	return create_json_object_without_null_fields({ { field_name = "what", field_value = value.lost_item_description }, { field_name = "cause", field_value = value.recognized_cause }, { field_name = "why", field_value = value.reason },
-		{ field_name = "content", field_value = content and write_content(content) }, { field_name = "since_unix_seconds", field_value = value.changes_missing_since_unix_seconds } })
+	return create_json_object_without_null_fields({ { json_field_name = "what", json_field_value = value.lost_item_description }, { json_field_name = "cause", json_field_value = value.recognized_cause }, { json_field_name = "why", json_field_value = value.reason },
+		{ json_field_name = "content", json_field_value = content and write_content(content) }, { json_field_name = "since_unix_seconds", json_field_value = value.changes_missing_since_unix_seconds } })
 end, read = function(value)
 	local f = json_validation.expect_fields(value)
 	local content = nil --: is(content, Optional(String))
@@ -193,7 +193,7 @@ function M.with_data_losses(value_codec, endpoint)
 	--: is(endpoint, Endpoint)
 	--: returns(JsonCodec(results.WithDataLosses(T)))
 	local data_losses_codec = M.list(M.data_loss, endpoint)
-	return { write = function(value, path) return create_json_object_without_null_fields({ { field_name = "value", field_value = value_codec.write(value.value, path) }, { field_name = "losses", field_value = data_losses_codec.write(value.data_losses, path) } }) end, read = function(value)
+	return { write = function(value, path) return create_json_object_without_null_fields({ { json_field_name = "value", json_field_value = value_codec.write(value.value, path) }, { json_field_name = "losses", json_field_value = data_losses_codec.write(value.data_losses, path) } }) end, read = function(value)
 		local f = json_validation.expect_fields(value)
 		return { value = value_codec.read(f.value), data_losses = data_losses_codec.read(f.losses) }
 	end, key_from_value = no_key, types_hash = value_codec.types_hash }
@@ -205,7 +205,7 @@ function M.create_json_reference(address, distinguishing_fields)
 	--: is(address, String)
 	--: is(distinguishing_fields, List(JsonObjectField))
 	--: returns(json.JsonObject)
-	local reference_fields = { { field_name = "at", field_value = address } } --: is(reference_fields, List(JsonObjectField))
+	local reference_fields = { { json_field_name = "at", json_field_value = address } } --: is(reference_fields, List(JsonObjectField))
 	for _, distinguishing_field in ipairs(distinguishing_fields) do reference_fields[#reference_fields + 1] = distinguishing_field end
 	return create_json_object_without_null_fields(reference_fields)
 end
@@ -329,7 +329,7 @@ function M.list_page(item_codec, endpoint)
 			local entry = endpoint.register_object(path .. "+", "", { discriminator = "object", fields = {} }, { list_more = { side_effects = "reads", call = function(_, _, callback) return M.serve_call(list_more, M.list_page(item_codec, endpoint), path .. "+", callback) end } })
 			more = entry.address
 		end
-		return create_json_object_without_null_fields({ { field_name = "items", field_value = items }, { field_name = "losses", field_value = losses }, { field_name = "more", field_value = more } })
+		return create_json_object_without_null_fields({ { json_field_name = "items", json_field_value = items }, { json_field_name = "losses", json_field_value = losses }, { json_field_name = "more", json_field_value = more } })
 	end, read = function(value)
 		local f = json_validation.expect_fields(value)
 		local items, data_losses, list_more = items_codec.read(f.items), {}, nil

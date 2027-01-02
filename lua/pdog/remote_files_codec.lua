@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local folder_codec = require("folders.folder_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "a7f4737a"
+local TYPES_HASH = "7220bfac"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local RemoteFiles_by_registered_object = weak_maps.create() --: is(RemoteFiles_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, remote_files.RemoteFiles))
@@ -20,7 +20,7 @@ function M.What(endpoint)
 		--: is(value, remote_files.What)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "folder", field_value = folder_codec.Folder(endpoint).write(value.folder, path .. "/folder") }, { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "entity_tag", field_value = codec.text.write(value.entity_tag, path .. "/entity_tag") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "folder", json_field_value = folder_codec.Folder(endpoint).write(value.folder, path .. "/folder") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "entity_tag", json_field_value = codec.text.write(value.entity_tag, path .. "/entity_tag") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -42,7 +42,7 @@ function M.Put(_)
 		--: is(value, remote_files.Put)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -64,7 +64,7 @@ function M.ToCopy(endpoint)
 		--: is(value, remote_files.ToCopy)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "folder", field_value = folder_codec.Folder(endpoint).write(value.folder, path .. "/folder") }, { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "entity_tag", field_value = codec.text.write(value.entity_tag, path .. "/entity_tag") }, { field_name = "to", field_value = folder_codec.Folder(endpoint).write(value.to, path .. "/to") }, { field_name = "to_name", field_value = codec.text.write(value.to_name, path .. "/to_name") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "folder", json_field_value = folder_codec.Folder(endpoint).write(value.folder, path .. "/folder") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "entity_tag", json_field_value = codec.text.write(value.entity_tag, path .. "/entity_tag") }, { json_field_name = "to", json_field_value = folder_codec.Folder(endpoint).write(value.to, path .. "/to") }, { json_field_name = "to_name", json_field_value = codec.text.write(value.to_name, path .. "/to_name") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -86,7 +86,7 @@ function M.Copied(endpoint)
 		--: is(value, remote_files.Copied)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "losses", field_value = codec.list(codec.data_loss, endpoint).write(value.losses, path .. "/losses") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "losses", json_field_value = codec.list(codec.data_loss, endpoint).write(value.losses, path .. "/losses") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

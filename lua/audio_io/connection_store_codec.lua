@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local sound_graph_codec = require("audio_io.sound_graph_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "54f867d6"
+local TYPES_HASH = "6a18f9fe"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local ConnectionStore_by_registered_object = weak_maps.create() --: is(ConnectionStore_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, connection_store.ConnectionStore))
@@ -20,7 +20,7 @@ function M.EndpointIdentity(_)
 		--: is(value, connection_store.EndpointIdentity)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "is_source", field_value = codec.boolean.write(value.is_source, path .. "/is_source") }, { field_name = "endpoint_type", field_value = codec.text.write(value.endpoint_type, path .. "/endpoint_type") }, { field_name = "identifier", field_value = codec.text.write(value.identifier, path .. "/identifier") }, { field_name = "required_stream_description", field_value = codec.optional(codec.text).write(value.required_stream_description, path .. "/required_stream_description") }, { field_name = "executable_name", field_value = codec.optional(codec.text).write(value.executable_name, path .. "/executable_name") }, { field_name = "icon_name", field_value = codec.optional(codec.text).write(value.icon_name, path .. "/icon_name") }, { field_name = "last_stream_description", field_value = codec.optional(codec.text).write(value.last_stream_description, path .. "/last_stream_description") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "is_source", json_field_value = codec.boolean.write(value.is_source, path .. "/is_source") }, { json_field_name = "endpoint_type", json_field_value = codec.text.write(value.endpoint_type, path .. "/endpoint_type") }, { json_field_name = "identifier", json_field_value = codec.text.write(value.identifier, path .. "/identifier") }, { json_field_name = "required_stream_description", json_field_value = codec.optional(codec.text).write(value.required_stream_description, path .. "/required_stream_description") }, { json_field_name = "executable_name", json_field_value = codec.optional(codec.text).write(value.executable_name, path .. "/executable_name") }, { json_field_name = "icon_name", json_field_value = codec.optional(codec.text).write(value.icon_name, path .. "/icon_name") }, { json_field_name = "last_stream_description", json_field_value = codec.optional(codec.text).write(value.last_stream_description, path .. "/last_stream_description") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -42,7 +42,7 @@ function M.SavedConnection(endpoint)
 		--: is(value, connection_store.SavedConnection)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "source", field_value = M.EndpointIdentity(endpoint).write(value.source, path .. "/source") }, { field_name = "destination", field_value = M.EndpointIdentity(endpoint).write(value.destination, path .. "/destination") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "source", json_field_value = M.EndpointIdentity(endpoint).write(value.source, path .. "/source") }, { json_field_name = "destination", json_field_value = M.EndpointIdentity(endpoint).write(value.destination, path .. "/destination") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -64,7 +64,7 @@ function M.MatchedConnection(endpoint)
 		--: is(value, connection_store.MatchedConnection)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "source", field_value = M.EndpointIdentity(endpoint).write(value.source, path .. "/source") }, { field_name = "destination", field_value = M.EndpointIdentity(endpoint).write(value.destination, path .. "/destination") }, { field_name = "source_keys", field_value = codec.list(codec.text, endpoint).write(value.source_keys, path .. "/source_keys") }, { field_name = "destination_keys", field_value = codec.list(codec.text, endpoint).write(value.destination_keys, path .. "/destination_keys") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "source", json_field_value = M.EndpointIdentity(endpoint).write(value.source, path .. "/source") }, { json_field_name = "destination", json_field_value = M.EndpointIdentity(endpoint).write(value.destination, path .. "/destination") }, { json_field_name = "source_keys", json_field_value = codec.list(codec.text, endpoint).write(value.source_keys, path .. "/source_keys") }, { json_field_name = "destination_keys", json_field_value = codec.list(codec.text, endpoint).write(value.destination_keys, path .. "/destination_keys") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -86,7 +86,7 @@ function M.StoredConnections(endpoint)
 		--: is(value, connection_store.StoredConnections)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "connections", field_value = codec.list(M.MatchedConnection(endpoint), endpoint).write(value.connections, path .. "/connections") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "connections", json_field_value = codec.list(M.MatchedConnection(endpoint), endpoint).write(value.connections, path .. "/connections") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -108,7 +108,7 @@ function M.RememberedConnection(endpoint)
 		--: is(value, connection_store.RememberedConnection)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "connection", field_value = M.SavedConnection(endpoint).write(value.connection, path .. "/connection") }, { field_name = "is_new", field_value = codec.boolean.write(value.is_new, path .. "/is_new") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "connection", json_field_value = M.SavedConnection(endpoint).write(value.connection, path .. "/connection") }, { json_field_name = "is_new", json_field_value = codec.boolean.write(value.is_new, path .. "/is_new") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -175,7 +175,7 @@ function M.ConnectionStore(endpoint)
 			local argument = M.SavedConnection(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return forget_connection_function(argument, on_result) end, codec.no_value, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "audio_io.connection_store.ConnectionStore", codec.create_json_object_without_null_fields({ { field_name = "graph", field_value = sound_graph_codec.SoundGraph(endpoint).write(value.graph, path .. "/graph") } }), remote_methods)
+		local registered_object = endpoint.register_object(path, "audio_io.connection_store.ConnectionStore", codec.create_json_object_without_null_fields({ { json_field_name = "graph", json_field_value = sound_graph_codec.SoundGraph(endpoint).write(value.graph, path .. "/graph") } }), remote_methods)
 		ConnectionStore_by_registered_object.set(registered_object, value)
 		return registered_object.object_json_value
 	end

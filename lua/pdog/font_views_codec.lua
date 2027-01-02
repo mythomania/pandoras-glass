@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "b3469f7c"
+local TYPES_HASH = "a1f2ccd3"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local FontViews_by_registered_object = weak_maps.create() --: is(FontViews_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, font_views.FontViews))
@@ -20,7 +20,7 @@ function M.Section(_)
 		--: is(value, font_views.Section)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "name", field_value = codec.text.write(value.name, path .. "/name") }, { field_name = "first", field_value = codec.number.write(value.first, path .. "/first") }, { field_name = "count", field_value = codec.number.write(value.count, path .. "/count") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "first", json_field_value = codec.number.write(value.first, path .. "/first") }, { json_field_name = "count", json_field_value = codec.number.write(value.count, path .. "/count") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -42,7 +42,7 @@ function M.ToDescribe(endpoint)
 		--: is(value, font_views.ToDescribe)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "file", field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { field_name = "index", field_value = codec.number.write(value.index, path .. "/index") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "file", json_field_value = file_codec.File(endpoint).write(value.file, path .. "/file") }, { json_field_name = "index", json_field_value = codec.number.write(value.index, path .. "/index") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -64,7 +64,7 @@ function M.FontDescription(endpoint)
 		--: is(value, font_views.FontDescription)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "faces", field_value = codec.number.write(value.faces, path .. "/faces") }, { field_name = "names", field_value = codec.list(codec.text, endpoint).write(value.names, path .. "/names") }, { field_name = "face", field_value = codec.content.write(value.face, path .. "/face") }, { field_name = "sections", field_value = codec.list(M.Section(endpoint), endpoint).write(value.sections, path .. "/sections") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "faces", json_field_value = codec.number.write(value.faces, path .. "/faces") }, { json_field_name = "names", json_field_value = codec.list(codec.text, endpoint).write(value.names, path .. "/names") }, { json_field_name = "face", json_field_value = codec.content.write(value.face, path .. "/face") }, { json_field_name = "sections", json_field_value = codec.list(M.Section(endpoint), endpoint).write(value.sections, path .. "/sections") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -86,7 +86,7 @@ function M.Codes(endpoint)
 		--: is(value, font_views.Codes)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "codes", field_value = codec.list(codec.number, endpoint).write(value.codes, path .. "/codes") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "codes", json_field_value = codec.list(codec.number, endpoint).write(value.codes, path .. "/codes") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -108,7 +108,7 @@ function M.Named(endpoint)
 		--: is(value, font_views.Named)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "names", field_value = codec.list(codec.text, endpoint).write(value.names, path .. "/names") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "names", json_field_value = codec.list(codec.text, endpoint).write(value.names, path .. "/names") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -130,7 +130,7 @@ function M.Letters(_)
 		--: is(value, font_views.Letters)
 		--: is(path, String)
 		--: returns(json.Json)
-		return codec.create_json_object_without_null_fields({ { field_name = "text", field_value = codec.text.write(value.text, path .. "/text") }, { field_name = "path", field_value = codec.text.write(value.path, path .. "/path") }, { field_name = "left", field_value = codec.number.write(value.left, path .. "/left") }, { field_name = "top", field_value = codec.number.write(value.top, path .. "/top") }, { field_name = "width", field_value = codec.number.write(value.width, path .. "/width") }, { field_name = "height", field_value = codec.number.write(value.height, path .. "/height") } })
+		return codec.create_json_object_without_null_fields({ { json_field_name = "text", json_field_value = codec.text.write(value.text, path .. "/text") }, { json_field_name = "path", json_field_value = codec.text.write(value.path, path .. "/path") }, { json_field_name = "left", json_field_value = codec.number.write(value.left, path .. "/left") }, { json_field_name = "top", json_field_value = codec.number.write(value.top, path .. "/top") }, { json_field_name = "width", json_field_value = codec.number.write(value.width, path .. "/width") }, { json_field_name = "height", json_field_value = codec.number.write(value.height, path .. "/height") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
