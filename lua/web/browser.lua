@@ -14,7 +14,7 @@
 -- each event is only in the text of the standards.
 
 --: CSSStyleDeclaration = { background = String, colorScheme = String, cssText = String, overflow = String, overflowAnchor = String, marginBlock = String, marginBlockStart = String, blockSize = String, lineHeight = String, whiteSpace = String, contentVisibility = String, containIntrinsicBlockSize = String,
---:   scrollMarginBlockStart = String, display = String, cursor = String, touchAction = String, margin = String, left = String, top = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
+--:   scrollMarginBlockStart = String, display = String, width = String, height = String, border = String, cursor = String, touchAction = String, margin = String, left = String, top = String, getPropertyValue = Function({ String }, { String }), setProperty = Function({ String, String }, {}), removeProperty = Function({ String }, {}) }
 -- The computed style of an element. Lengths are in CSS pixels, such as "12.5px".
 --: ComputedStyle = { display = String, overflowY = String, paddingBottom = String, borderBottomWidth = String, gridTemplateColumns = String, rowGap = String }
 --: AddEventListenerOptions = { capture = Optional(Boolean), once = Optional(Boolean), passive = Optional(Boolean), signal = Optional(AbortSignal) }
@@ -58,7 +58,7 @@
 --: ScrollIntoViewOptions = { block = Optional(String) }
 --: ScrollToOptions = { left = Optional(Number), top = Optional(Number), behavior = Optional(String) }
 --: ShowPopoverOptions = { source = Optional(Element) }
---: Element = { role = Optional(String), textContent = Optional(String), localName = String, isConnected = Boolean, closest = Function({ String }, { Optional(Element) }), matches = Function({ String }, { Boolean }), click = Function({}, {}), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), insertAdjacentText = Function({ String, String }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
+--: Element = { role = Optional(String), parentNode = Optional(EventTarget), shadowRoot = Optional(ShadowRoot), attachShadow = Function({ ShadowRootInit }, { ShadowRoot }), textContent = Optional(String), localName = String, isConnected = Boolean, closest = Function({ String }, { Optional(Element) }), matches = Function({ String }, { Boolean }), click = Function({}, {}), getAttribute = Function({ String }, { Optional(String) }), append = Function({ Element }, {}), insertAdjacentText = Function({ String, String }, {}), remove = Function({}, {}), replaceChildren = Function({ Rest(Element) }, {}), listen = NodeEvents,
 --:   id = String, className = String, classList = DOMTokenList, style = CSSStyleDeclaration, hidden = Boolean, tabIndex = Number, parentElement = Optional(Element), children = NodeList, setAttribute = Function({ String, String }, {}), removeAttribute = Function({ String }, {}), contains = Function({ Optional(Element) }, { Boolean }), querySelector = Function({ String }, { Optional(Element) }), querySelectorAll = Function({ String }, { NodeList }),
 --:   focus = Function({ FocusOptions }, {}), getBoundingClientRect = Function({}, { DOMRect }), setPointerCapture = Function({ Number }, {}), firstElementChild = Optional(Element), nextElementSibling = Optional(Element), previousElementSibling = Optional(Element), hasAttribute = Function({ String }, { Boolean }), getAttributeNames = Function({}, { List(String) }),
 --:   insertBefore = Function({ Element, Optional(Element) }, {}), scrollIntoView = Function({ ScrollIntoViewOptions }, {}), scrollTo = Function({ ScrollToOptions }, {}), scrollBy = Function({ ScrollToOptions }, {}), showPopover = Function({ ShowPopoverOptions }, {}), hidePopover = Function({}, {}),
@@ -82,6 +82,9 @@
 --: Dialogs = { of = Function({ Optional(EventTarget) }, { Optional(HTMLDialogElement) }) }
 -- href: Always the absolute URL.
 --: HTMLAnchorElement = { href = String, download = String, click = Function({}, {}) }
+--: WindowProxy = { location = Location }
+--: HTMLIFrameElement = { src = String, title = String, contentWindow = Optional(WindowProxy) }
+--: IFrames = { of = Function({ Optional(EventTarget) }, { Optional(HTMLIFrameElement) }) }
 --: Anchors = { of = Function({ Optional(EventTarget) }, { Optional(HTMLAnchorElement) }) }
 --: PlayerEvents = { loadedmetadata = Listen(Event), play = Listen(Event), playing = Listen(Event), pause = Listen(Event), volumechange = Listen(Event), error = Listen(Event), timeupdate = Listen(Event), ended = Listen(Event), durationchange = Listen(Event) }
 -- Times are in seconds. videoWidth, videoHeight: 0 until they are known, and if there is no video track.
@@ -122,17 +125,20 @@
 --: CSSStyleSheet = { replaceSync = Function({ String }, {}) }
 --: CSSStyleSheets = { new = Function({}, { CSSStyleSheet }) }
 --: AdoptedStyleSheets = { push = Function({ CSSStyleSheet }, {}) }
+--: ShadowRootInit = { mode = String }
+--: ShadowRoot = { adoptedStyleSheets = List(CSSStyleSheet), replaceChildren = Function({ Rest(Element) }, {}) }
+--: extends(ShadowRoot, EventTarget)
 --: Elements = { of = Function({ Optional(EventTarget) }, { Optional(Element) }) }
 --: DocumentEvents = { click = Listen(ClickEvent), mousedown = Listen(MouseEvent), pointerdown = Listen(PointerEvent), pointermove = Listen(PointerEvent), pointerup = Listen(PointerEvent), pointercancel = Listen(PointerEvent), keydown = Listen(KeyboardEvent), keyup = Listen(KeyboardEvent), paste = Listen(ClipboardEvent), copy = Listen(ClipboardEvent), cut = Listen(ClipboardEvent), dragstart = Listen(DragEvent), dragover = Listen(DragEvent), dragleave = Listen(DragEvent), drop = Listen(DragEvent), scroll = Listen(Event), selectionchange = Listen(Event), visibilitychange = Listen(Event) }
 --: Documents = { of = Function({ Optional(EventTarget) }, { Optional(Document) }) }
---: Document = { dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { Element }), title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), listen = DocumentEvents }
+--: Document = { dir = String, visibilityState = String, hasFocus = Function({}, { Boolean }), createElementNS = Function({ String, String }, { Element }), title = String, body = Element, documentElement = Element, activeElement = Optional(Element), adoptedStyleSheets = AdoptedStyleSheets, getElementById = Function({ String }, { Optional(Element) }), elementFromPoint = Function({ Number, Number }, { Optional(Element) }), execCommand = Function({ String }, {}), querySelector = Function({ String }, { Optional(Element) }), createElement = Function({ String }, { Element }), baseURI = String, listen = DocumentEvents }
 
 -- protocol: Includes the colon. host: Includes the port, if any.
---: Location = { protocol = String, host = String, hostname = String, pathname = String, search = String }
+--: Location = { protocol = String, host = String, hostname = String, pathname = String, search = String, replace = Function({ String }, {}) }
 --: History = { pushState = Function({ Optional(String), String, String }, {}), replaceState = Function({ Optional(String), String, String }, {}) }
 --: Storage = { getItem = Function({ String }, { Optional(String) }), setItem = Function({ String, String }, {}), removeItem = Function({ String }, {}) }
 --: Performance = { now = Function({}, { Number }) }
---: Navigator = { language = String, onLine = Boolean }
+--: Navigator = { language = String, onLine = Boolean, pdfViewerEnabled = Boolean }
 
 --: MediaQueryListEvents = { change = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}) }
 --: MediaQueryList = { matches = Boolean, listen = MediaQueryListEvents }
@@ -155,7 +161,9 @@
 --: FileReaderEvents = { load = Listen(Event), error = Listen(Event) }
 --: FileReader = { result = Optional(String), readAsDataURL = Function({ Blob }, {}), listen = FileReaderEvents }
 --: FileReaders = { new = Function({}, { FileReader }) }
---: Urls = { createObjectURL = Function({ Blob }, { String }), revokeObjectURL = Function({ String }, {}) }
+--: URL = { href = String }
+-- new(url, base)
+--: Urls = { new = Function({ String, Optional(String) }, { URL }), createObjectURL = Function({ Blob }, { String }), revokeObjectURL = Function({ String }, {}) }
 -- A decoded image for a canvas or a texture. close(): Frees its memory immediately.
 --: ImageBitmap = { width = Number, height = Number, close = Function({}, {}) }
 --: extends(ImageBitmap, CanvasImageSource)
@@ -283,7 +291,7 @@
 --: WindowEvents = { storage = Function({ Function({ StorageEvent }, {}), Optional(AddEventListenerOptions) }, {}), pagehide = Function({ Function({ Event }, {}), Optional(AddEventListenerOptions) }, {}), popstate = Listen(Event), resize = Listen(Event), online = Listen(Event), blur = Listen(Event), copy = Listen(ClipboardEvent) }
 --: Window = { document = Document, location = Location, history = History, sessionStorage = Storage, localStorage = Storage, performance = Performance, navigator = Navigator, console = Console, listen = WindowEvents, unlisten = WindowEvents, innerWidth = Number, innerHeight = Number, scrollY = Number, devicePixelRatio = Number, visualViewport = Optional(VisualViewport), CSS = Css, getComputedStyle = Function({ Element }, { ComputedStyle }), parseFloat = Function({ String }, { Number }), scrollTo = Function({ Number, Number }, {}), getSelection = Function({}, { Optional(Selection) }), queueMicrotask = Function({ Function({}, {}) }, {}),
 --:   AudioContext = AudioContexts,
---:   AbortController = AbortControllers, fetch = Function({ String, Optional(RequestInit) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
+--:   AbortController = AbortControllers, fetch = Function({ String, Optional(RequestInit) }, { Promise(Response) }), Headers = HeadersClass, WebSocket = WebSockets, crypto = Crypto, CSSStyleSheet = CSSStyleSheets, HTMLDialogElement = Dialogs, HTMLInputElement = Inputs, HTMLTextAreaElement = TextAreas, HTMLSelectElement = Selects, HTMLDetailsElement = DetailsElements, HTMLImageElement = Images, HTMLIFrameElement = IFrames, OffscreenCanvas = OffscreenCanvases, Document = Documents, HTMLAnchorElement = Anchors, HTMLVideoElement = Videos, HTMLAudioElement = Audios, ResizeObserver = ResizeObservers,
 --:   ArrayBuffer = ArrayBuffers, Int8Array = TypedArrays, Uint8Array = TypedArrays, Int16Array = TypedArrays, Uint16Array = TypedArrays, Int32Array = TypedArrays, Uint32Array = TypedArrays, Float32Array = TypedArrays,
 --:   createImageBitmap = Function({ Blob, Optional(ImageBitmapOptions) }, { Promise(ImageBitmap) }),
 --:   requestAnimationFrame = Function({ Function({ Number }, {}) }, { Number }), cancelAnimationFrame = Function({ Number }, {}),

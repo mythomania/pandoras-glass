@@ -8,7 +8,6 @@ local controls = require("ui.control")
 local documents = require("ui.window_renderer")
 local markup = require("ui.markup")
 local document_way = require("pdog.viewers.document")
-local pdf = require("browser_client.pdf")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
 local files = require("files.file")
@@ -30,6 +29,7 @@ local thing = require("pdog.resource")
 local thing_windows = require("pdog.resource_window")
 local things = require("ui.page_description")
 local ways = require("pdog.viewer")
+local described = require("web.type_descriptions")
 
 --: local Own = thing_windows.ResourceWindow
 --: local Thing = thing.Resource
@@ -62,7 +62,13 @@ local ways = require("pdog.viewer")
 -- bytes, is_old_wanted: for browser_client.resource_requests.
 --: Color = Function({ text_colors.TextAnalysisRequest, results.ResultCallback(text_colors.Colors) }, { results.Operation })
 --: local PictureAt = Function({ String, Number, Number }, { pixel_images.PixelImage })
+-- The page's only conversion of what browser_client.canvas_document shows into what ui.window_renderer.View has as a document: put(element) once it is there.
+--: MakeElementDocumentView = Function({ Function({ browsers.Element }, {}) }, { documents.DocumentView })
+-- The file at address() in a frame with the browser's PDF viewer. pdf_document_view: the content of its `document` element. reload_pdf_file(): after the file has changed
+--: PdfFrame = { pdf_document_view = documents.DocumentView, reload_pdf_file = Function({}, {}) }
+--: is_data_type(PdfFrame)
+--: NewPdfFrame = Function({ Function({}, { String }) }, { PdfFrame })
 --: Parts = { person_of = Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences }), colorer = Function({ Color }, { colorers.SyntaxHighlighter }), picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
---:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.DocumentView }), canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
+--:   put_there = MakeElementDocumentView, canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), new_pdf_viewer = Function({ described.TypeDescriptions }, { ways.Viewer }), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}
