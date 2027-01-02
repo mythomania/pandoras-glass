@@ -191,6 +191,11 @@ return function(c)
 		local keyword = locals[id].count > 0 and "let" or "const"
 		local needs_type = false
 		local stripped = node and strip(node)
+		local function has_empty_table()
+			local found = false
+			each(stripped, function(one) found = found or one.type == "Table" and #one.items == 0 end)
+			return found
+		end
 		local function has_function_with_parameters()
 			local found = false
 			each(stripped, function(one) found = found or one.type == "Function" and #one.params > 0 end)
@@ -214,7 +219,9 @@ return function(c)
 		elseif facts.stated(id) then
 			local text = c.type_text(id)
 			-- Without arguments, TypeScript doesn't know what a generic function was called for, and takes `any`.
-			needs_type = text ~= writer.value(c.type_of(node)) or stripped.type == "Call" and #stripped.args == 0 and text:find("<", 1, true) ~= nil
+			-- Of the `new Map()` in `known or { all = {} }`, only the annotation tells TypeScript what it holds.
+			needs_type = stripped.type == "Binary" and (stripped.op == "and" or stripped.op == "or") and has_empty_table()
+				or text ~= writer.value(c.type_of(node)) or stripped.type == "Call" and #stripped.args == 0 and text:find("<", 1, true) ~= nil
 		end
 		if not needs_type then
 			return keyword, nil

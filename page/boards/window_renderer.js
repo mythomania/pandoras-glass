@@ -2,8 +2,9 @@
 // item_renderer.js decides what an item looks like and draws it with a Pen, which this module provides. The browser draws the text.
 import * as painting from "./item_renderer.js";
 import { get_font_family } from "../drawings/drawing_pixels.js";
+import { SvgDisplayList } from "../drawings/svg_display_list.js";
 /** @import { Board, Item } from "./board.js" */
-/** @import { SvgDisplayList } from "../drawings/svg_display_list.js" */
+/** @typedef {import("../draw/display_list.js").DisplayList} DisplayList */
 
 /** @typedef {painting.Box} Box */
 /** @typedef {painting.ItemTranslation} ItemTranslation */
@@ -121,7 +122,7 @@ const MOST_MS = 6;
 
 /**
  * Creates a renderer. lua/boards/window_renderer.lua describes its functions. It uses the font of the page.
- * @param {unknown} _
+ * @param {(size: number) => import("../text/layout.js").TextStyle} _ Not used: the browser draws the text.
  * @param {() => number} now_ms
  */
 function create(_, now_ms) {
@@ -189,7 +190,7 @@ function create(_, now_ms) {
 			return left.length === 0;
 		},
 		/**
-		 * @param {SvgDisplayList} list
+		 * @param {DisplayList} list In a page, an SvgDisplayList: a board is added to it as an element.
 		 * @param {Board} board
 		 * @param {number} x @param {number} y @param {number} scale
 		 * @param {Box} area
@@ -198,6 +199,7 @@ function create(_, now_ms) {
 		 * @returns {boolean}
 		 */
 		draw(list, board, x, y, scale, area, look, moved) {
+			if (!(list instanceof SvgDisplayList)) throw new Error("a board in a page can only be drawn into an SVG");
 			const until = now_ms() + MOST_MS;
 			left = [];
 			const nodes = painting.visible(board, area, scale, moved).flatMap((item) => {

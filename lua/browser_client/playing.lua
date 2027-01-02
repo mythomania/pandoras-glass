@@ -61,8 +61,8 @@ function M.new(browser, put_there, from)
 		local video = browser.HTMLVideoElement.of(node)
 		if not type_ or not video then return told(nil) end
 		local noted, trouble = changes.create_change_log(), nil --: is(trouble, Optional(String))
-		local worked, at = pcall(function() return values.expect_number(values.expect_fields(around.saved_state).at) end)
-		at = worked and at or 0
+		local worked, saved_position = pcall(function() return values.expect_number(values.expect_fields(around.saved_state).at) end)
+		local at = worked and saved_position or 0
 		node.setAttribute("aria-label", around.resource.name)
 		video.controls, video.preload = true, "metadata"
 		video.src = contents.address(browser, around.viewed_part, type_)

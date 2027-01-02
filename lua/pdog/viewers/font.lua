@@ -342,8 +342,8 @@ function M.new(opener, installing)
 				if own then
 					top[#top + 1] = { discriminator = "heading", key = "name", text = name_of(own) }
 					top[#top + 1] = { discriminator = "text", key = "about", style_rule = sheet.about, text = about(own) }
-					for _, pair in ipairs({ { "Designer", own.designer }, { "License", own.license ~= "" and own.license or own.license_url } }) do
-						if pair[2] ~= "" then top[#top + 1] = { discriminator = "text", key = pair[1], style_rule = sheet.about, text = pair[1] .. ": " .. brief(pair[2]) } end
+					for _, pair in ipairs({ { label = "Designer", detail_text = own.designer }, { label = "License", detail_text = own.license ~= "" and own.license or own.license_url } }) do
+						if pair.detail_text ~= "" then top[#top + 1] = { discriminator = "text", key = pair.label, style_rule = sheet.about, text = pair.label .. ": " .. brief(pair.detail_text) } end
 					end
 					local now, to = installed, installing
 					if now and to then

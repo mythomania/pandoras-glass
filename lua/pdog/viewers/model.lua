@@ -150,8 +150,7 @@ local function view_of(saved, size)
 		--: is(view, cameras.View)
 		return view
 	end)
-	if not worked then stored = nil end
-	return stored
+	return worked and stored or nil
 end
 
 function M.new(o)

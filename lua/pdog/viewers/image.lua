@@ -162,8 +162,7 @@ return function(o)
 						local out = { x = x, y = y, width = w, height = h } --: is(out, image_orientation.ImageRectangle)
 						return out
 					end)
-					if not worked then part = nil end
-					return part or whole
+					return worked and part or whole
 				end
 				local function step_of(value)
 					--: is(value, Optional(Json))
@@ -475,8 +474,8 @@ return function(o)
 					plane:set_fit_mode("all")
 				end
 				local tools, ask, draw = { crops }, around.ask_text, o.draw --: is(tools, List(way.Tool))
-				local worked, drawn = pcall(function() return values.expect_fields(around.saved_state).drawing end)
-				if not worked then drawn = nil end
+				local worked, saved_drawing = pcall(function() return values.expect_fields(around.saved_state).drawing end)
+				local drawn = worked and saved_drawing or nil
 				local drawing = draw and on_picture.new({ palette = draw.palette, create_id = draw.new_id, get_text_style = style, plane = plane, get_origin = function()
 					local now = visible()
 					return now.x, now.y
