@@ -258,8 +258,8 @@ function M.create_installed_software_listing(dependencies)
 		if version then properties[#properties + 1] = text_property("version", version) end
 		if size then properties[#properties + 1] = { discriminator = "number", name = "size_bytes", number = size } end
 		if installed_at then properties[#properties + 1] = { discriminator = "time", name = "installed", unix_seconds = installed_at } end
-		properties[#properties + 1] = text_property("installed_as", software.software_installation_reason or "unknown")
-		if software.software_installation_reason == "requested" and software.is_software_installation_reason_guessed then properties[#properties + 1] = { discriminator = "yes or no", name = "installed_as_guessed", is_true = true } end
+		local is_probably_requested = software.software_installation_reason == "requested" and software.is_software_installation_reason_guessed
+		properties[#properties + 1] = text_property("installed_as", is_probably_requested and "probably_requested" or software.software_installation_reason or "unknown")
 		local summary, icon = software.software_summary, software.icon_file_path
 		if summary then properties[#properties + 1] = text_property("note", summary) end
 		if origin then properties[#properties + 1] = text_property("origin", origin) end

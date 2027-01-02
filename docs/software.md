@@ -39,7 +39,7 @@ The rules are at the top of `installed_software_listing.lua`. What follows from 
 
 The user, asked whether the app may read the NixOS configuration to know what was asked for: "sure".
 
-`nixos_configuration_package_names.lua` reads it as text because the app has no Nix evaluator. So a package that the system links to directly stays "requested (a guess)" when:
+`nixos_configuration_package_names.lua` reads it as text because the app has no Nix evaluator. So a package that the system links to directly is shown as "Probably requested" when:
 
 - its entry isn't a plain name (an override, a call, a flake input, a variable);
 - the configured name differs from the store's (`python3Packages.requests` is `python3.12-requests`, `nodejs_22` is `nodejs`);

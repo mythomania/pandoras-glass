@@ -49,7 +49,8 @@
 --   arranging.orders(kind, supply) -> the ids it can be sorted by: "name", and each offered part; without a supply, each part
 --   Layout: a map: as: "tiles", "list", or "squares" for a kind with squares_by; tiles, list: the ids of the parts that each shows, separated by spaces. preview: whether what is chosen is shown beside them, "true" or "false"; preview_wide: how wide that is (logical pixels). What isn't said is as in the kind's layout
 --   arranging.shown(kind, layout) -> the parts that it shows, in the order of the kind's
---   arranging.text(part, supply, key, written, count) -> for people; "": unknown. written: ui words, as pdog.display_text' of; nil: as it is. count: how many items a folder has, if known
+--   arranging.find_choice_label(kind, property_name, property_value) -> what the kind's groups call this value; nil: they don't name it
+--   arranging.text(kind, part, supply, key, written, count) -> for people; "": unknown. written: ui words, as pdog.display_text' of; nil: as it is. count: how many items a folder has, if known
 --   arranging.summed(kind, supply, keys, written) -> a Summed: what the things with these keys have together, from what the supply knows now; nothing is read or measured for it
 --     kinds: how many there are of each choice of the kind's "text" groups, such as "9 images, 4 videos, 1 folder"; "": the kind has none that are counted
 --     lines: one for each part that says something of them: label, and text, such as "at least 4.2 GB" or "Mar 3 – Dec 27"
@@ -572,14 +573,23 @@ local function said(part, value, written)
 	end
 	return written and written(part.name, value) or tostring(value)
 end
-function M.text(part, supply, key, written, count)
-	--: is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(PropertyFormatter)); is(count, Optional(Number))
+function M.find_choice_label(kind, property_name, property_value)
+	--: is(kind, Kind); is(property_name, String); is(property_value, Value)
+	--: returns(Optional(String))
+	for _, group in ipairs(kind.groups) do
+		if group.discriminator ~= "text" or group.name ~= property_name then continue end
+		for _, choice in ipairs(group.choices) do if choice.id == property_value then return choice.label end end
+	end
+	return nil
+end
+function M.text(kind, part, supply, key, written, count)
+	--: is(kind, Kind); is(part, Part); is(supply, Supply); is(key, String); is(written, Optional(PropertyFormatter)); is(count, Optional(Number))
 	--: returns(String)
 	local own = supply.text(key, part.id, count)
 	if own then return own end
 	local value = supply.value(key, part.id)
 	if value == nil then return "" end
-	return said(part, value, written)
+	return M.find_choice_label(kind, part.id, value) or said(part, value, written)
 end
 
 function M.summed(kind, supply, keys, written)
@@ -635,7 +645,7 @@ function M.summed(kind, supply, keys, written)
 			local text = said(part, sum, written)
 			lines[#lines + 1] = { label = part.label, text = least and "at least " .. text or text }
 		elseif first and last then
-			local from, to = M.text(part, supply, first, written, nil), M.text(part, supply, last, written, nil)
+			local from, to = M.text(kind, part, supply, first, written, nil), M.text(kind, part, supply, last, written, nil)
 			if low == high or from == to then lines[#lines + 1] = { label = part.label, text = from }
 			elseif type(low) == "number" then lines[#lines + 1] = { label = part.label, text = from .. " – " .. to } end
 		end

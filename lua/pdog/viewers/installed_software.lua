@@ -33,7 +33,6 @@ local PATH, ROW = "?path=", "?row="
 local GONE = "no longer installed"
 -- The parts of the first table, in this order; the others have sections of their own.
 local FACTS = { "version", "source", "package", "size_bytes", "installed", "installed_as", "origin" } --: is(FACTS, List(String))
-local AS = { requested = "Requested", dependency = "Dependency", unknown = "Not recorded" } --: is(AS, Map(String, String))
 local RESTARTS = { program = "a restart of the app", session = "a new login", computer = "a restart of the computer" } --: is(RESTARTS, Map(String, String))
 
 -- The values of a row's properties by name, texts as they are; a name that comes several times has its values joined by ", ", the last first (a row names its
@@ -109,7 +108,7 @@ local function write(of, written, name, row, list_at)
 	for _, id in ipairs(FACTS) do
 		local part, value = parts[id], named[id]
 		if not part or value == nil then continue end
-		local said = id == "installed_as" and (AS[tostring(value)] or tostring(value)) .. (named.installed_as_guessed == "yes" and " (a guess)" or "") or written and written(times[id] and part.name or id, value) or tostring(value)
+		local said = arranging.find_choice_label(of.kind, id, value) or written and written(times[id] and part.name or id, value) or tostring(value)
 		out[#out + 1] = "| " .. part.label .. " | " .. plain(said) .. " |"
 	end
 	local function section(title, lines)
@@ -135,7 +134,7 @@ local function write(of, written, name, row, list_at)
 	for _, path in ipairs(values.is_list(paths) and values.expect_items(paths) or {}) do
 		if type(path) == "string" then files[#files + 1] = "- " .. link(path, PATH, path) end
 	end
-	if type(kept) == "string" then settings[1] = "- " .. link(kept, PATH, kept) .. (named.settings_guessed == "yes" and " (found by name)" or "") end
+	if type(kept) == "string" then settings[1] = "- " .. link(kept, PATH, kept) .. (named.settings_guessed == "yes" and " (guessed from its name)" or "") end
 	section("Files", files)
 	section("Settings", settings)
 	section("Running", link_rows("running_processes", "process_row_key", "running_process_name", of.running_at))
@@ -144,13 +143,13 @@ local function write(of, written, name, row, list_at)
 	local changes = {} --: is(changes, List(String))
 	local requirements = row_fields.software_change_requirements
 	if type(requirements) == "table" and requirements.discriminator == "object" then
-		changes = { describe_change("Install", requirements.fields, "installation_requirement"), describe_change("Update", requirements.fields, "update_requirement"),
+		changes = { describe_change("Update", requirements.fields, "update_requirement"),
 			describe_change("Remove", requirements.fields, "removal_requirement") }
 	else
 		-- A row of a list, or a package manager that says nothing.
 		changes = {}
 	end
-	section("Changes", changes)
+	section("Requirements for changes", changes)
 	return table.concat(out, "\n") .. "\n"
 end
 

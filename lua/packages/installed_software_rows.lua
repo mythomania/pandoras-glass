@@ -6,9 +6,9 @@
 --     otherwise. A row has no functions: nothing here changes what is installed. It has an address all the same, as what a list tells by its key does (web.codec)
 --   Properties, of which a row has those that are known:
 --     package: the name that its package manager has for it. version. source: the package manager's name; one for each that has it. size_bytes. installed: a time
---     installed_as: "requested": a person asked for it. "dependency": other software needs it. "unknown": the package manager keeps no record of which.
---     installed_as_guessed: that "requested" is what is likely, not what is written down anywhere. note: what it is. origin: where it came from. icon: the path of its
---     icon's file
+--     installed_as: "requested": a person asked for it. "probably_requested": this is likely, but not recorded anywhere. "dependency": other software needs it.
+--       "unknown": the package manager keeps no record of which
+--     note: what it is. origin: where it came from. icon: the path of its icon's file
 --     And of a row that was asked for by its key (find_row_by_key), as they take more reading:
 --     settings: where it keeps its settings. settings_guessed: that this directory was only found by its name
 --   The other fields are empty in the rows of a list, and filled in a row that was asked for by its key:

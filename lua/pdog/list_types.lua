@@ -122,26 +122,25 @@ M.history = { id = "history", label = "History", has_folders = false, words_in =
 -- The id of a group is letters only: the view reads a choice as the group's id, a space and the choice's.
 M.software = { id = "software", label = "Installed software", has_folders = false, words_in = nil,
 	parts = {
-		{ id = "version", name = "version", label = "Version", wide = 8, begins_down = false },
-		{ id = "source", name = "source", label = "Source", wide = 7, begins_down = false },
-		{ id = "size_bytes", name = "size_bytes", label = "Size", wide = 5.5, begins_down = true },
-		{ id = "installed", name = "installed_unix_seconds", label = "Installed", wide = 10, begins_down = true },
-		{ id = "installed_as", name = "installed_as", label = "Installed as", wide = 6.5, begins_down = false },
-		{ id = "installed_as_guessed", name = "installed_as_guessed", label = "Guessed", wide = 5, begins_down = false },
-		{ id = "package", name = "package", label = "Package", wide = 12, begins_down = false },
+		{ id = "version", name = "version", label = "Installed version", wide = 8, begins_down = false },
+		{ id = "source", name = "source", label = "Package manager", wide = 9.5, begins_down = false },
+		{ id = "size_bytes", name = "size_bytes", label = "Installed size", wide = 6.5, begins_down = true },
+		{ id = "installed", name = "installed_unix_seconds", label = "Installation date", wide = 10, begins_down = true },
+		{ id = "installed_as", name = "installed_as", label = "Reason for installation", wide = 11.5, begins_down = false },
+		{ id = "package", name = "package", label = "Package name", wide = 12, begins_down = false },
 		{ id = "note", name = "note", label = "Description", wide = 24, begins_down = false },
-		{ id = "origin", name = "origin", label = "From", wide = 14, begins_down = false },
+		{ id = "origin", name = "origin", label = "Obtained from", wide = 14, begins_down = false },
 	},
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
-	layout = { as = "list", tiles = "version source", list = "version source size_bytes installed installed_as installed_as_guessed", preview = "false", preview_wide = "320" },
+	layout = { as = "list", tiles = "version source", list = "version source size_bytes installed installed_as", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "source", label = "Source", name = "source", discriminator = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
+		{ id = "source", label = "Package manager", name = "source", discriminator = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
 			choice("Flatpak-system", "Flatpak (system)", nil, nil), choice("Flatpak-user", "Flatpak (user)", nil, nil), choice("dpkg", "dpkg", nil, nil), choice("pacman", "pacman", nil, nil), choice("apk", "apk", nil, nil),
-			choice("Files", "Files only", nil, nil) } },
-		{ id = "reason", label = "Installed as", name = "installed_as", discriminator = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil), choice("unknown", "Not recorded", nil, nil) } },
+			choice("Files", "No package manager", nil, nil) } },
+		{ id = "reason", label = "Reason for installation", name = "installed_as", discriminator = "text", choices = { choice("requested", "Requested", nil, nil), choice("probably_requested", "Probably requested", nil, nil), choice("dependency", "Needed by other software", nil, nil), choice("unknown", "Not recorded", nil, nil) } },
 	},
 	-- Software of which nobody knows whether it was asked for is shown too, as it may have been.
-	default_filter = { reason = "requested unknown" } }
+	default_filter = { reason = "requested probably_requested unknown" } }
 --: is(M.software, arranging.Kind)
 
 -- An app is chosen by its command, as extensions.vscode_relatives knows it.
