@@ -505,7 +505,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
 ## Download, readme and website
 
 - **A download for non-programmers:** none; the Windows zip (`lua/windows/packaged/package.lua`) isn't published. A repository ZIP starts on Windows 11 (unsigned warning) and on Linux only with
-  executable bits kept; without them `sh bin/pdog` fails (it could set them on its copy).
+  executable bits kept; without them, it has to be started with `sh bin/pdog` the first time, which sets them.
 - **The readme** for `mythomania/pandoras-glass`; draft on branch `readme` ("not shit as a starting point but not what i want", "wrong register", "its empty and not full of the right content").
   "this readme is targeted towards users. we can show some neat features/trivia for programmers but they're not the primary audience". On top: icon, "pandora's glass" in lowercase, "- unlock
   your computer -"; "i dont want it to sound like aislop". A list of features "misrepresents it", "no number of examples can depict that accurately". Limitations are "poisoning": "for linux and
