@@ -128,6 +128,16 @@ expect("a member of an interface", { ["lua/clock.lua"] = CLOCK, ["lua/user.lua"]
 expect("an interface", { ["lua/clock.lua"] = CLOCK, ["lua/user.lua"] = CLOCK_USER }, "lua/clock.lua:1 Clock Timer\nlua/clock.lua:8 Clock Timer", nil,
 	{ ["lua/clock.lua"] = CLOCK:gsub("Clock", "Timer"), ["lua/user.lua"] = CLOCK_USER:gsub("Clock", "Timer") })
 
+-- An interface with a type parameter, extended with a type of this file, and a member that the extending one shares
+local STORE = "--: Song = { title = String }\nlocal Store = {} --: is_interface(Store(T))\nfunction Store.take()\n\t--: returns(Optional(T))\nend\nlocal Songs = {} --: is_interface(Songs); extends(Songs, Store(Song))\nSongs.take = Store.take\nreturn { Store = Store, Songs = Songs }\n"
+local STORE_USER = "local stores = require(\"store\")\nlocal function f(songs, any)\n\t--: is(songs, stores.Songs); is(any, stores.Store(stores.Song))\n\t--: returns()\n\tlocal song = songs.take() or any.take()\n\tlocal _ = song and song.title\nend\nreturn f\n"
+expect("a member of an interface with a type parameter", { ["lua/store.lua"] = STORE, ["lua/user.lua"] = STORE_USER }, "lua/store.lua:3 take take_next", nil,
+	{ ["lua/store.lua"] = STORE:gsub("take", "take_next"), ["lua/user.lua"] = STORE_USER:gsub("take", "take_next") })
+expect("an interface with a type parameter", { ["lua/store.lua"] = STORE, ["lua/user.lua"] = STORE_USER }, "lua/store.lua:2 Store Shelf\nlua/store.lua:8 Store Shelf", nil,
+	{ ["lua/store.lua"] = STORE:gsub("Store", "Shelf"), ["lua/user.lua"] = STORE_USER:gsub("Store", "Shelf") })
+expect("the type that an interface is extended with", { ["lua/store.lua"] = STORE, ["lua/user.lua"] = STORE_USER }, "lua/store.lua:1 Song Track", nil,
+	{ ["lua/store.lua"] = STORE:gsub("Song%f[%A]", "Track"), ["lua/user.lua"] = STORE_USER:gsub("Song%f[%A]", "Track") })
+
 expect("rules", { ["lua/a.lua"] = "local function f(told, items)\n\t--: is(told, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, one in ipairs(items) do told(one) end\nend\nreturn f\n" }, "", { "lua" },
 	{ ["lua/a.lua"] = "local function f(callback, items)\n\t--: is(callback, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, item in ipairs(items) do callback(item) end\nend\nreturn f\n" })
 expect("a line of the list overrides a rule", { ["lua/a.lua"] = "local function f(told)\n\t--: is(told, Function({}, {}))\n\t--: returns()\n\ttold()\nend\nreturn f\n" }, "lua/a.lua:1 told on_close", { "lua" },

@@ -97,6 +97,28 @@ local function area_of(square)
 end
 return area_of
 ]],
+	-- Interfaces with a type parameter, and one that shares a member with it.
+	["lua/stores.lua"] = [[
+local Store = {} --: is_interface(Store(T))
+function Store.take()
+	--: returns(Optional(T))
+end
+local TextStore = {} --: is_interface(TextStore); extends(TextStore, Store(String))
+TextStore.take = Store.take
+return { Store = Store, TextStore = TextStore }
+]],
+	["lua/store_users.lua"] = [[
+local stores = require("stores")
+
+local function take_from_both(texts, store)
+	--: is(texts, stores.TextStore); is(store, stores.Store(T))
+	--: returns(Optional(T))
+	local text = texts.take()
+	local _ = text and text:upper()
+	return store.take()
+end
+return take_from_both
+]],
 	-- Says something of a type of another file, which those that require it learn.
 	["lua/boxes.lua"] = [[
 local shapes = require("shapes")
@@ -296,6 +318,12 @@ local steps = {
 		{ SQUARES, "return shapes.area(square)", "return shapes.area(square) + square.side" }, { FRAMES, "+ 1", "+ 2" } },
 	{ label = "all as at first", walked = {}, { S, SHAPES }, { SQUARES, FILES[SQUARES] }, { FRAMES, FILES[FRAMES] } },
 	{ label = "the top changes", walked = { TOP }, { TOP, "return length + volume + far", "return length + volume - far" } },
+
+	-- Interfaces with a type parameter.
+	{ label = "an interface is extended with another type", { "lua/stores.lua", "Store(String))", "Store(Number))" } },
+	{ label = "it is as at first again", { "lua/stores.lua", "Store(Number))", "Store(String))" } },
+	{ label = "the member of the interface with a parameter gives a list", { "lua/stores.lua", "returns(Optional(T))", "returns(List(T))" } },
+	{ label = "the interfaces are as at first", { "lua/stores.lua", "returns(List(T))", "returns(Optional(T))" } },
 }
 
 local function apply(tree, step)
