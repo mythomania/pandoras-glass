@@ -23,7 +23,7 @@ local M = {}
 --: is_data_type(SettingsViewersDependency)
 --: is_data_type(SettingsViewerDependencies); extends(SettingsViewerDependencies, settings_subjects.SettingsSubjectsOfWindowsDependency); extends(SettingsViewerDependencies, settings_editors.SettingsEditorDependency)
 
-local WINDOW_WIDTH_PX, WINDOW_HEIGHT_PX = 640, 640
+local WINDOW_WIDTH_PX, WINDOW_HEIGHT_PX = 800, 800
 
 local function create_choices(keys, name_by_key)
 	--: is(keys, List(String)); is(name_by_key, Map(String, String))
@@ -176,14 +176,14 @@ function M.create_settings_viewers(dependencies)
 					local document_changes, error_message = settings_overview.create_preset_switch(settings_editor, subject, preset_name, target_layer)
 					change(subject, document_changes, error_message, "turn " .. (target_layer and "on" or "off") .. " the preset “" .. preset_name .. "”")
 				end
-				local preset_children = { { discriminator = "check", key = "on", style_rule = sheet.label, text = preset_name, checked_state = enabling_layer and "true" or "false", set_checked = function(is_checked) switch(is_checked and usual_layer or nil) end } } --: is(preset_children, List(things.PageElement))
+				local preset_children = { { discriminator = "check", key = "on", style_rule = sheet.label, text = "Preset “" .. preset_name .. "”", checked_state = enabling_layer and "true" or "false", set_checked = function(is_checked) switch(is_checked and usual_layer or nil) end } } --: is(preset_children, List(things.PageElement))
 				if enabling_layer then preset_children[2] = create_layer_choice("layer", "Where " .. preset_name .. " is turned on", layers_for_presets, key_of_layer(enabling_layer), describe(enabling_layer), switch) end
 				if can_change_for_everything then
 					preset_children[#preset_children + 1] = { discriminator = "button", key = "delete", style_rule = sheet.action, text = "Delete preset", accessible_name = "Delete the preset " .. preset_name, press = function()
 						change(subject, settings_overview.create_preset_deletion(settings_editor, subject, preset_name), "", "delete the preset “" .. preset_name .. "”")
 					end }
 				end
-				add({ discriminator = "group", key = "preset " .. preset_name, style_rule = sheet.line, children = preset_children })
+				add({ discriminator = "group", key = "preset " .. preset_name, style_rule = enabling_layer and sheet.line or sheet.one_row_line, children = preset_children })
 			end
 			if can_change_for_everything then
 				local function create_preset()
@@ -196,6 +196,7 @@ function M.create_settings_viewers(dependencies)
 					end
 				end
 				add({ discriminator = "group", key = "new preset", style_rule = sheet.new_preset, children = {
+					{ discriminator = "text", key = "name label", text = "Name of the new preset" },
 					{ discriminator = "field", key = "name", style_rule = sheet.preset_name, accessible_name = "Name of the new preset", text_field = new_preset_name_field, on_editing_ended = function(how) if how == "enter" then create_preset() end end },
 					{ discriminator = "button", key = "create", text = "Create preset", press = create_preset },
 				} })
@@ -213,9 +214,9 @@ function M.create_settings_viewers(dependencies)
 						change(subject, document_changes, error_message, text_operations.lowercase_ascii(text) .. " “" .. label .. "” in the order of the layers")
 					end }
 				end
-				add({ discriminator = "group", key = "order " .. layer_kind, style_rule = sheet.line, children = {
+				add({ discriminator = "group", key = "order " .. layer_kind, style_rule = sheet.one_row_line, children = {
 					{ discriminator = "text", key = "name", style_rule = sheet.label, text = i .. ". " .. label },
-					{ discriminator = "group", key = "move", style_rule = sheet.layer, children = { { discriminator = "group", key = "buttons", style_rule = sheet.buttons, children = { create_move_button("up", "Move up", true, i == 1), create_move_button("down", "Move down", false, i == #resolved_settings.layer_order) } } } },
+					{ discriminator = "group", key = "move", style_rule = sheet.action, children = { { discriminator = "group", key = "buttons", style_rule = sheet.buttons, children = { create_move_button("up", "Move up", true, i == 1), create_move_button("down", "Move down", false, i == #resolved_settings.layer_order) } } } },
 				} })
 			end
 			local layer_with_order = settings_overview.find_layer_with_layer_order(settings_editor, subject)
