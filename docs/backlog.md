@@ -6,15 +6,16 @@ agent, in the `subagents/` folder of the session, whose last message has the des
 
 ## Order
 
-1. The cleanup of names, comments, docs and interface texts, before anything new is built.
-2. Holes in the type checking.
-3. Screenshots that open immediately.
-4. An icon for Edit: a pencil. (A pencil is the pen tool's sign today.)
-5. The rest of the type checking, "also pretty critical": the refactoring tool, types for unchecked files, subtyping, newtypes, errors as types, `Mutable`, linear types, name checking.
-6. Things and their properties. The UI shows things, so it comes before 7.
-7. The UI as Lua that can be changed on the screen, and automation.
+1. The UI as Lua that can be changed on the screen, and automation, designed together. The first trial is the controls of the picture window. New screens, such as installing software
+   and comparing branches, wait for it, as they would be built twice.
+2. The cleanup of names, comments, docs and interface texts.
+3. Holes in the type checking.
+4. Screenshots that open immediately.
+5. An icon for Edit: a pencil. (A pencil is the pen tool's sign today.)
+6. The rest of the type checking, "also pretty critical": the refactoring tool, types for unchecked files, subtyping, newtypes, errors as types, `Mutable`, linear types, name checking.
+7. Things and their properties.
 
-Vector instructions can be done at any time after 1: "wouldn't be super low priority". The conventions and refactoring work ("pretty important") goes beside this list, not after it.
+Vector instructions can be done at any time after 2: "wouldn't be super low priority". The conventions and refactoring work ("pretty important") goes beside this list, not after it.
 
 ## Cleanup of names, comments, docs and texts
 
@@ -226,14 +227,17 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   ("why is everything inside a menu", "listing them all out is clutter").
 - Still to design: which screen changes become which Lua; what the functions get; how actions are known to belong together; the player and search window; default updates to changed parts.
 - Building the UI in the app: "wysiwyg css + html editor".
+- **Areas for arranging things anywhere:** "sticky areas (optionally freeform) in various places", "might need canvas (infinite, 1d infinite, finite, toroidal etc)", "and 3d transforms (or
+  arbitrary remapping)) (but not monolithic)". What "sticky" means is open. Proposed: layout (where the items are), space (finite, endless, wrapping around) and projection (a function from the
+  screen to the space, as `lens/lens.lua` has for drawing and clicking) are separate functions that can be combined, generalized from boards. In a wrapping space, one item can be visible
+  several times. An endless one needs an action that brings all items into view.
 
 ## Other UI
 
 - **Replaceable interface text:** "arbitrary replacement of ui text a la ~/.config/quickshell/", where `Config.speak` changes each label when it's shown. Speech styles, the person's own wording and
   translations are all functions that can be replaced and combined. An element says by its type whether its text is interface text or content, so the checker reports each place that doesn't.
   Interface text keeps the values in it apart from its template, so that the name in "Move “notes.txt” to trash" stays as it is. Search still finds an action by its original label.
-- **Emoji shortcodes:** "discord style emoji shortcodes", "non monolithic". Suggestions come from one more `writing.language_assistant`. Replacing `:smile:` at the closing colon is an interface for
-  replacing text while typing, which abbreviations and `->` could use too. Undo brings back what was typed. Off in code. Most fields other than open files and data have no suggestions yet, nor do fields in the web page.
+- **Emoji shortcodes outside open text files** (built for those: documents.md): most other fields, such as search and rename, neither replace nor suggest them, and neither do fields in the web page.
 - **UI description that holds everything** (report a5c556aa5dafe744b): data, reads and tells only; one program on the computer, real HTML pages without hand-written JavaScript. Types in
   `lua/ui/page_description.lua` replace its proposed checker rule. Unsolved: a read that answers differently for the same question goes unnoticed.
 - **Controls from a signature,** "design automation", "should internally be just another projection of the api": "buttons to do arbitrary things", "drop areas to do arbitrary things",
@@ -326,7 +330,6 @@ Still being discussed ("we're not done"), nothing built.
 
 ## Windows and desktop
 
-- **A list whose first item has height 0 hangs the program** (`lines` in `lua/ui/layout_functions.lua`).
 - **Blending in:** "by default we should blend in invisibly when possible, same applies with light vs dark mode". Order: app settings, portal, GTK settings, `kdeglobals`. Missing: GTK and KDE
   for light/dark and animations, a `reduced_animations` setting (`"system"`), fewer animations on Windows, desktop double-click time (fixed 400 ms), icon theme, accent color; fonts, cursor,
   scroll speed not looked at.
@@ -356,7 +359,7 @@ Still being discussed ("we're not done"), nothing built.
   sounds let listeners work out passwords. Shipping a pack or two (CC BY 4.0): "maybe yeah".
 - **Multiple people at once** (others' pointers drawn as windows, multi-seat); a small menu carried by the pointer as a "temp clipboard".
 - Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things the app thinks are friction)", MIDI controllers and rigging (low priority).
-- Bugs: notification windows open below the edge of a full screen and can expire unseen; "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
+- Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
 
 ## Kinds of things and features
 
@@ -472,8 +475,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 
 - **tldraw files on boards:** "should we/could we support excalidraw/tldraw etc". Excalidraw is built; boards.md has what is known about tldraw's format.
 - Defects found on January 2, 2027, by reading the code:
-  - Shift+drag is bound to "pan view", but on an empty part of a board it selects an area. Boards should keep the selecting and lose that binding.
-  - A click beside the search window probably doesn't close it: `on_focus_lost` in `lua/pdog/desktop_palette.lua` does nothing. Not tried.
+  - A click beside the search window doesn't close it (seen in sway). Moving the pointer away mustn't close it, so losing the focus isn't enough where the focus follows the mouse.
+    On Hyprland, `hyprland_focus_grab_v1` reports the click and keeps the keyboard in the window until then. Not known: whether the click also reaches what was clicked, what a drag
+    out of the window does, and how to tell a click on sway, KDE, GNOME and Windows.
 - Dropping where there's no folder should make an unsaved, open file in a folder the app picks; a dropped image address shows the image if the web rules allow, else offers to load.
 - Trials are driven by screenshots; the UI work may give them text to read.
 - `bin/luajit` and `bin/pdog` as shell generated from Lua: obstacles open.
@@ -495,7 +499,6 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
 - Not asked for: a place in the info panel for a window's notices and their details (which textures, which items); a help page or expandable part for the sharing window's five paragraphs; a
   progress bar and Cancel button for uploads in the page; a countdown on the one-time browser link.
-- The trash of a shared folder on another disk (`.Trash/$uid`) is shown, but "Move to trash" makes `.Trash-$uid` there.
 - History has no times for typing from before the last start.
 - Sound connections with chat programs, from public reports, never tried with a real client. The official Discord client records shared audio with one PulseAudio-protocol stream per playing program
   (`application.name` "discord_capture", `media.name` "game capture"; voice input is "WEBRTC VoiceEngine" / "recStream"), so it misses programs that use PipeWire directly; unknown whether it

@@ -166,6 +166,10 @@ export class Field {
 	styled_editor = undefined;
 	/** Only used in windows: which lines are folded. @type {undefined} */
 	folding = undefined;
+	/** Only used in windows: what replaces and suggests text while a person types. @type {undefined} */
+	typed_text_assistance = undefined;
+	/** Only used in windows. */
+	is_preparing_source_code_detection = false;
 	/** Where a window scrolls to when it first shows the field. Not used here. @type {unknown} */
 	initial_scroll_position = undefined;
 	#is_editable;
@@ -439,6 +443,21 @@ export class Field {
 		this.is_back = false;
 		this.record_change();
 		return true;
+	}
+
+	/** Only used in windows: a page doesn't replace or suggest text while a person types. @param {unknown} _typed_text_assistance */
+	set_typed_text_assistance(_typed_text_assistance) {}
+	/** Only used in windows. @returns {boolean} */
+	apply_typed_text_replacers() {
+		return false;
+	}
+	/** Only used in windows. @param {number} _caret @returns {never[]} */
+	list_typed_text_suggestions(_caret) {
+		return [];
+	}
+	/** Only used in windows. @param {number} _byte_offset @returns {boolean} */
+	is_byte_offset_in_source_code(_byte_offset) {
+		return this.code_options !== undefined;
 	}
 
 	/**
