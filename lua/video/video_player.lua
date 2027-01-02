@@ -39,9 +39,11 @@ local TIME_TOLERANCE_SECONDS = 1e-6
 local MAX_SAMPLES_PER_SECOND = 384000
 
 --: VideoPlayerOptions = { memory = memories.Memory, sound_output = sound_output.SoundOutput, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: is_data_type(VideoPlayerOptions)
 -- All fields are optional. Without `sound_track_number`, the first sound track is played. `can_accept_planes` says whether frames may have
 -- `planes` from now on. Without it, they never do.
 --: PlayerOptions = { can_accept_planes = Optional(Function({}, { Boolean })), sound_track_number = Optional(Number), subtitle_track_number = Optional(Number), volume = Optional(Number), speed = Optional(Number), frame_size = Optional(video_reader.FrameSize), start_seconds = Optional(Number) }
+--: is_data_type(PlayerOptions)
 -- `interleaved_samples` is nil for silence.
 --: SampleChunk = { first_sample = Number, sample_count = Number, interleaved_samples = Optional(memories.Floats) }
 

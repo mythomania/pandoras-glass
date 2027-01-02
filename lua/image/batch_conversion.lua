@@ -22,7 +22,32 @@ local M = {}
 -- on_subfolder_images_counted(image_count, folder_count): The images below the selected folders that were counted so far. Only called if
 -- includes_subfolders is false.
 -- on_search_ended(error_message): Called last. error_message: Why the search couldn't finish, or nil.
---: ImageSearchCallbacks = { on_convertible_image = Function({ ImageToConvert }, {}), on_unconvertible_image = Function({ String, String }, {}), on_other_files = Function({ Number }, {}), on_all_images_found = Function({}, {}), on_subfolder_images_counted = Function({ Number, Number }, {}), on_search_ended = Function({ Optional(String) }, {}) }
+local ImageSearchCallbacks = {} --: is_interface(ImageSearchCallbacks)
+function ImageSearchCallbacks.on_convertible_image(image_to_convert)
+	--: is(image_to_convert, ImageToConvert)
+	--: returns()
+end
+function ImageSearchCallbacks.on_unconvertible_image(image_path, error_message)
+	--: is(image_path, String)
+	--: is(error_message, String)
+	--: returns()
+end
+function ImageSearchCallbacks.on_other_files(other_file_count)
+	--: is(other_file_count, Number)
+	--: returns()
+end
+function ImageSearchCallbacks.on_all_images_found()
+	--: returns()
+end
+function ImageSearchCallbacks.on_subfolder_images_counted(image_count, folder_count)
+	--: is(image_count, Number)
+	--: is(folder_count, Number)
+	--: returns()
+end
+function ImageSearchCallbacks.on_search_ended(search_error_message)
+	--: is(search_error_message, Optional(String))
+	--: returns()
+end
 -- final_name: Differs from copy_name if that name was taken in the meantime.
 -- data_loss_message: What the copy lacks, one item per line, or nil.
 -- error_message: Why there is no copy, or nil. If set, the fields above are nil.
@@ -34,11 +59,32 @@ local M = {}
 -- cancel_conversion(callback): Cancels the current conversion. Calls callback() when nothing is being written any more and no partial file
 -- is left. If the copy was completed before that, its ConvertedCopy is still reported first.
 -- on_converter_exit: Set by the owner. Called with the error message if the converter ends by itself.
---: ImageConverter = { find_images = Function({ ImageSelection, ImageSearchCallbacks }, {}), convert_image = Function({ ImageToConvert, image_formats.ImageFormatOptions, String, Function({ ConvertedCopy }, {}) }, {}), cancel_conversion = Function({ Function({}, {}) }, {}), close = Function({}, {}), on_converter_exit = Optional(Function({ String }, {})) }
+local ImageConverter = {} --: is_interface(ImageConverter)
+function ImageConverter.find_images(image_selection, image_search_callbacks)
+	--: is(image_selection, ImageSelection)
+	--: is(image_search_callbacks, ImageSearchCallbacks)
+	--: returns()
+end
+function ImageConverter.convert_image(image_to_convert, image_format_options, partial_file_name, on_image_converted)
+	--: is(image_to_convert, ImageToConvert)
+	--: is(image_format_options, image_formats.ImageFormatOptions)
+	--: is(partial_file_name, String)
+	--: is(on_image_converted, Function({ ConvertedCopy }, {}))
+	--: returns()
+end
+function ImageConverter.cancel_conversion(on_conversion_canceled)
+	--: is(on_conversion_canceled, Function({}, {}))
+	--: returns()
+end
+function ImageConverter.close()
+	--: returns()
+end
+ImageConverter.on_converter_exit = {} --: is_interface_field(ImageConverter.on_converter_exit, Optional(Function({ String }, {})))
 -- get_capacity(): Returns how many converters may work at a time (at least 1), and how many pixels the images that they are converting may
 -- have in total. A single image can have more.
 -- random_bytes(count): Returns bytes that nobody can predict.
 --: BatchConverterOptions = { create_converter = Function({}, { Optional(ImageConverter), Optional(String) }), get_capacity = Function({}, { Number, Number }), file_system = file_system.FileSystem, random_bytes = Function({ Number }, { String }), log = Function({ String }, {}) }
+--: is_data_type(BatchConverterOptions)
 -- find_images(selection, callbacks): Returns a function that stops the search. No callback is called after that.
 -- convert_images(images, format_options, callback, on_finished): Returns a function that stops the conversion. Calls callback(outcome) for
 -- each image in the order in which they are done. Calls on_finished() once when nothing is being done any more, also after a stop. Copies
@@ -209,5 +255,7 @@ function M.create_batch_converter(options)
 	end
 	return { find_images = find_images, convert_images = convert_images }
 end
+
+M.ImageSearchCallbacks, M.ImageConverter = ImageSearchCallbacks, ImageConverter
 
 return M

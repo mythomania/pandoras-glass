@@ -31,6 +31,7 @@ local MOST_TEXT = 4000
 
 --: Colors = { text_color = Number, opaque_background_color = Number, accent_color = Number, text_halo = Optional(display.Halo) }
 --: Options = { style = Function({ Number }, { layouts.TextStyle }), colors = Colors }
+--: is_data_type(Options)
 --: Curve = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number, bend = Number, color = Number, link = graphs.Link }
 --: extends(Curve, boxes.BoundingBox); extends(layouts.TextLayout, display.RecordableTextLayout)
 -- By detail: 1: boxes, 2: with ports, 3: with texts.

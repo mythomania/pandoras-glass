@@ -33,7 +33,16 @@ local tasks = require("tasks.task")
 --: local Write = keepings.Write
 --: local Note = notebooks.Note
 --: local Page = notebooks.Page
---: Unfinished = { read = Function({ results.ResultCallback(String) }, { Running }), write = Function({ String, results.ResultCallback(Nothing) }, { Running }) }
+local Unfinished = {} --: is_interface(Unfinished)
+function Unfinished.read(on_unfinished_change_read)
+	--: is(on_unfinished_change_read, results.ResultCallback(String))
+	--: returns(Running)
+end
+function Unfinished.write(unfinished_change_text, on_unfinished_change_written)
+	--: is(unfinished_change_text, String)
+	--: is(on_unfinished_change_written, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
 --: Options = { tools = results.EventLoop, name = String, keeping = keepings.Keeping, notation = keepings.Notation, unfinished = Optional(Unfinished) }
 -- Who a note is stays the same when it gets another key here.
 --: Told = { who = String, key = String, content = String }

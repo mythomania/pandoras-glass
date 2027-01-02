@@ -13,6 +13,7 @@ local MAX_SLICE_MS = 4
 --: EncodeImage = Function({ pixel_images.PixelImage, Optional(Function({}, {})) }, { String })
 -- encode_jpeg(image, pause): Only gets opaque images.
 --: EncodedImageCacheOptions = { event_loop = results.EventLoop, encode_jpeg = EncodeImage, encode_png = EncodeImage }
+--: is_data_type(EncodedImageCacheOptions)
 -- encode(image, callback): Encodes an opaque image as a JPEG and any other as a PNG.
 -- encode_as_png(image, callback): Encodes without loss.
 -- find_bytes(file, variant): Returns the bytes that were stored under this name for the file in its current state, or nil.

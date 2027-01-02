@@ -23,8 +23,10 @@ local get_number_field = alsa_process.get_number_field
 -- is_sound_server: other programs can use the device at the same time, the server chooses the delay, and a stream that can't be opened now may be available later. The process then ends with its last stream, because what it knows about a
 --   server is useless once that has ended.
 --: PlaybackDeviceOptions = { process = alsa_process.AlsaProcess, name = String, find_pcm = Function({ Number }, { Optional(AlsaPcm), Optional(String) }), is_sound_server = Boolean, event_loop = results.EventLoop, memory = memories.Memory }
+--: is_data_type(PlaybackDeviceOptions)
 -- recordings: lists the streams while they capture. nil if the sound server lists them.
 --: CaptureDeviceOptions = { process = alsa_process.AlsaProcess, name = String, find_pcm = Function({ Number }, { Optional(AlsaPcm), Optional(String) }), is_sound_server = Boolean, event_loop = results.EventLoop, memory = memories.Memory, recordings = Optional(app_recordings.AppRecordings) }
+--: is_data_type(CaptureDeviceOptions)
 --: extends(CaptureDeviceOptions, PlaybackDeviceOptions)
 
 -- id, samples_per_second, subdevice_count, process_id: 0 until the stream is open.

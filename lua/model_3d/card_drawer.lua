@@ -25,9 +25,18 @@ local solid = require("gpu.triangle_pipeline")
 local writers = require("model_3d.card_writer")
 
 --: extends(on_card.Draw, pieces.Drawn)
---: Card = { writer = Function({}, { Optional(writers.Writer) }), submit_commands = Function({ Optional(Number), Function({ Boolean, Optional(memories.UInt32s) }, {}) }, {}) }
+local Card = {} --: is_interface(Card)
+function Card.writer()
+	--: returns(Optional(writers.Writer))
+end
+function Card.submit_commands(read_back_pixel_count, on_commands_finished)
+	--: is(read_back_pixel_count, Optional(Number))
+	--: is(on_commands_finished, Function({ Boolean, Optional(memories.UInt32s) }, {}))
+	--: returns()
+end
 --: Options = { memory = memories.Memory, card = Card, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }),
 --:     longest_ms = Function({}, { Number }), most_textures = Function({}, { Number }) }
+--: is_data_type(Options)
 
 -- How long a picture waits for the card's process to start (ms), and how often it looks.
 local STARTS_MS, LOOKS_MS = 15000, 30

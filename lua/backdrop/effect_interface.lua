@@ -15,7 +15,18 @@ local lenses = require("lens.lens")
 -- What somebody has set. values: those that they've set
 --: Effect = { kind = String, method = Optional(String), values = Map(String, Number) }
 --: Rect = { x = Number, y = Number, width = Number, height = Number }
---: Kind = { id = String, label = String, methods = Optional(List(String)), values = List(Value), reach = Function({ Effect }, { Number }), lens = Optional(lenses.LensType), draw = Optional(Function({ display.DisplayList, display.DisplayList, Rect, Effect, Rect }, {})), css = Optional(Function({ Effect }, { String })) }
+local Kind = {} --: is_interface(Kind)
+Kind.id = {} --: is_interface_field(Kind.id, String)
+Kind.label = {} --: is_interface_field(Kind.label, String)
+Kind.methods = {} --: is_interface_field(Kind.methods, Optional(List(String)))
+Kind.values = {} --: is_interface_field(Kind.values, List(Value))
+function Kind.reach(backdrop_effect)
+	--: is(backdrop_effect, Effect)
+	--: returns(Number)
+end
+Kind.lens = {} --: is_interface_field(Kind.lens, Optional(lenses.LensType))
+Kind.draw = {} --: is_interface_field(Kind.draw, Optional(Function({ display.DisplayList, display.DisplayList, Rect, Effect, Rect }, {})))
+Kind.css = {} --: is_interface_field(Kind.css, Optional(Function({ Effect }, { String })))
 --: extends(Rect, display.LogicalRect)
 
-return {}
+return { Kind = Kind }

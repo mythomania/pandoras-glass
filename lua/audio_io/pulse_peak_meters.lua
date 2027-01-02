@@ -26,6 +26,7 @@ local sound_graph = require("audio_io.sound_graph")
 --:   app_name = String,
 --:   app_id = String,
 --: }
+--: is_data_type(Options)
 -- channels: by endpoint key, for the record streams that the server has created.
 --: MeterSubscription = {
 --:   listener = results.EventListener(List(sound_graph.PeakLevel)),

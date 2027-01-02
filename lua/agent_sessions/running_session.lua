@@ -24,9 +24,12 @@ local M = {}
 --: local Told = results.ResultCallback(results.NoValue)
 --: ListEntries = Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })
 --: Options = { tools = results.EventLoop, known = known_ones.Known, id = String, about = sessions.About, earlier = Optional(Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })), find_usage = Optional(Function({ results.ResultCallback(sessions.Usage) }, { Running })), talk = sessions.Talk }
+--: is_data_type(Options)
 --: SayIt = Function({ Told }, {})
 --: WaySaid = { way_allows = String, way_is_once = Boolean, say_way = SayIt }
+--: is_data_type(WaySaid)
 --: AskedPermission = { asks_to = sessions.Doing, asks_because = Optional(String), asked_by = Optional(String), reason_is_heard = Boolean, said_ways = List(WaySaid), say_refusal = Function({ String, Told }, {}) }
+--: is_data_type(AskedPermission)
 --: Reply = Function({ List(List(sessions.Chosen)), Told }, {})
 --: Open = { key = String, wait = sessions.Wait, request = Optional(sessions.Request) }
 --: Live = { session = sessions.Session, permissions = sessions.Permissions, add = Function({ sessions.Entry }, {}), change = Function({ sessions.Entry }, {}), writing = Function({ Boolean, String }, {}), set_working = Function({ Boolean }, {}), ask_permission = Function({ String, AskedPermission }, {}), ask_question = Function({ String, List(sessions.Question), Reply, Optional(SayIt) }, {}), is_waiting_for = Function({ String }, { Boolean }), lose = Function({ String, String }, {}), settle = Function({ String }, {}), end_it = Function({ String }, {}), is_ended = Function({}, { Boolean }), wait_until_idle = Function({ Told }, { Running }) }

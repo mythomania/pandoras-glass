@@ -19,6 +19,7 @@ local BICUBIC_FILTER = resampling.bicubic.enlarging_kernel
 
 -- run_in_slices(f, callback): Runs f(pause) for a few ms at a time, then calls callback(error_message).
 --: ResizingDependencies = { pixel_memory = memories.Memory, run_in_slices = Function({ Function({ Function({}, {}) }, {}), Function({ Optional(String) }, {}) }, {}) }
+--: is_data_type(ResizingDependencies)
 -- read_resized(read_options, callback): Like OpenImage:read, but only at the size of the resize_plan, and only the stored colors.
 --: ResizedPart = { resize_plan = resizing.ResizePlan, read_resized = Function({ image_reader.ImageReadOptions, image_reader.ImageReadCallback }, {}) }
 -- Output pixel i is the weighted sum of weights_per_pixel source pixels, starting at first_source_pixels[i]. Its weights start at

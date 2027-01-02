@@ -20,6 +20,7 @@ local windows = require("window.window")
 
 --: Request = { payload = String }
 --: Size = { width = Number, height = Number, read_keymap = Optional(Function({ String }, { Optional(keyboards.Keyboard), Optional(String) })) }
+--: is_data_type(Size)
 --: Compositor = { waiting = Optional(Function({ Number }, { Boolean })), now = Number, surface = Number, open = Method({ Size }, { windows.Window }), event = Method({ Number, Number, String, Optional(List(String)) }, {}), id = Method({ String }, { Number }), find = Method({ String, Number }, { Optional(Request) }), frame = Method({}, {}), release = Method({}, {}) }
 --: Globals = { globals = Map(String, Number) }
 -- A new directory, which the test takes away itself.

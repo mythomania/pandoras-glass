@@ -8,6 +8,7 @@ local M = {}
 --: extends(text_layout.TextLayout, display_list.RecordableTextLayout)
 -- The rectangle of the video frame, or its visible part, in logical pixels. `get_text_style` returns the style for a font size.
 --: SubtitleRenderOptions = { x = Number, y = Number, width = Number, height = Number, get_text_style = Function({ Number }, { text_layout.TextStyle }) }
+--: is_data_type(SubtitleRenderOptions)
 --: SubtitleBlock = { text_layout = text_layout.TextLayout, line = video_reader.DecodedSubtitleLine }
 
 -- The font size is this fraction of the height, within limits. A line takes at most MAX_WIDTH_FRACTION of the width.

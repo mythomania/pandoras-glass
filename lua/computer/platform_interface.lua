@@ -59,20 +59,35 @@ local windows = require("window.window")
 -- select_gpu(gpu, on_unusable): Selects the card that draws the windows, as in linux.gpu_process. Initially none does. Calls
 --   on_unusable(reason, was_in_use) if it can't be used. was_in_use: It has drawn something, or an environment variable names it.
 -- is_gpu_rendering(): Returns whether a card is drawing the windows now.
---: GpuSelector = {
---:   list_gpus = Function({}, { List(gpu_list.Card) }),
---:   select_gpu = Function({ String, Function({ String, Boolean }, {}) }, {}),
---:   is_gpu_rendering = Function({}, { Boolean }),
---: }
+local GpuSelector = {} --: is_interface(GpuSelector)
+function GpuSelector.list_gpus()
+	--: returns(List(gpu_list.Card))
+end
+function GpuSelector.select_gpu(gpu_pci_id_or_mode, on_gpu_unusable)
+	--: is(gpu_pci_id_or_mode, String)
+	--: is(on_gpu_unusable, Function({ String, Boolean }, {}))
+	--: returns()
+end
+function GpuSelector.is_gpu_rendering()
+	--: returns(Boolean)
+end
 -- permanent_drives: The disks that the user has marked as permanent; nil if unknown. get_max_size_bytes(): Returns how much space the
 -- program's previews may use.
 --: PreviewStoreOptions = { permanent_drives = Optional(permanent_drives.PermanentDrives), get_max_size_bytes = Function({}, { Number }) }
+--: is_data_type(PreviewStoreOptions)
 -- usable_processor_count: The processors that this program may use, at least 1. free_memory_bytes: The memory that programs can still use
 -- without displacing others.
 --: AvailableCapacity = { usable_processor_count = Number, free_memory_bytes = Optional(Number) }
 -- Whether the system's "Open with" offers this program for some types of files. set_registered(is_registered): Returns whether that worked,
 -- and the error.
---: FileAssociation = { is_registered = Function({}, { Boolean }), set_registered = Function({ Boolean }, { Boolean, Optional(String) }) }
+local FileAssociation = {} --: is_interface(FileAssociation)
+function FileAssociation.is_registered()
+	--: returns(Boolean)
+end
+function FileAssociation.set_registered(is_registered)
+	--: is(is_registered, Boolean)
+	--: returns(Boolean, Optional(String))
+end
 -- A field is only optional if one of the systems doesn't support it: it's nil then, never a function that does nothing. Each implementation
 -- has to name the fields that it sets to nil, which is_whole checks.
 --
@@ -196,94 +211,214 @@ local windows = require("window.window")
 -- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.process_listing). get_interval_ms(): Returns
 --   the time between two updates.
 -- find_power_supply(): Returns nil if the system doesn't provide it.
---: Computer = {
---:   now_ms = Function({}, { Number }),
---:   now_unix_seconds = Function({}, { Number }),
---:   read_time_zone_file = Function({}, { Optional(String) }),
---:   random_bytes = Function({ Number }, { String }),
---:   memory = memories.Memory,
---:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
---:   wait_for_events = Function({ Number }, { Boolean }),
---:   create_idle_garbage_collector = Function({ Boolean }, { Optional(Function({ Number }, { Boolean })) }),
---:   collect_garbage_for_ms = Function({ Number }, { Boolean }),
---:   set_frequent_garbage_collection = Function({ Boolean }, {}),
---:   getenv = Function({ String }, { Optional(String) }),
---:   list_environment = Optional(Function({}, { List(String) })),
---:   locale = String,
---:   home_folder_path = String,
---:   find_app_folder_path = Function({ AppFolder }, { Optional(String), Optional(String) }),
---:   app_folders = Optional(app_folders.AppFolders),
---:   create_app_folder = Function({ AppFolder }, { Optional(String), Optional(String) }),
---:   acquire_single_instance = Function({ String, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }),
---:   serve_requests = Optional(Function({ String, Function({ String, request_socket.RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) })),
---:   find_launch_token = Function({}, { Optional(String) }),
---:   set_termination_deferred = Optional(Function({ Boolean }, {})),
---:   start_page_builder = Function({ String }, { Optional(streams.Stream), Optional(String) }),
---:   start_image_converter = Optional(Function({ Optional(Number) }, { Optional(streams.Stream), Optional(String) })),
---:   get_available_capacity = Optional(Function({}, { AvailableCapacity })),
---:   files = file_system.FileSystem,
---:   replace_file = Function({ String, String }, { Optional(Boolean), Optional(String) }), replace_file_without_sync = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   create_save_queue = Function({ Optional(Function({ String, Boolean }, {})) }, { save_queue.SaveQueue }),
---:   create_disk_folders = Function({ Optional(Boolean), Optional(Function({ String, file_system.FileStatus }, {})) }, { disk_folder.DiskFolders }),
---:   create_trash = Function({ Function({ String }, { folders.Folder }) }, { trash.Trash }),
---:   get_storage_properties = indexed_source.GetStorageProperties,
---:   find_free_disk_bytes = Function({ String }, { Optional(Number) }),
---:   get_max_watched_folders = Function({}, { Optional(Number) }),
---:   open_disks = Optional(Function({ Function({ String }, { folders.Folder }) }, { disk.Disks })),
---:   create_last_commit_source = Function({ Function({ String }, { folders.Folder }) }, { previous_versions.PreviousVersionSource }),
---:   open_object_store = Function({ String }, { Optional(stores.StoreManager), Optional(String) }),
---:   open_index = Function({ String }, { index_process.IndexFileClient }),
---:   replace_database_file = Optional(Function({ String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })),
---:   open_database = Optional(Function({ String }, { sqlite.DatabaseClient })),
---:   libarchive = Optional(libarchive.Libarchive),
---:   open_image_source = Function({ video_source.MediaSource, image.ImageOpenedCallback, Optional(image.ImageInfo) }, { image.Request }),
---:   read_image = Function({ video_source.MediaSource, image.ImageReadOptions, image.ImageReadCallback }, { image.Request }),
---:   image_encoder = Optional(image_encoder.ImageEncoder),
---:   open_preview_cache = Function({ PreviewStoreOptions }, { Optional(previews.PreviewCache), Optional(String) }),
---:   open_video = Function({ video_source.MediaSource, video.VideoOpenedCallback }, {}),
---:   play_video = Function({ video.OpenVideo, Optional(player.PlayerOptions) }, { player.Player }),
---:   pdf_support = open_pdf.Opening,
---:   font_reader = font_reader.FontReader,
---:   read_3d_model = Optional(Function({ video_source.MediaSource, model_reader.ModelReadCallback }, { model_reader.Request })),
---:   set_3d_model_limits = Optional(Function({ Number, Number }, {})),
---:   model_gpu_process = Optional(card_drawer.Card),
---:   syntax_languages = List(languages.Language),
---:   create_syntax_highlighter = Function({ Function({}, { List(languages.Language) }) }, { syntax_highlighter.SyntaxHighlighter }),
---:   fonts = fonts.Fonts,
---:   user_font_folder_path = Optional(String),
---:   glyphs = glyphs.GlyphImages,
---:   gpu_selector = Optional(GpuSelector),
---:   open_window = Function({ windows.WindowOptions, Optional(window_role.WindowRole) }, { Optional(windows.Window), Optional(String) }),
---:   find_window_role_error = Function({ window_role.WindowRole }, { Optional(String) }),
---:   get_desktop_window_service = Function({}, { Optional(desktop_window_positions.DesktopWindowService) }),
---:   popup_mode_selector = Optional({ select_popup_mode = Function({ String }, {}) }),
---:   set_windows_hidden = Optional(Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {})),
---:   list_desktop_windows = Optional(Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {})),
---:   capture_all_screens = Optional(Function({ Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}) }, {})),
---:   create_screen_capturer = Optional(Function({}, { screen_capture.ScreenCapturer })),
---:   pick_color = Optional(Function({ Function({ Optional(Number), Optional(String) }, {}) }, {})),
---:   system_clipboards = Optional(system_clipboard.Clipboards),
---:   is_serving_clipboard = Optional(Function({}, { Boolean })),
---:   connect_global_shortcuts = Optional(Function({}, { global_shortcuts.GlobalShortcuts })),
---:   subscribe_to_dark_mode = Function({ Function({ Boolean }, {}) }, { Function({}, {}) }),
---:   subscribe_to_reduced_motion = Function({ Function({ Boolean }, {}) }, { Function({}, {}) }),
---:   connect_accessibility_bus = Function({}, { Optional(dbus.PolledConnection) }),
---:   sound_output_device = sound_output.SoundOutput,
---:   sound_graph = Optional(sound_graph.SoundGraph),
---:   connect_dbus = Optional(Function({ OneOf("session", "system") }, { services.Bus })),
---:   network = networks.Network,
---:   list_local_ip_addresses = Function({}, { List(String) }),
---:   web_server = server.WebServer,
---:   open_url_with_default_app = Optional(Function({ String, Function({ Optional(String) }, {}) }, {})),
---:   create_application_list = Optional(Function({ Function({ String }, { folders.Folder }) }, { applications.Applications })),
---:   find_file_association = Optional(Function({ String }, { Optional(FileAssociation) })),
---:   create_desktop_tray = Optional(Function({}, { tray.DesktopTray })),
---:   installed_programs = Optional(installed_programs.InstalledPrograms),
---:   cpu_architecture = Optional(String),
---:   create_command_runner = Optional(Function({ Optional(String) }, { process_runner.ProgramOpener })),
---:   create_terminal_process_starter = Optional(Function({}, { terminals.StartTerminalProcess })),
---:   create_process_listing = Optional(Function({ Function({}, { Number }) }, { program_rows.Listing })),
---:   find_power_supply = Function({}, { Optional(power_supply.PowerSupply) }),
---: }
+local Computer = {} --: is_interface(Computer)
+function Computer.now_ms()
+	--: returns(Number)
+end
+function Computer.now_unix_seconds()
+	--: returns(Number)
+end
+function Computer.read_time_zone_file()
+	--: returns(Optional(String))
+end
+function Computer.random_bytes(byte_count)
+	--: is(byte_count, Number)
+	--: returns(String)
+end
+Computer.memory = {} --: is_interface_field(Computer.memory, memories.Memory)
+function Computer.schedule(scheduled_callback, callback_time_ms)
+	--: is(scheduled_callback, Function({}, {}))
+	--: is(callback_time_ms, Optional(Number))
+	--: returns()
+end
+function Computer.wait_for_events(timeout_ms)
+	--: is(timeout_ms, Number)
+	--: returns(Boolean)
+end
+function Computer.create_idle_garbage_collector(has_something_closed)
+	--: is(has_something_closed, Boolean)
+	--: returns(Optional(Function({ Number }, { Boolean })))
+end
+function Computer.collect_garbage_for_ms(collection_duration_ms)
+	--: is(collection_duration_ms, Number)
+	--: returns(Boolean)
+end
+function Computer.set_frequent_garbage_collection(is_garbage_collection_frequent)
+	--: is(is_garbage_collection_frequent, Boolean)
+	--: returns()
+end
+function Computer.getenv(environment_variable_name)
+	--: is(environment_variable_name, String)
+	--: returns(Optional(String))
+end
+Computer.list_environment = {} --: is_interface_field(Computer.list_environment, Optional(Function({}, { List(String) })))
+Computer.locale = {} --: is_interface_field(Computer.locale, String)
+Computer.home_folder_path = {} --: is_interface_field(Computer.home_folder_path, String)
+function Computer.find_app_folder_path(app_folder_kind)
+	--: is(app_folder_kind, AppFolder)
+	--: returns(Optional(String), Optional(String))
+end
+Computer.app_folders = {} --: is_interface_field(Computer.app_folders, Optional(app_folders.AppFolders))
+function Computer.create_app_folder(app_folder_kind)
+	--: is(app_folder_kind, AppFolder)
+	--: returns(Optional(String), Optional(String))
+end
+function Computer.acquire_single_instance(instance_name, on_other_program_start)
+	--: is(instance_name, String)
+	--: is(on_other_program_start, Function({}, {}))
+	--: returns(Optional(Function({}, {})), Optional(String))
+end
+Computer.serve_requests = {} --: is_interface_field(Computer.serve_requests, Optional(Function({ String, Function({ String, request_socket.RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) })))
+function Computer.find_launch_token()
+	--: returns(Optional(String))
+end
+Computer.set_termination_deferred = {} --: is_interface_field(Computer.set_termination_deferred, Optional(Function({ Boolean }, {})))
+function Computer.start_page_builder(output_path)
+	--: is(output_path, String)
+	--: returns(Optional(streams.Stream), Optional(String))
+end
+Computer.start_image_converter = {} --: is_interface_field(Computer.start_image_converter, Optional(Function({ Optional(Number) }, { Optional(streams.Stream), Optional(String) })))
+Computer.get_available_capacity = {} --: is_interface_field(Computer.get_available_capacity, Optional(Function({}, { AvailableCapacity })))
+Computer.files = {} --: is_interface_field(Computer.files, file_system.FileSystem)
+function Computer.replace_file(file_path, file_bytes)
+	--: is(file_path, String)
+	--: is(file_bytes, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function Computer.replace_file_without_sync(file_path, file_bytes)
+	--: is(file_path, String)
+	--: is(file_bytes, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function Computer.create_save_queue(on_write_failure_changed)
+	--: is(on_write_failure_changed, Optional(Function({ String, Boolean }, {})))
+	--: returns(save_queue.SaveQueue)
+end
+function Computer.create_disk_folders(is_low_priority, on_entry_found)
+	--: is(is_low_priority, Optional(Boolean))
+	--: is(on_entry_found, Optional(Function({ String, file_system.FileStatus }, {})))
+	--: returns(disk_folder.DiskFolders)
+end
+function Computer.create_trash(get_folder)
+	--: is(get_folder, Function({ String }, { folders.Folder }))
+	--: returns(trash.Trash)
+end
+Computer.get_storage_properties = {} --: is_interface_field(Computer.get_storage_properties, indexed_source.GetStorageProperties)
+function Computer.find_free_disk_bytes(folder_path)
+	--: is(folder_path, String)
+	--: returns(Optional(Number))
+end
+function Computer.get_max_watched_folders()
+	--: returns(Optional(Number))
+end
+Computer.open_disks = {} --: is_interface_field(Computer.open_disks, Optional(Function({ Function({ String }, { folders.Folder }) }, { disk.Disks })))
+function Computer.create_last_commit_source(get_folder)
+	--: is(get_folder, Function({ String }, { folders.Folder }))
+	--: returns(previous_versions.PreviousVersionSource)
+end
+function Computer.open_object_store(object_store_path)
+	--: is(object_store_path, String)
+	--: returns(Optional(stores.StoreManager), Optional(String))
+end
+function Computer.open_index(index_file_path)
+	--: is(index_file_path, String)
+	--: returns(index_process.IndexFileClient)
+end
+Computer.replace_database_file = {} --: is_interface_field(Computer.replace_database_file, Optional(Function({ String, String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })))
+Computer.open_database = {} --: is_interface_field(Computer.open_database, Optional(Function({ String }, { sqlite.DatabaseClient })))
+Computer.libarchive = {} --: is_interface_field(Computer.libarchive, Optional(libarchive.Libarchive))
+function Computer.open_image_source(image_media_source, on_image_opened, known_image_info)
+	--: is(image_media_source, video_source.MediaSource)
+	--: is(on_image_opened, image.ImageOpenedCallback)
+	--: is(known_image_info, Optional(image.ImageInfo))
+	--: returns(image.Request)
+end
+function Computer.read_image(image_media_source, image_read_options, on_image_read)
+	--: is(image_media_source, video_source.MediaSource)
+	--: is(image_read_options, image.ImageReadOptions)
+	--: is(on_image_read, image.ImageReadCallback)
+	--: returns(image.Request)
+end
+Computer.image_encoder = {} --: is_interface_field(Computer.image_encoder, Optional(image_encoder.ImageEncoder))
+function Computer.open_preview_cache(preview_store_options)
+	--: is(preview_store_options, PreviewStoreOptions)
+	--: returns(Optional(previews.PreviewCache), Optional(String))
+end
+function Computer.open_video(video_media_source, on_video_opened)
+	--: is(video_media_source, video_source.MediaSource)
+	--: is(on_video_opened, video.VideoOpenedCallback)
+	--: returns()
+end
+function Computer.play_video(opened_video, player_options)
+	--: is(opened_video, video.OpenVideo)
+	--: is(player_options, Optional(player.PlayerOptions))
+	--: returns(player.Player)
+end
+Computer.pdf_support = {} --: is_interface_field(Computer.pdf_support, open_pdf.Opening)
+Computer.font_reader = {} --: is_interface_field(Computer.font_reader, font_reader.FontReader)
+Computer.read_3d_model = {} --: is_interface_field(Computer.read_3d_model, Optional(Function({ video_source.MediaSource, model_reader.ModelReadCallback }, { model_reader.Request })))
+Computer.set_3d_model_limits = {} --: is_interface_field(Computer.set_3d_model_limits, Optional(Function({ Number, Number }, {})))
+Computer.model_gpu_process = {} --: is_interface_field(Computer.model_gpu_process, Optional(card_drawer.Card))
+Computer.syntax_languages = {} --: is_interface_field(Computer.syntax_languages, List(languages.Language))
+function Computer.create_syntax_highlighter(list_languages)
+	--: is(list_languages, Function({}, { List(languages.Language) }))
+	--: returns(syntax_highlighter.SyntaxHighlighter)
+end
+Computer.fonts = {} --: is_interface_field(Computer.fonts, fonts.Fonts)
+Computer.user_font_folder_path = {} --: is_interface_field(Computer.user_font_folder_path, Optional(String))
+Computer.glyphs = {} --: is_interface_field(Computer.glyphs, glyphs.GlyphImages)
+Computer.gpu_selector = {} --: is_interface_field(Computer.gpu_selector, Optional(GpuSelector))
+function Computer.open_window(window_options, requested_window_role)
+	--: is(window_options, windows.WindowOptions)
+	--: is(requested_window_role, Optional(window_role.WindowRole))
+	--: returns(Optional(windows.Window), Optional(String))
+end
+function Computer.find_window_role_error(requested_window_role)
+	--: is(requested_window_role, window_role.WindowRole)
+	--: returns(Optional(String))
+end
+function Computer.get_desktop_window_service()
+	--: returns(Optional(desktop_window_positions.DesktopWindowService))
+end
+Computer.popup_mode_selector = {} --: is_interface_field(Computer.popup_mode_selector, Optional({ select_popup_mode = Function({ String }, {}) }))
+Computer.set_windows_hidden = {} --: is_interface_field(Computer.set_windows_hidden, Optional(Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {})))
+Computer.list_desktop_windows = {} --: is_interface_field(Computer.list_desktop_windows, Optional(Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {})))
+Computer.capture_all_screens = {} --: is_interface_field(Computer.capture_all_screens, Optional(Function({ Function({ Optional(Map(String, pixel_images.PixelImage)), Optional(String) }, {}) }, {})))
+Computer.create_screen_capturer = {} --: is_interface_field(Computer.create_screen_capturer, Optional(Function({}, { screen_capture.ScreenCapturer })))
+Computer.pick_color = {} --: is_interface_field(Computer.pick_color, Optional(Function({ Function({ Optional(Number), Optional(String) }, {}) }, {})))
+Computer.system_clipboards = {} --: is_interface_field(Computer.system_clipboards, Optional(system_clipboard.Clipboards))
+Computer.is_serving_clipboard = {} --: is_interface_field(Computer.is_serving_clipboard, Optional(Function({}, { Boolean })))
+Computer.connect_global_shortcuts = {} --: is_interface_field(Computer.connect_global_shortcuts, Optional(Function({}, { global_shortcuts.GlobalShortcuts })))
+function Computer.subscribe_to_dark_mode(on_dark_mode_changed)
+	--: is(on_dark_mode_changed, Function({ Boolean }, {}))
+	--: returns(Function({}, {}))
+end
+function Computer.subscribe_to_reduced_motion(on_reduced_motion_changed)
+	--: is(on_reduced_motion_changed, Function({ Boolean }, {}))
+	--: returns(Function({}, {}))
+end
+function Computer.connect_accessibility_bus()
+	--: returns(Optional(dbus.PolledConnection))
+end
+Computer.sound_output_device = {} --: is_interface_field(Computer.sound_output_device, sound_output.SoundOutput)
+Computer.sound_graph = {} --: is_interface_field(Computer.sound_graph, Optional(sound_graph.SoundGraph))
+Computer.connect_dbus = {} --: is_interface_field(Computer.connect_dbus, Optional(Function({ OneOf("session", "system") }, { services.Bus })))
+Computer.network = {} --: is_interface_field(Computer.network, networks.Network)
+function Computer.list_local_ip_addresses()
+	--: returns(List(String))
+end
+Computer.web_server = {} --: is_interface_field(Computer.web_server, server.WebServer)
+Computer.open_url_with_default_app = {} --: is_interface_field(Computer.open_url_with_default_app, Optional(Function({ String, Function({ Optional(String) }, {}) }, {})))
+Computer.create_application_list = {} --: is_interface_field(Computer.create_application_list, Optional(Function({ Function({ String }, { folders.Folder }) }, { applications.Applications })))
+Computer.find_file_association = {} --: is_interface_field(Computer.find_file_association, Optional(Function({ String }, { Optional(FileAssociation) })))
+Computer.create_desktop_tray = {} --: is_interface_field(Computer.create_desktop_tray, Optional(Function({}, { tray.DesktopTray })))
+Computer.installed_programs = {} --: is_interface_field(Computer.installed_programs, Optional(installed_programs.InstalledPrograms))
+Computer.cpu_architecture = {} --: is_interface_field(Computer.cpu_architecture, Optional(String))
+Computer.create_command_runner = {} --: is_interface_field(Computer.create_command_runner, Optional(Function({ Optional(String) }, { process_runner.ProgramOpener })))
+Computer.create_terminal_process_starter = {} --: is_interface_field(Computer.create_terminal_process_starter, Optional(Function({}, { terminals.StartTerminalProcess })))
+Computer.create_process_listing = {} --: is_interface_field(Computer.create_process_listing, Optional(Function({ Function({}, { Number }) }, { program_rows.Listing })))
+function Computer.find_power_supply()
+	--: returns(Optional(power_supply.PowerSupply))
+end
 
-return {}
+return { GpuSelector = GpuSelector, FileAssociation = FileAssociation, Computer = Computer }

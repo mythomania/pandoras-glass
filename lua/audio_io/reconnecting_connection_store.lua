@@ -16,6 +16,7 @@ local sound_graph = require("audio_io.sound_graph")
 --:   read_saved_connections = Function({}, { List(SavedConnection) }),
 --:   save_connections = Function({ List(SavedConnection) }, {}),
 --: }
+--: is_data_type(Options)
 
 local M = {}
 

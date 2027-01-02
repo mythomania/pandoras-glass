@@ -41,6 +41,7 @@ M.PIECE = 4 * 1024 * 1024
 --:     mesh_primitives = List(Part), draw_calls = List(Draw), images = List(Number), warnings = List(scenes.SceneWarning) }
 --: WebGlModel = { description = Description, read = Function({ Boolean, Number }, { String }), close = Function({}, {}) }
 --: Options = { memory = memories.Memory, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_bytes = Function({}, { Number }) }
+--: is_data_type(Options)
 --: Sending = { convert_scene = Function({ scenes.Scene, drawing.Source, Function({ Optional(WebGlModel), Optional(String) }, {}) }, {}) }
 -- A range of a buffer that is sent. importance: of the largest part that uses it. at: where it begins in its run.
 --: Range = { buffer = Number, first = Number, last = Number, importance = Number, at = Number }

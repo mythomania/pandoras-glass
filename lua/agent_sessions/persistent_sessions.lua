@@ -32,6 +32,7 @@ local M = {}
 --: AgentBasics = { runs_among = kept_programs.KeptPrograms, works_in = String, random_bytes = Function({ Number }, { String }), program_environment = List(String), its_saved_sessions = Optional(sessions.SavedSessions) }
 -- goes_on_with: the session that a new program begins with. before_it: its entries, which only who starts it has at hand
 --: BeginsFrom = { goes_on_with = Optional(FromBefore), before_it = Optional(ListEntries) }
+--: is_data_type(BeginsFrom)
 -- "lost": its program can go on, but this client has to hear it anew.
 --: HowItIs = OneOf("runs", "ended", "lost")
 --: RunningSession = { started_session = Started, how_is_it = Function({}, { HowItIs }), its_program = KeptProgram }
