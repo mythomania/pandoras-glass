@@ -3,6 +3,7 @@
 --: local parsing = require("pdog.typed_save_path_parsing")
 --: local item_access = require("pdog.read_only_item_access")
 local thing = require("pdog.resource")
+local text_operations = require("unicode.text_operations")
 
 local M = {}
 
@@ -12,14 +13,15 @@ local M = {}
 -- Either the destination, or why nothing can be saved there.
 --: SaveDestinationCallback = Function({ Optional(ResolvedSaveDestination), String }, {})
 -- find_resource_at_address(address, on_found). find_entry_in_folder(folder_address, name, on_found): nil and "" if nothing has that name.
--- local_home_folder_path: nil: only paths below the shown folder can be typed, as in a web page. find_displayed_folder_path(folder_address): nil if people are shown none.
+-- find_local_folder_address, find_local_folder_path, local_home_folder_path: nil where there are no paths of a computer, as in a web page; then only paths below the
+-- shown folder can be typed. find_displayed_folder_path(folder_address): nil if people are shown none.
 --: SaveDestinationLookupDependencies = {
 --:   find_resource_at_address = Function({ String, Function({ Optional(thing.Resource), String }, {}) }, {}),
 --:   find_entry_in_folder = Function({ String, String, Function({ Optional(thing.Resource), String }, {}) }, {}),
 --:   find_child_item_address = Function({ String, String }, { String }),
 --:   find_containing_folder_address = Function({ String }, { Optional(String) }),
---:   find_local_folder_address = Function({ String }, { String }),
---:   find_local_folder_path = Function({ String }, { Optional(String) }),
+--:   find_local_folder_address = Optional(Function({ String }, { String })),
+--:   find_local_folder_path = Optional(Function({ String }, { Optional(String) })),
 --:   find_displayed_folder_path = Function({ String }, { Optional(String) }),
 --:   local_home_folder_path = Optional(String),
 --:   destination_type_descriptions = described.TypeDescriptions,
@@ -44,7 +46,7 @@ local function join_displayed_path(folder, name)
 	--: is(folder, String); is(name, String)
 	--: returns(String)
 	if folder == "" then return name end
-	return folder:sub(-1) == "/" and folder .. name or folder .. "/" .. name
+	return folder:match("/$") and folder .. name or folder .. "/" .. name
 end
 
 -- Returns look_up(parsed_path, shown_folder_address, complete_typed_text, on_resolved). complete_typed_text(name): the name that is saved for a typed name; nil: the typed name.
@@ -53,18 +55,22 @@ function M.create_save_destination_lookup(dependencies)
 	--: returns(SaveDestinationLookup)
 	local home_folder_path, type_descriptions = dependencies.local_home_folder_path, dependencies.destination_type_descriptions
 
+	local find_local_folder_address = dependencies.find_local_folder_address
+	local find_local_folder_path = dependencies.find_local_folder_path or function() return nil end --: is(find_local_folder_path, Function({ String }, { Optional(String) }))
+
 	local function shorten_home_folder(path)
 		--: is(path, String)
 		--: returns(String)
 		if not home_folder_path or home_folder_path == "/" then return path end
 		if path == home_folder_path then return "~" end
-		return path:sub(1, #home_folder_path + 1) == home_folder_path .. "/" and "~" .. path:sub(#home_folder_path + 1) or path
+		local below_home_folder = text_operations.strip_prefix(path, home_folder_path .. "/")
+		return below_home_folder and "~/" .. below_home_folder or path
 	end
 
 	local function find_shown_path_of_folder(folder_address)
 		--: is(folder_address, String)
 		--: returns(String)
-		local path = dependencies.find_displayed_folder_path(folder_address) or dependencies.find_local_folder_path(folder_address)
+		local path = dependencies.find_displayed_folder_path(folder_address) or find_local_folder_path(folder_address)
 		return path and shorten_home_folder(path) or ""
 	end
 
@@ -81,11 +87,11 @@ function M.create_save_destination_lookup(dependencies)
 		elseif #folder_names == 0 then
 			return shown_folder_address, find_shown_path_of_folder(shown_folder_address), nil
 		else
-			base_path = dependencies.find_local_folder_path(shown_folder_address)
+			base_path = find_local_folder_path(shown_folder_address)
 		end
-		if base_path then
+		if base_path and find_local_folder_address then
 			local path = join_local_path(base_path, folder_names)
-			return dependencies.find_local_folder_address(path), shorten_home_folder(path), nil
+			return find_local_folder_address(path), shorten_home_folder(path), nil
 		end
 		local address, displayed = shown_folder_address, find_shown_path_of_folder(shown_folder_address)
 		for _, name in ipairs(folder_names) do

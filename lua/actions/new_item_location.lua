@@ -18,7 +18,12 @@ M.VALUE_TYPE = "place"
 function M.json_from_location(location)
 	--: is(location, NewItemLocation)
 	--: returns(json.Json)
-	return { discriminator = "object", fields = { folder = location.new_item_folder_address, name = location.new_item_file_name, typed = location.new_item_typed_path, typed_in = location.new_item_typed_in_folder_address, replaced = location.replaced_file_address } }
+	local fields = { folder = location.new_item_folder_address, name = location.new_item_file_name } --: is(fields, Map(String, json.Json))
+	local typed_path, typed_in_folder_address, replaced_file_address = location.new_item_typed_path, location.new_item_typed_in_folder_address, location.replaced_file_address
+	if typed_path then fields.typed = typed_path end
+	if typed_in_folder_address then fields.typed_in = typed_in_folder_address end
+	if replaced_file_address then fields.replaced = replaced_file_address end
+	return { discriminator = "object", fields = fields }
 end
 
 -- Returns the action parameter `to`. get_initial_name(arguments): Returns the name to propose. complete_typed_name(name, arguments):
@@ -36,8 +41,9 @@ function M.location_from_json(value)
 	--: returns(NewItemLocation, Nil)
 	--: returns(Nil, String)
 	local is_object, fields = pcall(function() return argument_validation.expect_fields(value) end)
-	if not is_object then return nil, "The location isn't a folder and a name." end
-	local folder_address, name, typed_path, typed_in_folder_address, replaced_file_address = fields.folder, fields.name, fields.typed, fields.typed_in, fields.replaced
+	if not is_object or type(fields) ~= "table" then return nil, "The location isn't a folder and a name." end
+	local location_fields = fields --: is(location_fields, Map(String, json.Json))
+	local folder_address, name, typed_path, typed_in_folder_address, replaced_file_address = location_fields.folder, location_fields.name, location_fields.typed, location_fields.typed_in, location_fields.replaced
 	if type(folder_address) ~= "string" then return nil, "The location has no folder." end
 	if type(name) ~= "string" or name == "" then return nil, "The location has no file name." end
 	if name:find("/", 1, true) then return nil, "The file name “" .. name .. "” contains “/”." end

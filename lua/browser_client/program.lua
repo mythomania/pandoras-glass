@@ -22,7 +22,6 @@ local destination_lookup = require("pdog.save_destination_lookup")
 local replacing = require("pdog.existing_file_replacement_decision")
 local item_access = require("pdog.read_only_item_access")
 local prompts = require("pdog.status_line_text_prompt")
-local disk = require("pdog.disk")
 local fields = require("ui.text_field")
 local file_codec = require("files.file_codec")
 local file_types = require("files.file_types")
@@ -185,7 +184,7 @@ local function create_page_new_item_saving(page)
 		parse_typed_path = parsing.parse_typed_save_path,
 		look_up_destination = destination_lookup.create_save_destination_lookup({ find_resource_at_address = saved_item_access.find_resource_at_address, find_entry_in_folder = saved_item_access.find_entry_in_folder,
 			find_child_item_address = saved_item_access.find_child_item_address, find_containing_folder_address = saved_item_access.find_containing_folder_address,
-			find_local_folder_address = function(folder_path) return disk.folder_address_from_path(page.page_resource_client, folder_path) end, find_local_folder_path = disk.path_from_address,
+			find_local_folder_address = nil, find_local_folder_path = nil,
 			find_displayed_folder_path = function() return nil end, local_home_folder_path = nil, destination_type_descriptions = page.page_type_descriptions }),
 		decide_about_existing_file = replacing.create_existing_file_replacement_decision({ is_same_file_address = function(address, other_address) return address == other_address end, has_unsaved_changes = function() return false end, ask_to_confirm = nil }),
 		new_item_prompt_host = save_prompt_host,

@@ -3,6 +3,8 @@
 -- A typed path is absolute, starts with "~/" for the home folder, or else is relative to the folder that the prompt is shown in.
 -- "." is left out, and ".." takes away the name before it; a ".." that has none before it stays.
 
+local text_operations = require("unicode.text_operations")
+
 local M = {}
 
 -- path_start_folder: what folder_names start at.
@@ -19,8 +21,9 @@ function M.parse_typed_save_path(typed_path)
 	if not folder_part or not name then folder_part, name = "", path end
 	if name == "" or name == "." or name == ".." or path == "~" then return nil, "“" .. path .. "” is a folder. Add a file name after it." end
 	local path_start_folder = "shown folder" --: is(path_start_folder, OneOf("home folder", "root folder", "shown folder"))
-	if folder_part:sub(1, 2) == "~/" then path_start_folder, folder_part = "home folder", folder_part:sub(3)
-	elseif folder_part:sub(1, 1) == "/" then path_start_folder = "root folder" end
+	local below_home_folder = text_operations.strip_prefix(folder_part, "~/")
+	if below_home_folder then path_start_folder, folder_part = "home folder", below_home_folder
+	elseif text_operations.starts_with(folder_part, "/") then path_start_folder = "root folder" end
 	local folder_names = {} --: is(folder_names, List(String))
 	for folder_name in folder_part:gmatch("[^/]+") do
 		if folder_name == ".." and #folder_names > 0 and folder_names[#folder_names] ~= ".." then folder_names[#folder_names] = nil

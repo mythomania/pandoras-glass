@@ -1106,8 +1106,6 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				if not open_panel:handle_key(key) and name then options.press(name, true, event) end
 				return true
 			end
-			-- The key before this one may have asked for it, so what was listed then is too old.
-			controls_kept = nil
 			local asked = control("typed")
 			local near, ends = asked and shown_now:find_attached_popup("typed"), asked and asked.offer_ends
 			if ends then

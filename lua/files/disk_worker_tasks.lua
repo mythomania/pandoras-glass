@@ -212,6 +212,12 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		return replace_in_error(error_message, error_message and error_message:find(item_handle.path .. "/", 1, true) and path:sub(-1) == "/" and item_handle.path .. "/" or item_handle.path, path)
 	end
 
+	local function error_message_naming_target_file(error_message, item_handle, folder_path, temporary_name, target_name)
+		--: is(error_message, Optional(String)); is(item_handle, ItemHandle); is(folder_path, String); is(temporary_name, String); is(target_name, String)
+		--: returns(Optional(String))
+		return replace_in_error(error_with_folder_path(error_message, item_handle, folder_path), temporary_name, target_name)
+	end
+
 	-- listed_status_value: The second value of a FOLDER.
 	local function open_folder(path, listed_status_value)
 		--: is(path, String); is(listed_status_value, Optional(Value))
@@ -420,7 +426,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		local status = open_file and files.status(path_in_directory(item_handle, temporary_name))
 		if not open_file or not status then
 			item_handle.close()
-			return nil, error_with_folder_path(error_message, item_handle, folder_path)
+			return nil, error_message_naming_target_file(error_message, item_handle, folder_path, temporary_name, name)
 		end
 		temporary_file_by_name[temporary_name] = { open_file = open_file, folder_handle = item_handle, folder_path = folder_path, target_name = name, temporary_name = temporary_name, status = status, replaced_status = expected_status }
 		return { temporary_name }, nil
@@ -458,7 +464,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		local temporary_file = temporary_file_by_name[require_text(values[1])]
 		if not temporary_file then return nil, "this file is no longer being written" end
 		local ok, error_message = temporary_file.open_file:write(memory.view(require_text(values[2])))
-		if not ok then return nil, error_with_folder_path(error_message, temporary_file.folder_handle, temporary_file.folder_path) end
+		if not ok then return nil, error_message_naming_target_file(error_message, temporary_file.folder_handle, temporary_file.folder_path, temporary_file.temporary_name, temporary_file.target_name) end
 		return {}, nil
 	end
 	-- has_temporary_name: Whether the file has to be removed.
@@ -530,7 +536,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			--: is(error_message, Optional(String))
 			--: returns(TaskResult, Optional(String))
 			close(temporary_file, true)
-			return nil, error_with_folder_path(error_message, item_handle, temporary_file.folder_path)
+			return nil, error_message_naming_target_file(error_message, item_handle, temporary_file.folder_path, temporary_file.temporary_name, name)
 		end
 		local ok, error_message = temporary_file.open_file:sync()
 		if not ok then return fail(error_message) end
