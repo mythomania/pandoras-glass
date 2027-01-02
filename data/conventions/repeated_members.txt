@@ -4717,3 +4717,8 @@ lua/declared_state/declared_state_target.lua TargetChangeImpossible: discriminat
 lua/declared_state/declared_state_target.lua TargetPlacementRequired: discriminator
 lua/declared_state/declared_state_target.lua UserAgreementMissing: discriminator
 lua/declared_state/declared_state_target.lua TargetChangeIncomplete: discriminator
+lua/game_engine_files/game_save.lua GameSaveValue: discriminator
+lua/game_engine_files/game_save.lua NewGameSaveValue: discriminator
+lua/game_engine_files/game_save.lua GameSaveChange: discriminator
+lua/game_engine_files/python_pickle.lua NewPickleValue: discriminator
+lua/game_engine_files/game_maker_data_layouts.lua DataLayout: discriminator

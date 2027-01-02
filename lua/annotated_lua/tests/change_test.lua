@@ -31,9 +31,11 @@ require("annotated_lua.file_moves")
 require("annotated_lua.source_file")
 require("annotated_lua.syntax")
 require("pdog.conventions")
+require("annotated_lua.vocabulary_check")
+require("pdog.vocabulary")
 local cache = outside.cache()
 
-local LISTS = { ["data/conventions/repeated_types.txt"] = "", ["data/conventions/repeated_members.txt"] = "", ["data/conventions/undeclared_functions.txt"] = "", ["data/conventions/undeclared_interfaces.txt"] = "", ["data/conventions/loaded_implementations.txt"] = "" }
+local LISTS = { ["data/conventions/repeated_types.txt"] = "", ["data/conventions/repeated_members.txt"] = "", ["data/conventions/undeclared_functions.txt"] = "", ["data/conventions/undeclared_interfaces.txt"] = "", ["data/conventions/loaded_implementations.txt"] = "", ["data/conventions/paths_following_vocabulary.txt"] = "" }
 
 -- Runs change.lua on these sources. how: { arguments, fails_at?, stops_at? }: the file that can't be written, or at which the program is stopped. Gives the sources afterwards, what was printed and whether it succeeded.
 local function run(sources, change, how)
@@ -721,6 +723,22 @@ do
 	behaves("an implementation is passed on as its interface", with_clock("local clocks = require(\"clocks\")\nlocal M = {} --: is(M, clocks.Clock)\nfunction M.now()\n\t--: returns(Number)\n\treturn 1\nend\nreturn M\n"), '"now"', 'now = "read_time"', {
 		["lua/app.lua"] = { "create_counter(clock, count)" }, ["lua/counting.lua"] = { "--: is(clock, clocks.Clock)" },
 	})
+end
+do
+	-- The change rewrites the paths in a list of exceptions, and then asks the checker about the result, as one entry is no longer needed.
+	local clock_module_source = "local clocks = require(\"clocks\")\nlocal function now()\n\t--: returns(Number)\n\treturn 1\nend\nlocal clock = { now = now } --: is(clock, clocks.Clock)\nreturn clock\n"
+	local function clock_reader_source(clock_module_name)
+		return "local clock = require(\"" .. clock_module_name .. "\")\nlocal M = {}\nfunction M.read()\n\t--: returns(Number)\n\treturn clock.now()\nend\nreturn M\n"
+	end
+	expect("a rewritten exception stays when another one goes", {
+		["lua/clocks.lua"] = "local M = {}\nlocal Clock = {} --: is_interface(Clock)\nfunction Clock.now()\n\t--: returns(Number)\nend\nM.Clock = Clock\nreturn M\n",
+		["lua/system_clock.lua"] = clock_module_source, ["lua/app.lua"] = clock_reader_source("system_clock"), ["lua/other.lua"] = clock_reader_source("system_clock"), ["lua/staying.lua"] = clock_reader_source("system_clock"),
+		["data/conventions/loaded_implementations.txt"] = "lua/app.lua: lua/system_clock.lua\nlua/other.lua: lua/system_clock.lua\nlua/staying.lua: lua/system_clock.lua\n",
+	}, [[return { moved_files_and_folders = { ["lua/system_clock.lua"] = "lua/wall_clock.lua", ["lua/app.lua"] = "lua/application.lua",
+		["lua/other.lua"] = "lua/pdog/startup/other.lua" } }]], {
+		["lua/wall_clock.lua"] = clock_module_source, ["lua/application.lua"] = clock_reader_source("wall_clock"), ["lua/pdog/startup/other.lua"] = clock_reader_source("wall_clock"), ["lua/staying.lua"] = clock_reader_source("wall_clock"),
+		["data/conventions/loaded_implementations.txt"] = "lua/application.lua: lua/wall_clock.lua\nlua/staying.lua: lua/wall_clock.lua\n",
+	}, { "0 new errors, saved" }, { removed = { "lua/system_clock.lua", "lua/app.lua", "lua/other.lua" } })
 end
 outside.print(("change: %d tests, %d failures"):format(tests, failures))
 return failures == 0

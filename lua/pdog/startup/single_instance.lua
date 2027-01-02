@@ -2,6 +2,7 @@
 --
 --   passing(outside) -> what this start is to do, as nobody else did it. Where it's done, or was called wrongly, the process has ended by then (nil is only for the checker, which can't say that). outside:
 --     root: the folder with lua/, native/ and data/. arguments: those of the command line, without the program. is_linux: whether this is Linux
+--     processor_architecture_name: as the folders of native/ name it, such as "x86_64"
 --     few(process_name) -> what is there with the C library alone. process_name: nil: the process keeps the one it has
 --     getenv(name). exit(status): doesn't return. execute(line) -> the status of a command of the system's shell, 0: it went well. read_file(path) -> the content, or nil and why
 --     read_input(): all of the standard input. write(text), write_error(text): at once, to the standard output and the standard error
@@ -21,6 +22,7 @@ local memories = require("bind.memory")
 --:   root = String,
 --:   arguments = List(String),
 --:   is_linux = Boolean,
+--:   processor_architecture_name = String,
 --:   few = Function({ Optional(String) }, { Few }),
 --:   getenv = Function({ String }, { Optional(String) }),
 --:   exit = Function({ Number }, {}),

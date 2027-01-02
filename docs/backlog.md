@@ -120,7 +120,8 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **Functions over code** for viewing and editing: "arbitrary functions that we can do to code". Views such as graphs don't know it's code.
 - **Vocabulary:** a word is defined before a name uses it ("dont names have to be defined first"), one entry with meaning and aliases, used by search, the name check and the docs page. An
   undefined word or an alias (`delete_file` when "delete" is an alias of "remove") is an error, per piece as it's rebuilt, with no exception list. Names from C, protocols and formats are
-  known by their declaration. Review each term that [vocabulary.md](vocabulary.md) replaced before making it an alias. `check_names.lua` has no vocabulary yet.
+  known by their declaration. The name check has it ([vocabulary.md](vocabulary.md), "The name check"). Missing: search (`code_lookup/name_synonym_groups.lua`) and the docs page don't
+  use it yet, and nearly all existing files still have to be added to the list of those that follow it.
 - **Agents must know the commands:** "they have to FUCKING KNOW ABOUT THE TOOL" (in the text they read before each step, outside this repository).
 - **Searching functions by type** like Hoogle ("pdog hoogle when"), for our Lua "*for now*"; "name still helps tho", "aliases/fuzzy search esp. based on declared aliases/synonyms of the
   words in the name". Synonyms are declared per word; synonym matches rank lower.
@@ -137,7 +138,9 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **No two of our interfaces share a member name.** Cut them by what things are, not by what callers need. Idea: compare words ignoring case and underscores, also with outside names.
 - **Rules of form as data:** refused form and replacement, none built into the program: module table name and presence, `local function`, multiple assignment, name case and construction. No
   rule is in force. A rewrite that can't be shown to change nothing is reported.
-- **Find duplicated code and rare forms** by comparing trees, and propose them to a person.
+- **Find rare forms** by comparing trees, and propose them to a person. Duplicated code is found by `look_up_code.lua find-duplicated-code`, which compares trees, so also copies
+  with other local names or constants. It doesn't find copies in which a statement was added, removed or changed in another way, and it only lists: nothing proposes them in
+  the app, or writes the merge as a change for `change.lua`.
 - **Put our style, rules and `conventions.lua` together** in a place named as ours; the tools that apply them know nothing about them. Other people's Lua is left alone.
 - **Formatter:** switched off (`formatting` in `conventions.lua`) until the repository is formatted in one commit of its own, listed in `.git-blame-ignore-revs`, after rules of form and
   removing `error`, which change layout. Not called by the app's editor, not run on Windows or by the generators that need downloads. Table items that don't fit go one per line when named
@@ -389,8 +392,9 @@ The design and the order of work are in [notes.md](notes.md); no UI is built. Ge
   shortcut for a modifier with the wheel in their portal call the command from their configuration. A check for the UI design, after the clock and the crank: it should be possible as user code.
 - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
   a password.
-- **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key
-  sounds let listeners work out passwords. Shipping a pack or two (CC BY 4.0): "maybe yeah".
+- **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs, and on Linux two services play them in all apps ([key_sounds.md](key_sounds.md)). Per-key
+  sounds let listeners work out passwords; random sounds and a lock are options. Missing: Windows, ZIP packs for all apps, trying real devices, and a screen for it (the key display can use
+  `input.key_and_button_press_source`). Shipping a pack or two (CC BY 4.0): "maybe yeah".
 - **Multiple people at once** (others' pointers drawn as windows, multi-seat); a small menu carried by the pointer as a "temp clipboard".
 - Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things the app thinks are friction)", MIDI controllers and rigging (low priority).
 - Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
@@ -480,6 +484,8 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **tldraw files** ([boards.md](boards.md)): creating, renaming and deleting pages; saying before saving that a file of tldraw 1 gets the current format, which tldraw 1 can't open; frames that cut off their contents;
   previews in the page's folder list, which show the JSON of all board files. Not tried: Firefox, editing text in the page, copying between boards, files saved by other people.
+- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Not tried with any real game. Least certain is RPG Maker MZ,
+  whose format was written from memory. Not built: changing GameMaker files, Ren'Py archives from before 2009 (RPA 1.0), and GameMaker's Flash, Spine and vector sprites.
 
 ## Coding agent sessions
 

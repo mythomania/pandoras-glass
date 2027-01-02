@@ -38,6 +38,7 @@ local outside = {
 	root = root,
 	arguments = { unpack(arg) },
 	is_linux = jit.os == "Linux",
+	processor_architecture_name = jit.arch == "arm64" and "aarch64" or "x86_64",
 	few = function(process_name) return computer({ root = root, only_c = true, process_name = process_name }) end,
 	getenv = os.getenv,
 	exit = os.exit,
