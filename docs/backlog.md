@@ -172,7 +172,14 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   `dofile` (`index_start`, `disk_worker_start`, `save_worker_start`, `index_process_start`, `daemon_start`, `store_worker_start`, `grammar_unpacking_process_start`); `sandbox.lua`;
   `script_host.lua`. Then the tools and tests (`outside` in `conventions.lua`).
 - `lua/writing/language_server_start.lua` goes once the user has reinstalled the VS Code extension.
-- **The other C** becomes Lua: `tls.c`, `colors.c`, `comb.c`, then Windows (tried in the VM, which has no graphics card or sound).
+- **The other C:** Windows is left (tried in the VM, which has no graphics card or sound). `tls.c`, `colors.c` and `comb.c` stay, because Lua was slower in January 2027:
+  - `tls.c`: Mbed TLS reads and writes through callbacks. With these in Lua through `lua/bind`, downloads took 20% more processor time, a small request and its answer 0.06 ms
+    instead of 0.015 ms, and 0.9 ms with 300 other open connections, because a call that can lead to a callback visits every object connected to its arguments, and all
+    connections share the trusted certificates. Without any of the checks of `lua/bind`, downloads and handshakes still took about 5% more.
+  - `colors.c`: one call of tree-sitter per match and two per capture, in a process without LuaJIT's compiler, take longer than all of `colors.c` for most languages: 0.73 ms instead of
+    0.39 ms for each scrolled screen of Lua code, before any predicate, injection or sorting.
+  - `comb.c`: the same calculation in Lua takes 8.1 ms instead of 0.62 ms for a picture at 1080p, and 526 ms in the decoder process, which runs without the compiler. Using FFmpeg's
+    filter functions instead needs them exported ([media.md](media.md), "Interlaced video") and all FFmpeg libraries built again.
 - **Split the files that are one huge function,** once annotations are written by the tool.
 - **Generating code:** "in general we should codegen whenever possible?" Generators concatenate text today and most output isn't compared with them. A generator only knows a syntax
   interface ("doesnt DIP make tree vs streaming a non-choice": tree, direct text or comparison behind it). Variables only come from declarations, not names (leaving it to the checker is a
