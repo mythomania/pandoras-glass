@@ -3958,7 +3958,8 @@ lua/ui/input_bindings.lua CommandEvent: text input key_name is_repeat is_down po
 lua/ui/input_bindings.lua Command: run is_available
 lua/ui/input_bindings.lua PointerInputBinding: command_id pointer_input
 lua/ui/buttons.lua ButtonDescription: description is_destructive id label shortcut_text is_checked icon_name
-lua/ui/buttons.lua ButtonRowOptions: label buttons user_preferences colors on_hint_changed max_width_px
+lua/ui/buttons.lua ButtonRowOptions: label buttons max_width_px
+lua/ui/buttons.lua SingleButtonOptions: user_preferences colors on_hint_changed
 lua/ui/choice.lua SavedListSelection: active_key selected_keys
 lua/ui/chooser.lua ChooserChoice: is_destructive id label secondary_text is_checked icon_name shortcut_text
 lua/ui/chooser.lua ChoiceGroup: label discriminator choices
@@ -4383,6 +4384,7 @@ lua/window/window.lua TouchUpEvent: discriminator id x y time_ms is_shift_presse
 lua/window/window.lua TouchMoveEvent: discriminator id x y time_ms popup
 lua/window/window.lua TouchCancelEvent: discriminator id popup
 lua/window/window.lua WindowResizeEvent: discriminator device_width device_height popup
+lua/window/window.lua WindowOriginMovedEvent: discriminator
 lua/window/window.lua ScaleChangeEvent: discriminator scale popup
 lua/window/window.lua FrameEvent: discriminator popup
 lua/window/window.lua PopupClosedEvent: discriminator popup

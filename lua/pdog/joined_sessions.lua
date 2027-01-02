@@ -27,7 +27,7 @@ local M = {}
 --: JoinedSession = { joined_open = String, joined_table = Optional(String), added_files = Map(Number, String), for_person = List(String) }
 
 -- joined: both are in the result. first: that of the folder counts, and the other one's only where it has none. They say how the program was used, and nothing that anybody typed for later.
-M.FIELDS = { windows = "joined", closed = "joined", written = "joined", recent = "joined", settings = "joined", finding = "first", knows_copies = "first", use = "first", chosen = "first", slots = "first" } --: is(M.FIELDS, Map(String, String))
+M.FIELDS = { windows = "joined", closed = "joined", written = "joined", recent = "joined", settings = "joined", finding = "first", knows_copies = "first", use = "first", chosen = "first", slots = "first", recently_used_actions = "first" } --: is(M.FIELDS, Map(String, String))
 local MOST_WAS = 4
 
 local function object(fields)
