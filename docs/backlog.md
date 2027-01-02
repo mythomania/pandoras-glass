@@ -229,32 +229,13 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 
 ## The UI is Lua that can be changed on the screen
 
-"the fact that our ui is hardcoded at all". Designed in talk on December 30; not built. The default UI is checked, sandboxed Lua that can do nothing a user's can't, and changing it on screen
-changes the Lua (a file format of its own would also be code: "what's the difference between data and code", "whats the difference between the structure and the lua"). Same work as automation.
+The design, what exists of it and the order of work are in [changeable_ui.md](changeable_ui.md). Almost all of it is still to be built. Same work as automation. Smaller things that belong to it:
 
-- **Controls of a window:** a function per type returns the main row from the open items; by default what people do most (picture: previous, next, zoom, Edit, Share, Delete). Edit and Share
-  are groups shown in the row; one more level; an action can be in several and says which. Share, Delete, Search, Close are in every window, at the end, same order.
-- **Suggested actions in the second row** (the user's idea; built for picture windows, `lua/actions/action_suggester.lua`). Missing: the other windows; an action that changed nothing still counts as used;
-  "Clear suggestion history…" keeps the marking menu's usage habits and the remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
-- The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
-- Groups by dragging one button onto another, with move or group visible while dragging; unnamed groups show their icons.
-- A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
-- Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
-- "right click can show the context menu and seven directions": the menu takes one of eight (probably the lower), its action moves into the menu.
+- **Suggested actions in the second row.** Missing: the other windows; an action that changed nothing still counts as used; "Clear suggestion history…" keeps the marking menu's usage habits and the
+  remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
 - **"Show in folder" in the right-click menu** waits for the menu that can hold more than eight entries: every window's eight places are taken, Close and Copy path included.
-- Settings window with search: changed first, then by purpose, each with where it applies; shortcuts on a drawn keyboard; also from the tray.
-- Search finds actions, groups and settings by aliases ("we should have a complete set of aliases"; a check refuses actions without), with typos ("like 'trun' or 'rotte'"; not checked today).
-- Learning from wrong guesses ("we want to approach zero"): an action sought in Share and used from Edit is added to Share the first time, also after giving up. Only appends, only removes its
-  own unused additions; the user's moves and removals win.
-- Folders: one function each for a file's look, the arrangement, and filter and order, composable, working without visiting every file. A mode for editing, as dragging moves files.
-- **Rejected by the user:** a UI generated from interfaces (every action in a toolbar); adding buttons by dragging from a menu, pins, right-click on the row or a window of all actions
-  ("why is everything inside a menu", "listing them all out is clutter").
-- Still to design: which screen changes become which Lua; what the functions get; how actions are known to belong together; the player and search window; default updates to changed parts.
 - Building the UI in the app: "wysiwyg css + html editor".
-- **Areas for arranging things anywhere:** "sticky areas (optionally freeform) in various places", "might need canvas (infinite, 1d infinite, finite, toroidal etc)", "and 3d transforms (or
-  arbitrary remapping)) (but not monolithic)". What "sticky" means is open. Proposed: layout (where the items are), space (finite, endless, wrapping around) and projection (a function from the
-  screen to the space, as `lens/lens.lua` has for drawing and clicking) are separate functions that can be combined, generalized from boards. In a wrapping space, one item can be visible
-  several times. An endless one needs an action that brings all items into view.
+- The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
 
 ## Other UI
 
@@ -354,7 +335,7 @@ Still being discussed ("we're not done"), nothing built.
 - A vault is a saved view ("'saved views'..."); what must be truly separate goes in another instance.
 - **Serving folders** ("static http server when btw"; the least it has to do: the user's ~/git/lua/cli/http_static.lua, and "copyparty as other floor", https://github.com/9001/copyparty). One feature: a
   folder from any storage, what each visitor may do with it, and the protocols it's served over. What a visitor may do is the object that the server is handed (read, only known addresses, only upload,
-  change), not a check in the server. First: everyone may read, over HTTP, at an origin of its own, because scripts in the served pages must not act as pdog's page.
+  change), not a check in the server. Built: everyone may read, over HTTP, from the command line (web.md, "Serving a folder").
   Later, from copyparty: accounts, links that expire, uploads that resume, folders as ZIP, WebDAV, SFTP and FTP, finding it in the local network, HTTPS of its own. Screens wait for the UI design.
 - **Permissions belong to the place** ("if it's in x it has x permissions in x"), never combined; the owner sees where else a thing is and who can change it there, and the effect of putting it
   somewhere. In several places it's the same thing, or forked (separate, or following until changed). Drag keys ("ok possibly"): none moves, Alt shares, Ctrl copies, Ctrl+Alt copies and
@@ -442,12 +423,35 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - **Declared state** ([declared_state.md](declared_state.md)): the engine and configuration files are built, but nothing uses them yet. Missing: screens, creating the engine at startup, package
   managers and NixOS as targets, finding out which programs overwrite their file and whether they are running. Not tried with running programs. On file systems that can't exchange two names in one
   step, such as NFS, what another program writes right before the file is replaced is lost: the preview has to say so, as settled.md requires.
+- **System tools** ("df -h, lsusb, du -sh, gparted, etc etc etc: any equivalent? otherwise we're strictly worse"). "Drives" shows free, used and total space, but only of drives, not of
+  other file systems such as tmpfs or network folders. Folder sizes add up the files' own sizes, not the space taken on the drive, which differs with compression, shared data and hard links.
+  Missing: both of these, and a list of connected devices (lsusb, lspci). Partitioning can be planned in code (`lua/disks/partitioning.lua`) but has no screen; it waits for the UI design and has
+  to show what will happen before anything is written. Similar tools to compare with: lsblk, sensors, ss, smartctl.
+  Compared on January 2, 2027 with the usual Linux command-line tools, by reading the code; nothing was run. Also missing:
+  - **Built below the UI, nothing offers it:** Wi-Fi and other network connections (`lua/networks/`); shut down, restart, sleep (`lua/power/`); the system's logs, kernel messages included
+    (`lua/logs/`); kernel parameters (`lua/settings/sysctl.lua`); Bluetooth devices (`lua/nearby_devices/`); screen brightness and arrangement (`lua/screens/`).
+  - **Acting as administrator** (`sudo`): editing a system file, changing what another user owns or ending their program. Only drives and system services ask for a password, through polkit.
+  - **Running a command:** no action opens a terminal with a shell, or runs a typed command. The terminal itself is built ([terminals.md](terminals.md)), with a daemon that keeps programs running
+    when the app restarts, and tmux panes. The app uses it only for "Run…" on a script or program file, without the daemon.
+  - **Users and groups:** adding and removing accounts, passwords, group membership, account locking and expiry, who is logged in, past logins.
+  - **Permissions and ownership:** seeing or changing them, making a file executable, ACLs, file attributes such as "immutable", searching by owner or permissions.
+  - **Files:** setting a file's modification time; making a hard link; checksums, and verifying a download against one; finding duplicate files; seeing the bytes of a file (a file of unknown
+    type shows only its name) or the strings in it; splitting and joining; erasing so that it can't be recovered; recovering deleted files.
+  - **Comparing and text:** two folders; two files that aren't text; applying a patch; removing duplicate lines, counting words and lines; following a file as it grows (`tail -f`).
+  - **Drives:** checking and repairing a file system (`fsck`); formatting or renaming a volume; resizing or moving a partition (`lua/disks/partitioning.lua` keeps or deletes, so this isn't in the
+    code either; it can format what it creates); writing an installer image to a USB stick; saving a drive to an image; changing an encrypted drive's passphrase, or encrypting one; swap;
+    mounting at startup or with options; bad blocks; TRIM; LVM, RAID and Btrfs subvolumes. Swap and unformatted partitions aren't listed at all.
+  - **The computer as a whole:** total processor and memory use, swap, load and uptime; processor, memory, mainboard and kernel version; which program has a file or drive open
+    (`lsof`); a program's priority and processor cores; kernel modules and device drivers; computer name, clock and time zone.
+- **A whole desktop:** "DE when? idk. i guess less 'DE' and more 'everything' (settings, desktop, start menu, etc", "possible should wait for the non-monolithic ui re design".
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
   itself unless the new version proves itself in time. Open: data already converted.
 - **A small boot system,** "huge impact", "pretty big", "but not necessarily high prio": "being able to, for any distro, add a boot entry with a minimal immutable ish version where
   `everything` can run to undo an update from inside the mini version". Uses nothing of the installed system; needs something to roll back to; in the way: encryption, Secure Boot, small boot
   partitions, no desktop for windows. Also helps with full disks, forgotten passwords, rescue.
+- **`bin/pdog` deletes the program copies of other versions** from the cache when it starts. A start of another version at the same moment probably failed from that ("there's no file dirent.h to
+  include"); the cause isn't confirmed.
 - **Rolling back the app:** `bin/pdog` deletes older copies, so only git is left after a broken update.
 - **Who gets which version:** "phased rollouts should just be compositions", "same with perhaps a/b testing, feature flags etc"; the parts are functions ("we can run arbitrary code so").
 - **Separate instances that can be locked down:** "if you need private stuff for work just. make another instance", bonus "fully lock down work stuff like enterprise grade", "we want the
@@ -512,17 +516,20 @@ client?": what is open is kept on the computer and can be listed and brought bac
 ## Download, readme and website
 
 - **A download for non-programmers:** none; the Windows zip (`lua/windows/packaged/package.lua`) isn't published. A repository ZIP starts on Windows 11 (unsigned warning) and on Linux only with
-  executable bits kept; without them `sh bin/pdog` fails (it could set them on its copy).
+  executable bits kept; without them, it has to be started with `sh bin/pdog` the first time, which sets them.
 - **The readme** for `mythomania/pandoras-glass`; draft on branch `readme` ("not shit as a starting point but not what i want", "wrong register", "its empty and not full of the right content").
   "this readme is targeted towards users. we can show some neat features/trivia for programmers but they're not the primary audience". On top: icon, "pandora's glass" in lowercase, "- unlock
   your computer -"; "i dont want it to sound like aislop". A list of features "misrepresents it", "no number of examples can depict that accurately". Limitations are "poisoning": "for linux and
   windows", "needs wayland for now". Shortcuts and settings path are "worrying", `git clone` "too difficult", license a "nothingburger", the made-up garden screenshot "ew?". "readme is ux
   design".
-- **A website,** "which we do want": "full product website", "our static site for the public"; "doesnt need to be up" yet. Own repository. "idk if our docs are what we wanna release on our site. any user facing docs should be in the desktop app anyway": `docs` is not for the site, and the site gets no docs of its own. Reference
-  "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
+- **A website,** "which we do want": "full product website", "our static site for the public"; "doesnt need to be up" yet. Own repository. "idk if our docs are what we wanna release on our site. any user facing docs should be in the desktop app anyway": `docs` is not for the site, and the site gets no docs of its own. Reference "(mostly)" from doc comments,
+  "only in the app for now. if we need online docs then weve failed". "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
   objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
   `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
-  links to things, joined doc comments. A website is a program that combines functions of the library ([converting.md](converting.md), "Converting many files into a folder"); that of the public website is in the repository `pandoras-glass-website`, without documents or a design yet. The home page text is undecided.
+  links to things, joined doc comments. A website is a program that combines functions of the library ([converting.md](converting.md), "Converting many files into a folder"); that of the public website is in the repository `pandoras-glass-website`, without documents or a design yet.
+  - The home page, nothing designed: people "should understand the entire app or something. what makes this different than any other software (if it even is different)". "pdog the app and pdog the
+    mindset aren't the same thing"; the mindset: "zero friction. computer as will". "'saying' is a terrible way to achieve this", and showing one chosen task is "overfitting".
+  - "pdog web, if/when it exists... it's not the homepage": it "*can* be the root page but that doesnt make it the homepage".
 - **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
   "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do
   i browse my folder history", "how do i undo/manage deleted files and other actions without losing track of all of them in trash", "how do i undo a saved edited image".
