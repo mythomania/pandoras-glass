@@ -11,6 +11,11 @@ local bars = require("ui.bar")
 local besides = require("ui.adjacent_controls")
 --: local window_path_popups = require("pdog.window_path_popup")
 local buttons = require("ui.buttons")
+--: local action_button_controls = require("controls.action_button_control")
+--: local row_control_areas = require("controls.row_control_area")
+--: local user_interface_control_areas = require("controls.user_interface_control_area")
+--: local user_interface_control_drop_targets = require("controls.user_interface_control_drop_target")
+--: local user_interface_controls = require("controls.user_interface_control")
 local control_height = require("ui.control_height")
 local bindings = require("ui.input_bindings")
 local changes = require("object_store.change_tracking")
@@ -55,7 +60,15 @@ local windows = require("window.window")
 --: extends(presentations.Spot, placed.ScreenPosition)
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
 --: is_data_type(Tool)
---: Options = { formatted_text_view_constructor = formatted_text_view.CreateFormattedTextView, create_markdown_elements = markdown_elements.CreateMarkdownElements, states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup }
+-- What the controls beside a window continue from when other content replaces theirs in the same window, as "next" does: the pointer may be on
+-- a button, whose popup then stays open. control_rows_width_limit_px: the width that the rows of buttons were wrapped at.
+--: AdjacentControlsStateBeforeContentReplacement = { popups_released_for_replacement_content = Optional(besides.ReleasedAdjacentControlPopups), is_pointer_over_control_rows = Boolean, control_rows_width_limit_px = Optional(Number), dismissed_button_hint_text = Optional(String) }
+--: is_data_type(AdjacentControlsStateBeforeContentReplacement)
+--: Options = { formatted_text_view_constructor = formatted_text_view.CreateFormattedTextView, create_markdown_elements = markdown_elements.CreateMarkdownElements, states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
+--:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea, user_interface_control_drop_targets.UserInterfaceControlDropTarget }),
+--:   create_action_button_control = Function({ action_button_controls.ActionButtonControlDependencies }, { user_interface_controls.UserInterfaceControl }),
+--:   create_height_limited_scrolling_element = Function({ elements.Element, Number, elements.ScrollingLayout, bars.ScrollBarState }, { elements.Element }),
+--: }
 --: is_data_type(Options); extends(Options, formatted_text_view.FormattedTextViewDependency); extends(Options, markdown_elements.MarkdownElementsDependency)
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
@@ -120,6 +133,7 @@ end } --: is(WRAPPED, elements.LayoutManager)
 
 -- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
 local LEAST_ROW, AFTER_ROW = 480, 40
+local CONTROL_ROWS = arranges.create_column_layout(3)
 -- A panel of choices is at most this wide, and half as high as a window can be on its screen (PANEL_HIGH of it, or of ROOM_HIGH if the desktop doesn't say). Logical pixels.
 local PANEL_WIDE, PANEL_HIGH, ROOM_HIGH = 720, 0.5, 960
 
@@ -179,8 +193,9 @@ local AT_BOTTOM = { top_left = "bottom_left", top = "bottom", top_right = "botto
 --: is(AT_TOP, Map(String, popups.PopupAlignment)); is(AT_BOTTOM, Map(String, popups.PopupAlignment))
 
 -- over: what is in the window that it's to be shown in, or nil for a new one. is_added: what is in it stays, as another tab.
-local function open_window(o, options, over, is_added)
+local function open_window(o, options, over, is_added, state_before_content_replacement)
 	--: is(o, Options); is(options, presentations.WindowOptions); is(over, Optional(ui_windows.WindowContentHandle)); is(is_added, Boolean)
+	--: is(state_before_content_replacement, Optional(AdjacentControlsStateBeforeContentReplacement))
 	--: returns(Optional(presentations.Window), Optional(String))
 	local person, view, noted, beside_kept = o.person, options.view, changes.create_change_log(), keeping.new(nil)
 	local inside, opened = nil, nil
@@ -364,6 +379,16 @@ local function open_window(o, options, over, is_added)
 		noted:record_change("open")
 	end
 	local chooser_nears = {} --: is(chooser_nears, Map(String, Function({ String }, { elements.Element })))
+	-- One table, as the function that uses these is at LuaJIT's limit of 60 upvalues.
+	-- control_rows_width_limit_px: the width that the rows of buttons were last wrapped at. It's kept while the pointer is on them, so that a change of the window's size, as by zooming, doesn't move a button.
+	-- hovered_button_hint_text, dismissed_button_hint_text: the hint of the button that the pointer is on, and the hint that a click has ended. An ended one
+	-- doesn't come back until the pointer has left the button, as the button reports its hint again with each movement of the pointer, and Hyprland 0.57.2
+	-- sends one after a click.
+	local adjacent_control_interaction = { hovered_button_hint_text = nil, dismissed_button_hint_text = state_before_content_replacement and state_before_content_replacement.dismissed_button_hint_text, is_pointer_over_control_rows = state_before_content_replacement ~= nil and state_before_content_replacement.is_pointer_over_control_rows, is_control_row_drag_in_progress = false, scroll_bar_state = bars.new(),
+		editing_control_keys = { tools = true, stroke_color = true, fill_color = true, stroke_size = true },
+		control_rows_line_width_limit_px = nil, control_rows_width_limit_px = state_before_content_replacement and state_before_content_replacement.control_rows_width_limit_px, released_adjacent_control_popups = state_before_content_replacement and state_before_content_replacement.popups_released_for_replacement_content }
+	--: is(adjacent_control_interaction.control_rows_width_limit_px, Optional(Number)); is(adjacent_control_interaction.control_rows_line_width_limit_px, Optional(Number))
+	--: is(adjacent_control_interaction.hovered_button_hint_text, Optional(String)); is(adjacent_control_interaction.dismissed_button_hint_text, Optional(String))
 	-- tip_on: the control that the tip belongs to
 	local tip_on = nil --: is(tip_on, Optional(String))
 	-- tip_ms: when it may appear.
@@ -375,6 +400,8 @@ local function open_window(o, options, over, is_added)
 		--: returns(Function({ Optional(String) }, {}))
 		return function(hint)
 			--: is(hint, Optional(String))
+			if hint and hint == adjacent_control_interaction.dismissed_button_hint_text then return end
+			adjacent_control_interaction.hovered_button_hint_text, adjacent_control_interaction.dismissed_button_hint_text = hint, nil
 			tip_of, tip_on, tip_ms = hint and function() return { text = hint, image = nil } end or nil, id, o.now_ms() + HINT_MS
 			noted:record_change("tip")
 		end
@@ -414,9 +441,9 @@ local function open_window(o, options, over, is_added)
 		return choosers.create_chooser_panel(chooser, { user_preferences = person, colors = options.get_theme().panel, is_panel_open = true, toggle_panel = function() open_chooser(nil) end, scroll_bar_state = scrolled.bar,
 			max_panel_size = { width = math.min(PANEL_WIDE, room_w or PANEL_WIDE), height = math.floor((room_h or ROOM_HIGH) * PANEL_HIGH) } })
 	end
-	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
+	-- pointer_on_window_controls_x_px: where the pointer is on it, from the top left corner of the window (logical pixels). tip_of: what a slider says about the place under the pointer
 	-- turn_wheel(part): the wheel was turned over this part of the toolbar
-	local over_x, turn_wheel = 0, nil --: is(turn_wheel, Optional(Function({ String }, {})))
+	local pointer_on_window_controls_x_px, turn_wheel = 0, nil --: is(turn_wheel, Optional(Function({ String }, {})))
 	local function toolbar_near(id)
 		--: is(id, String)
 		--: returns(Function({ String }, { elements.Element }))
@@ -427,6 +454,7 @@ local function open_window(o, options, over, is_added)
 			local now, win = control(id), inside and inside.window
 			local bar, run = now and now.toolbar, now and now.run
 			if not bar or not run or not win then return nothing() end
+			noted:record_read("fits")
 			local at = now and now.at
 			return toolbars.create_toolbar_element(bar, { user_preferences = person, colors = colors_now(), width_px = at and math.floor(at.width) or math.max(TOOLBAR, math.floor(win.device_width / win.scale)), run_action = run, on_hovered_tip_changed = function(new)
 				tip_of, tip_on, tip_ms = new, id, 0
@@ -468,6 +496,93 @@ local function open_window(o, options, over, is_added)
 		end
 		chooser_nears[id] = make
 		return make
+	end
+	-- Of the drawing that is being made: the buttons of one drawing share what they ask the window.
+	local find_shown_action_button = function() return nil end --: is(find_shown_action_button, Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }))
+	-- Where the pointer last was on one of the controls beside the window, from the window's top left corner (logical pixels).
+	local pointer_on_window_controls_x_px, pointer_on_window_controls_y_px = 0, 0
+	local function open_main_row_context_menu(shown_rows)
+		--: is(shown_rows, presentations.ControlRowsOfWindow)
+		--: returns()
+		local marking_menu = popups_of_this_window.marking_menu
+		if not marking_menu then return end
+		marking_menu:open(pointer_on_window_controls_x_px, pointer_on_window_controls_y_px, false, { { id = "restore_default_buttons", label = "Restore default buttons" } }, function(how)
+			if how ~= "run" then return end
+			local is_restored, write_error = shown_rows.window_control_rows.main_row_arrangement_editor.restore_default_user_interface_controls()
+			if is_restored or not write_error then return end
+			if write_error.discriminator == "request rejected" then shown_rows.show_control_row_error(write_error.rejection_message)
+			elseif write_error.discriminator == "access revoked" then return end
+		end)
+	end
+	--: ControlRowAreas = { shown_rows = presentations.ControlRowsOfWindow, main_row_area = user_interface_control_areas.UserInterfaceControlArea, recently_used_row_area = user_interface_control_areas.UserInterfaceControlArea }
+	local control_row_areas = nil --: is(control_row_areas, Optional(ControlRowAreas))
+	local function report_control_drag_in_progress(is_in_progress)
+		--: is(is_in_progress, Boolean)
+		--: returns()
+		adjacent_control_interaction.is_control_row_drag_in_progress = is_in_progress
+	end
+	-- The main row next to the window, and above it the actions that were used recently and aren't in the main row.
+	local function control_rows_near()
+		--: returns(elements.Element)
+		local now = control("actions")
+		local shown_rows, run, window = now and now.control_rows_of_window, now and now.run, inside
+		if not now or not shown_rows or not run or not window then return nothing() end
+		noted:record_read("control rows")
+		noted:record_read("fits")
+		local describe_action_button = nil --: is(describe_action_button, Optional(Function({ String }, { Optional(buttons.ButtonDescription) })))
+		local function find_action_button(action_id)
+			--: is(action_id, String)
+			--: returns(Optional(user_interface_controls.UserInterfaceControl))
+			local current = control("actions")
+			local current_rows, run_action = current and current.control_rows_of_window, current and current.run
+			if not current_rows or not run_action then return nil end
+			local describe = describe_action_button or current_rows.describe_action_buttons()
+			describe_action_button = describe
+			local button_description = describe(action_id)
+			return button_description and o.create_action_button_control({ create_button = buttons.create_button, describe_action_button = function() return button_description end, get_action_button_options = function()
+				return { user_preferences = person, colors = colors_now(), on_button_pressed = run_action, on_hint_changed = hint_for("actions"), button_content = options.get_theme().button_content }
+			end }) or nil
+		end
+		local areas = control_row_areas
+		if not areas or areas.shown_rows.window_control_rows ~= shown_rows.window_control_rows then
+			local function redraw_control_rows()
+				--: returns()
+				noted:record_change("control rows")
+			end
+			local window_rows = shown_rows.window_control_rows
+			local main_row_area, main_row_drop_target = o.create_row_control_area({ row_control_source = window_rows.main_row_control_source, row_arrangement_editor = window_rows.main_row_arrangement_editor, row_accessibility_label = "Actions", does_row_wrap_controls_onto_more_lines = true,
+				find_user_interface_control = function(action_id) return find_shown_action_button(action_id) end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return false end,
+				open_row_context_menu = function() open_main_row_context_menu(shown_rows) end, report_control_drag_in_progress = report_control_drag_in_progress, create_empty_row_placeholder_element = function() return text_near("Drag buttons here", { role = "status", name = "Drag buttons here" }) end })
+			local recently_used_row_area = o.create_row_control_area({ row_control_source = window_rows.recently_used_control_source, row_arrangement_editor = nil, row_accessibility_label = "Recently used", does_row_wrap_controls_onto_more_lines = false, drop_target_of_row_below = main_row_drop_target, report_control_drag_in_progress = report_control_drag_in_progress,
+				find_user_interface_control = function(action_id)
+					local current = control("actions")
+					local current_rows = current and current.control_rows_of_window
+					if current_rows and current_rows.has_window_button_outside_control_rows(action_id) then return nil end
+					return find_shown_action_button(action_id)
+				end, redraw_row_control_area = redraw_control_rows, show_row_arrangement_error = shown_rows.show_control_row_error, is_row_order_held = function() return adjacent_control_interaction.is_pointer_over_control_rows end })
+			local new_areas = { shown_rows = shown_rows, main_row_area = main_row_area, recently_used_row_area = recently_used_row_area } --: is(new_areas, ControlRowAreas)
+			areas, control_row_areas = new_areas, new_areas
+		end
+		find_shown_action_button = find_action_button
+		-- Wherever the rows begin: rows that don't fit beside the controls before them start a new line.
+		local held_control_rows_width_limit_px = adjacent_control_interaction.is_pointer_over_control_rows and adjacent_control_interaction.control_rows_width_limit_px or nil
+		local available_width_px = held_control_rows_width_limit_px or math.max(LEAST_ROW, window.window.device_width / window.window.scale) - AFTER_ROW
+		adjacent_control_interaction.control_rows_width_limit_px = available_width_px
+		-- The controls for editing, which follow the rows, start a new line beyond this width.
+		adjacent_control_interaction.control_rows_line_width_limit_px = available_width_px + AFTER_ROW
+		local row_elements = {} --: is(row_elements, List(elements.Element))
+		for _, row_area in ipairs({ areas.recently_used_row_area, areas.main_row_area }) do
+			local row_element = row_area.create_control_area_element(available_width_px)
+			if row_element then
+				if row_element.discriminator == "group" and #row_element.children == 0 then continue else row_elements[#row_elements + 1] = row_element end
+			end
+		end
+		if #row_elements == 0 then return nothing() end
+		local control_rows_element = { discriminator = "group", layout_manager = CONTROL_ROWS, children = row_elements } --: is(control_rows_element, elements.Element)
+		-- A popup can't be higher than the screen.
+		local _, max_popup_height_px = window.window:get_available_popup_size(true)
+		if not max_popup_height_px then return control_rows_element end
+		return o.create_height_limited_scrolling_element(control_rows_element, max_popup_height_px, arranges.scrolling_list_layout, adjacent_control_interaction.scroll_bar_state)
 	end
 	-- What the control under the pointer does, and the path of the thing for those that are about it. It has a popup of its own, and only the pointer's rest brings it up: nothing that can be pressed moves because of it.
 	local function say_hint(key, is_said)
@@ -597,7 +712,7 @@ local function open_window(o, options, over, is_added)
 		for _, one in ipairs(controls_now()) do
 			if waits and not one.at and sides[one.id] == "top_left" then continue end
 			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
-			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, placement = side, anchor_box = one.at, create_content = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), receives_raw_pointer_input = how ~= nil and how.raw, is_always_visible = one.is_kept or one.id == open_id } end
+			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, placement = side, anchor_box = one.at, create_content = how and how.make or one.control_rows_of_window and control_rows_near or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), receives_raw_pointer_input = how ~= nil and how.raw, is_always_visible = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
 		table.sort(out, function(a, b) return (place[a.key] or last) < (place[b.key] or last) end)
@@ -610,13 +725,21 @@ local function open_window(o, options, over, is_added)
 		inside = given
 		local win = given.window
 		-- surface: picks which one of the look's it is.
-		local function open_near(root, place, pointer, surface)
+		local function create_attached_popup_options(root, place, pointer, surface, only_shown_element_path)
+			--: is(root, Function({ String }, { elements.Element }))
+			--: is(place, nears.AttachedPopupPlacement)
+			--: is(pointer, Optional(nears.PointerEventCallback))
+			--: is(surface, Function({ seens.Backdrop }, { List(kinds.Effect) }))
+			--: returns(nears.AttachedPopupOptions)
+			return { window = win, copy_text = given.copy_text, user_preferences = person, now_ms = given.now_ms, ui_state = beside_kept:get_scoped_state("near " .. tostring(root)), create_content = root, placement = place, set_cursor_shape = given.set_cursor_shape, on_pointer_event = pointer, only_shown_element_path = only_shown_element_path, get_backdrop_effects = function() return surface(options.get_theme().backdrop) end }
+		end
+		local function open_near(root, place, pointer, surface, only_shown_element_path)
 			--: is(root, Function({ String }, { elements.Element }))
 			--: is(place, nears.AttachedPopupPlacement)
 			--: is(pointer, Optional(nears.PointerEventCallback))
 			--: is(surface, Function({ seens.Backdrop }, { List(kinds.Effect) }))
 			--: returns(Optional(nears.AttachedPopup))
-			local near, why = nears.open({ window = win, copy_text = given.copy_text, user_preferences = person, now_ms = given.now_ms, ui_state = beside_kept:get_scoped_state("near " .. tostring(root)), create_content = root, placement = place, set_cursor_shape = given.set_cursor_shape, on_pointer_event = pointer, get_backdrop_effects = function() return surface(options.get_theme().backdrop) end })
+			local near, why = nears.open(create_attached_popup_options(root, place, pointer, surface, only_shown_element_path))
 			if why and why ~= "what it belongs to isn't shown yet" then o.log(why) end
 			return near
 		end
@@ -626,7 +749,7 @@ local function open_window(o, options, over, is_added)
 			return open_near(root, { anchor_rect = { x = x * win.scale, y = y * win.scale, width = 1, height = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }, pointer, function(all) return all.marking end)
 		end })
 		popups_of_this_window.marking_menu = marks
-		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil or popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.find_open_window_path_popup() ~= nil end, find_inner_row = function(control)
+		local shown_now = besides.new({ gap_px = GAP, list_controls = stand, now_ms = given.now_ms, has_open_popup = function() return adjacent_control_interaction.is_control_row_drag_in_progress or open_id ~= nil or marks:is_open() or control("typed") ~= nil or popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.find_open_window_path_popup() ~= nil end, find_inner_row = function(control)
 			-- The tab strip and the controls above the window are two rows.
 			if control.anchor_box then return nil end
 			if control.placement == "tabs" then return o.tabs_above() and "top_left" or nil end
@@ -690,9 +813,18 @@ local function open_window(o, options, over, is_added)
 				end
 			end
 			return { anchor_rect = box and { x = box.x * scale, y = box.y * scale, width = box.width * scale, height = box.height * scale } or { x = 0, y = 0, width = win.device_width, height = win.device_height }, anchor = anchor, gravity = gravity, offset_x = dx, offset_y = dy, constraint_adjustments = { "slide_x", "slide_y" }, can_span_monitors = true }
-		end, open_popup = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y, window_event)
+		end, released_adjacent_control_popups = adjacent_control_interaction.released_adjacent_control_popups, replace_popup_content = function(adjacent_control, previous_popup, pointer, only_shown_element_path)
+			-- The placement isn't used.
+			return nears.replace_popup_content(previous_popup, create_attached_popup_options(adjacent_control.create_content, previous_popup.placement, pointer, function(all) return all.menu end, only_shown_element_path))
+		end, find_adjacent_control_line_width_limit_px = function(adjacent_control)
+			return adjacent_control_interaction.editing_control_keys[adjacent_control.key] and adjacent_control_interaction.control_rows_line_width_limit_px or nil
+		end, open_popup = function(control, place, pointer, only_shown_element_path) return open_near(control.create_content, place, pointer, function(all) return all.menu end, only_shown_element_path) end, on_pointer_event = function(what, key, x, y, window_event)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
+				if key == "actions" then
+					adjacent_control_interaction.is_pointer_over_control_rows = what == "enter"
+					noted:record_change("control rows")
+				end
 				local shows_path = popups_of_this_window.window_path_popup ~= nil and popups_of_this_window.window_path_popup.notify_control_hover_changed(key, what == "enter")
 				if HINTED[key] then say_hint(key, what == "enter" and not shows_path) end
 				return
@@ -706,7 +838,7 @@ local function open_window(o, options, over, is_added)
 				return folder_links and folder_links[#folder_links] or nil
 			end
 			local held = window_event and window_event.discriminator == "pointer_button" and window_event or nil
-			if what == "over" then over_x = x end
+			if what == "over" then pointer_on_window_controls_x_px, pointer_on_window_controls_y_px = x, y end
 			local event = { pointer_x = x, pointer_y = y, is_button_pressed = false, control_id = key } --: is(event, bindings.CommandEvent)
 			if HINTED[key] and (what == "drag" or what == "click") then say_hint(key, false) end
 			if what == "other_press" then
@@ -781,14 +913,15 @@ local function open_window(o, options, over, is_added)
 			local near = id and shown_now:find_attached_popup(id)
 			local box = near and near:get_box()
 			if not near then tip_of = nil end
-			if not tip_of or not box then
+			-- While a button is also shown by itself, under the pointer, a tip beside its row would be away from the pointer, and could cover that button.
+			if not tip_of or not box or id == shown_now:find_control_key_with_repeat_click_popup() then
 				if tip then tip:close() end
 				tip = nil
 				return
 			end
 			-- What is said already may change at once.
 			if not tip and o.now_ms() < tip_ms then return end
-			local x = id and HINTED[id] and box.x or over_x * win.scale
+			local x = id and HINTED[id] and box.x or pointer_on_window_controls_x_px * win.scale
 			local at = math.max(0, math.min(win.device_width - 1, x))
 			local place = { anchor_rect = { x = at, y = 0, width = 1, height = win.device_height }, anchor = "bottom", gravity = "top", offset_x = x - at, offset_y = box.y - win.device_height - GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } --: is(place, nears.AttachedPopupPlacement)
 			-- At the top of the screen it would cover its own button. Then it is as far below the edge of the window as it would be above it.
@@ -1035,6 +1168,11 @@ local function open_window(o, options, over, is_added)
 		local function handle_popup_event(e)
 			--: is(e, windows.WindowEvent)
 			--: returns(Boolean)
+			-- A click ends the hint of the button, which would cover what the click brings up.
+			if e.discriminator == "pointer_button" and e.is_pressed and tip_of then
+				tip_of, adjacent_control_interaction.dismissed_button_hint_text = nil, adjacent_control_interaction.hovered_button_hint_text
+				noted:record_change("tip")
+			else end
 			if popups_of_this_window.window_path_popup and popups_of_this_window.window_path_popup.handle_window_path_popup_event(e) then return true end
 			local near = marks.attached_popup
 			if near and near:handle_event(e) then
@@ -1075,7 +1213,8 @@ local function open_window(o, options, over, is_added)
 					marks:close()
 					open_chooser(nil)
 					if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.close_window_path_popup() end
-					shown_now:close_all_popups()
+					shown_now:notify_parent_window_size_changed()
+					noted:record_change("fits")
 				end
 				return false
 			elseif e.discriminator == "key" then
@@ -1118,7 +1257,12 @@ local function open_window(o, options, over, is_added)
 				moved_at = o.now_ms()
 				hover_at(x, y)
 				shown_now:set_pointer_over_content(true)
+				shown_now:notify_pointer_position_in_parent_window(x, y)
+				adjacent_control_interaction.is_pointer_over_control_rows = false
 				return false
+			elseif e.discriminator == "window_origin_moved" then
+				shown_now:notify_parent_window_origin_moved(e.window_origin_offset_x_px, e.window_origin_offset_y_px)
+				return true
 			elseif e.discriminator == "pointer_leave" and not e.popup then
 				shown_now:set_pointer_over_content(false)
 				return false
@@ -1277,7 +1421,13 @@ local function open_window(o, options, over, is_added)
 	return { state = function()
 		local all, tag = o.states, inside and inside.window.tag
 		return all and tag and all.of(tag) or window_states.NONE
-	end, replace = function(new) return open_window(o, new, under, false) end, open_tab = function(new) return open_window(o, new, under, true) end, come = window.show_content, is_active_tab = window.is_content_shown, close = window.close, forget = window.discard_saved_position, switch_to_window = window.switch_to_window, request_activation = window.request_activation, set_title = window.set_title, size = window.get_size, move_and_resize = window.move_and_resize, copy = window.set_clipboard, read_clipboard = window.read_clipboard,
+	end, replace = function(new)
+		local adjacent_controls = popups_of_this_window.adjacent_controls
+		local released_adjacent_control_popups = adjacent_controls and adjacent_controls:release_popups_for_replacement_window_content() or nil
+		local replacement, why_not = open_window(o, new, under, false, { popups_released_for_replacement_content = released_adjacent_control_popups, is_pointer_over_control_rows = adjacent_control_interaction.is_pointer_over_control_rows, control_rows_width_limit_px = adjacent_control_interaction.control_rows_width_limit_px, dismissed_button_hint_text = adjacent_control_interaction.dismissed_button_hint_text })
+		if not replacement and released_adjacent_control_popups then besides.close_released_adjacent_control_popups(released_adjacent_control_popups) end
+		return replacement, why_not
+	end, open_tab = function(new) return open_window(o, new, under, true, nil) end, come = window.show_content, is_active_tab = window.is_content_shown, close = window.close, forget = window.discard_saved_position, switch_to_window = window.switch_to_window, request_activation = window.request_activation, set_title = window.set_title, size = window.get_size, move_and_resize = window.move_and_resize, copy = window.set_clipboard, read_clipboard = window.read_clipboard,
 		clipboard = function() return inside and inside.window:get_data_offer("clipboard") end, list_element_paths_at = function(x, y) return inside and inside.list_element_paths_at(x, y) or {} end, box = function(is_it) return inside and inside.find_element_box(is_it) end,
 		open_menu = function(x, y, is_held, items, _, chosen)
 			local adjacent_controls = popups_of_this_window.adjacent_controls
@@ -1313,6 +1463,6 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local made = { nest_in = function(nest_options) return nested_parts(o.formatted_text_view_constructor, nest_options) end, preview_beside = function(preview_options) return side_preview(o.formatted_text_view_constructor, preview_options) end, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false) end } --: is(made, presentations.Presentation)
+	local made = { nest_in = function(nest_options) return nested_parts(o.formatted_text_view_constructor, nest_options) end, preview_beside = function(preview_options) return side_preview(o.formatted_text_view_constructor, preview_options) end, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false, nil) end } --: is(made, presentations.Presentation)
 	return made
 end

@@ -85,8 +85,9 @@ function M.format_position(steps, from, position)
 	return count == 1 and "1 item" or written(count) .. " items"
 end
 
-function M.toolbar(steps, label, key, from, go, changed)
-	--: is(steps, Stepping); is(label, Function({ String }, { String })); is(key, Function({ String }, { Optional(String) })); is(from, Function({}, { Known })); is(go, Function({ Known }, {})); is(changed, Function({}, {}))
+-- has_step_buttons(): whether the buttons for the previous and the next item are in this toolbar.
+function M.toolbar(steps, label, key, from, go, changed, has_step_buttons)
+	--: is(steps, Stepping); is(label, Function({ String }, { String })); is(key, Function({ String }, { Optional(String) })); is(from, Function({}, { Known })); is(go, Function({ Known }, {})); is(changed, Function({}, {})); is(has_step_buttons, Function({}, { Boolean }))
 	--: returns(toolbars.Toolbar)
 	-- Where the slider is held, while it is.
 	local dragged = nil --: is(dragged, Optional(Number))
@@ -99,7 +100,7 @@ function M.toolbar(steps, label, key, from, go, changed)
 		return new
 	end
 	local out = { id = "items", label = "Items", is_idle_hidden = function() return false end, list_items = function()
-		local parts = { button("previous_item", "step_back"), button("next_item", "step_forward") } --: is(parts, List(toolbars.ToolbarItem))
+		local parts = has_step_buttons() and { button("previous_item", "step_back"), button("next_item", "step_forward") } or {} --: is(parts, List(toolbars.ToolbarItem))
 		local now = from()
 		local says = M.format_position(steps, now, dragged)
 		local count, grows = nil, false --: is(count, Optional(Number))

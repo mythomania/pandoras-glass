@@ -172,7 +172,7 @@ end
 -- that the user doesn't press something else by accident. This requires that the root or a part with is_page_root was created again, and
 -- that neither this style sheet nor the size of the window has changed. Otherwise, only the style above has changed, for example because of
 -- the pointer, and the content moves along as in a page.
--- single_element: the content of a view from create_single_element_view().
+-- single_element: the content of a view from ui.single_element_view.
 --: ViewElement = {
 --:   discriminator = "view", single_element = Optional(Element), should_fit_content = Optional(Boolean), reports_content_height = Optional(Boolean),
 --:   anchored_style_sheet = Optional(style_sheets.StyleSheet), key = Optional(String), control = Optional(controls.ControlProperties),
@@ -203,25 +203,6 @@ function M.create_part(key, create_element, argument)
 	--: is(argument, Optional(String))
 	--: returns(PartElement)
 	return { discriminator = "part", key = key, create_element = create_element, argument = argument or "" }
-end
-
--- The items of a view with a single element.
-local SINGLE_ITEM_SOURCE = { count_items = function() return 1 end, find_key_at = function() return "all" end, find_index_of = function(key) return 1, key == "all" end,
-	get_name = function() return "" end }
---: is(SINGLE_ITEM_SOURCE, controls.ItemSource)
-local function create_empty_drawing()
-	--: returns(Element)
-	return { discriminator = "drawing", width = 0, height = 0, draw = function() end, draw_arguments = {} }
-end
-
-function M.create_single_element_view(element, scrolling_layout, scroll_bar_state, should_fit_content, anchored_style_sheet)
-	--: is(anchored_style_sheet, Optional(style_sheets.StyleSheet))
-	--: is(element, Element)
-	--: is(scrolling_layout, ScrollingLayout)
-	--: is(scroll_bar_state, scroll_bars.ScrollBarState)
-	--: is(should_fit_content, Boolean)
-	--: returns(Element)
-	return { discriminator = "view", key = "all", single_element = element, item_source = SINGLE_ITEM_SOURCE, create_item_element = create_empty_drawing, scrolling_layout = scrolling_layout, scroll_bar_state = scroll_bar_state, should_fit_content = should_fit_content, anchored_style_sheet = anchored_style_sheet }
 end
 
 M.UserPreferences = UserPreferences

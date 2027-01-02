@@ -11,6 +11,7 @@ local window_styles = require("ui.window_styles")
 local code_colors = require("ui.code_colors")
 local controls = require("ui.control")
 local elements = require("ui.elements")
+local single_element_views = require("ui.single_element_view")
 local field_search = require("ui.field_search")
 local formatted_text_styles = require("ui.formatted_text_styles")
 local formatted_text_view = require("ui.formatted_text_view")
@@ -630,7 +631,7 @@ function M.new(options)
 		local bar = get_scroll_bar_state(path)
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, inner_surroundings.inherited_text_style, { key = "menu", control = menu:get_menu_control(), is_blending_isolated = prepared_style_sheet.has_blend_modes, has_side_padding = false, is_limited_to_available_width = true, scroll_bar_state = bar,
 			scroll_bar_thumb = create_scroll_bar_thumb(menu.menu_options.name, bar, inner_surroundings.inherited_text_style, path),
-			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, inner_surroundings.inherited_text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
+			scrolling_view = single_element_views.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, inner_surroundings.inherited_text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
 			-- A press outside of the menu only closes it.
 			overlay = { measure_and_place = menu.parent_menu and layout_functions.place_beside or x and y and layout_functions.create_placement_at_point(x, y) or layout_functions.place_below, on_outside_press = not menu.parent_menu and away or nil } })
 	end
@@ -683,7 +684,7 @@ function M.new(options)
 		end
 		local bar = get_scroll_bar_state(path)
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, is_merged_with_inner_control = true, intrinsic_widths = intrinsic_widths, has_side_padding = false, scroll_bar_state = bar, default_height = not fills_page and style.size * MULTILINE_FIELD_HEIGHT_EM or nil,
-			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = NO_STYLE_NAMES, children = { text } }), layout_functions.single_item_layout, bar, false, fills_page and prepared_style_sheet.style_sheet or nil),
+			scrolling_view = single_element_views.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = NO_STYLE_NAMES, children = { text } }), layout_functions.single_item_layout, bar, false, fills_page and prepared_style_sheet.style_sheet or nil),
 			scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name, bar, text_style, path), bottom_scroll_bar_thumb = across and create_scroll_bar_thumb(page_element.accessible_name, across, text_style, path, true) })
 	end
 
@@ -1052,7 +1053,7 @@ function M.new(options)
 			cached = cached_planes[path]
 		end
 		cached.page_element, cached.style_context = page_element, style_context
-		local view = elements.create_single_element_view(elements.create_part("all", cached.create_content, content_context), cached.scrolling_layout, scroll_bar_state, false)
+		local view = single_element_views.create_single_element_view(elements.create_part("all", cached.create_content, content_context), cached.scrolling_layout, scroll_bar_state, false)
 		if view.discriminator == "view" then view.control, view.reports_content_height = page_element.plane_view:get_control(page_element), true else end
 		local em_of = styler.get_layout_text_style(text_style).size
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, is_merged_with_inner_control = true, is_focusable = true, has_side_padding = false, scroll_bar_state = scroll_bar_state, default_height = not fills_page and MULTILINE_FIELD_HEIGHT_EM * em_of or nil,
@@ -1387,7 +1388,7 @@ function M.new(options)
 		if not has_focusable_element and control and visible_end - visible_start < 1 then control.is_focusable, control.key_scroll_bar = true, scroll_bar_state end
 		local children, names = create_child_elements(prepared_style_sheet, { inherited_text_style = text_style, path = path .. "/all/all", style_context = style_context }, page_element.children)
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = key, control = control, has_side_padding = false, scroll_bar_state = scroll_bar_state, is_focusable = control ~= nil and control.is_focusable == true, popup_element = menu_element,
-			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, scroll_bar_state, true),
+			scrolling_view = single_element_views.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, scroll_bar_state, true),
 			scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name or "", scroll_bar_state, text_style, path) })
 	end
 
@@ -1454,7 +1455,7 @@ function M.new(options)
 		--: is(surroundings, ElementSurroundings)
 		local children, names = create_child_elements(prepared_style_sheet, surroundings, page_element.children)
 		return styler.create_scrolling_box(element_style, active_conditions, deferred_conditions, text_style, { key = page_element.key, has_side_padding = false, is_limited_to_available_width = true, scroll_bar_state = bar, control = behaviors.create_dialog_control({ name = page_element.accessible_name, close = page_element.close }),
-			scrolling_view = elements.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
+			scrolling_view = single_element_views.create_single_element_view(create_box(get_inner_style(prepared_style_sheet, rule), 0, 0, text_style, { child_style_names = names, children = children }), layout_functions.scrolling_list_layout, bar, true),
 			scroll_bar_thumb = create_scroll_bar_thumb(page_element.accessible_name, bar, text_style, path), is_blending_isolated = prepared_style_sheet.has_blend_modes, overlay = { measure_and_place = layout_functions.place_centered, on_outside_press = nil } })
 	end
 
