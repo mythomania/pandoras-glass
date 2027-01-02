@@ -153,6 +153,14 @@ function refusals.module_value()
 	--: returns(String, String)
 	return "a module used as a value", "use its fields: module.name"
 end
+function refusals.interface_used_as_value()
+	--: returns(String, String)
+	return "an interface used as a value", "use its members: interface.name"
+end
+function refusals.type_of_interface_member()
+	--: returns(String, String)
+	return "the type of a member of an interface", "compare it with the member: member == interface.name"
+end
 function refusals.module_field()
 	--: returns(String, String)
 	return "a module field may only be set once, at the top level of its file", "use a local variable of the file"

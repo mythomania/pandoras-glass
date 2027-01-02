@@ -14,6 +14,7 @@ local value = require("dbus.variant_values")
 --:   watch_descriptor = Function({ libc.Descriptor, Optional(Function({}, {})) }, {}), user_id = Number, now_ms = Function({}, { Number }),
 --:   memory = memories.Memory,
 --: }
+--: is_data_type(PolledConnectionOptions)
 
 -- error_name: If is_success is false, such as "org.freedesktop.DBus.Error.UnknownMethod".
 --: IncomingReply = { is_success = Boolean, body = List(value.Value), error_name = Optional(String) }

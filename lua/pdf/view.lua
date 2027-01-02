@@ -47,6 +47,7 @@ local SELECTED, FOUND, EDGE = 0x663584E4, 0x66F5C211, 0x30000000
 
 --: Screen = { w = Number, h = Number, density = Number }
 --: Options = { document = pdfs.Document, ui_state = kept_of.UiState, name = Function({}, { String }), screen = Function({}, { Screen }), follow = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), show_message = Function({ String }, {}) }
+--: is_data_type(Options)
 -- The tiles of a page at one size, by their number, row by row from 0.
 --: Layer = { w = Number, h = Number, tiles = Map(Number, pixel_images.PixelImage), used = Number }
 --: Wanted = { layer = Layer, first = Number, last = Number, top = Number, bottom = Number }

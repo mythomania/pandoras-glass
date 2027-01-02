@@ -5,7 +5,7 @@
 -- on frames from before the seek.
 --
 -- Of an interlaced frame, the first field is shown and the lines between are interpolated, also from the previous and next frames
--- ("Interlaced films" in docs/media.md). For this, the previous frame is decoded too, but not for a key frame.
+-- ("Interlaced video" in docs/media.md). For this, the previous frame is decoded too, but not for a key frame.
 local ffmpeg = require("c.ffmpeg")
 local memories = require("bind.memory")
 local video_frame_planes = require("draw.video_frame_planes")

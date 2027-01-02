@@ -21,6 +21,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   user_preferences = elements.UserPreferences, get_colors = Function({}, { marking_menu.ControlColors }), get_pixels_per_unit = Function({}, { Number }),
 --:   open_popup = Function({ Function({ String }, { elements.Element }), attached_popup.AttachedPopupPlacement, Optional(attached_popup.PointerEventCallback) }, { Optional(attached_popup.AttachedPopup) }),
 --: }
+--: is_data_type(HelpPopupOptions)
 
 -- In logical pixels. MAX_LIST_HEIGHT_PX: the maximum height of the items. PADDING_PX: the space around the content.
 local TEXT_SIZE_PX, LIST_WIDTH_PX, MAX_TEXT_WIDTH_PX, MAX_LIST_HEIGHT_PX, PADDING_PX = 14, 340, 460, 260, 8

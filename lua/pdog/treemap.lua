@@ -35,14 +35,31 @@ local M = {}
 --:   smaller_count = Number,
 --:   smaller_size = Number,
 --: }
---: Areas = {
---:   area = Function({ String }, { Optional(Area) }),
---:   children = Function({ String }, { List(String) }),
---:   parent = Function({ String }, { Optional(String) }),
---:   name = Function({ String }, { String }),
---:   enter = Function({ String }, {}),
---:   version = Function({}, { Number }),
---: }
+local Areas = {} --: is_interface(Areas)
+function Areas.area(area_key)
+	--: is(area_key, String)
+	--: returns(Optional(Area))
+end
+function Areas.children(area_key)
+	--: is(area_key, String)
+	--: returns(List(String))
+end
+function Areas.parent(area_key)
+	--: is(area_key, String)
+	--: returns(Optional(String))
+end
+function Areas.name(area_key)
+	--: is(area_key, String)
+	--: returns(String)
+end
+function Areas.enter(area_key)
+	--: is(area_key, String)
+	--: returns()
+end
+function Areas.version()
+	--: returns(Number)
+end
+
 --: Options = {
 --:   areas = Areas,
 --:   plane = planes.PlaneView,
@@ -57,6 +74,7 @@ local M = {}
 --:   size = Function({}, { Number, Number }),
 --:   root = Optional(String),
 --: }
+--: is_data_type(Options)
 --: Squares = {
 --:   thing = Function({}, { things.PageElement }),
 --:   go_into = Function({}, { Boolean }),

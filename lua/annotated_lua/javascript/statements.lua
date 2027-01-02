@@ -220,7 +220,7 @@ return function(c)
 	-- Locals that hold a function, a library, a module or a class are made elsewhere, or not at all.
 	function c.is_nothing(id, node)
 		local name = node and c.value_of[id] and c.library_name(node)
-		return facts.modules[id] or plan.classes[id] or id == plan.module or name and name ~= "math.huge" and name ~= "math.pi"
+		return facts.modules[id] or plan.classes[id] or id == plan.module or plan.interface_member_symbol_keys[id] or name and name ~= "math.huge" and name ~= "math.pi"
 	end
 
 	-- is_late: `local f` stands further up. Functions can be used before their place in JavaScript, so nothing is written there.
@@ -292,6 +292,9 @@ return function(c)
 				break
 			elseif not id then
 				list[#list + 1] = made[index] and { k = "run", value = made[index], at = one.from } or nil
+			elseif plan.interface_member_symbol_keys[id] then
+				c.add_interface_typedef(list, id, lead)
+				return nil, true
 			elseif c.is_hoisted(id) then
 				if c.scope ~= c.module_scope then
 					c.bind(id)
@@ -885,9 +888,8 @@ return function(c)
 	function statement_of.Label(_, node) c.refuse(node, "syntax", "goto") end
 
 	-- Declared types ----------------------------------------------------------------------------------------------------------
-	function c.type_statement(list, statement, lead)
-		local name_node = statement.target or statement.targets[1]
-		local name, letters, type = name_node.name, writer.letters(facts.declaration(name_node))
+	local function add_jsdoc_typedef(list, name, declared, lead)
+		local letters, type = writer.letters(declared)
 		local lines = {}
 		for _, line in ipairs(lead) do
 			lines[#lines + 1] = line or ""
@@ -903,6 +905,14 @@ return function(c)
 			c.long_line(lines, "@typedef {", writer.definition(type), "} " .. name)
 		end
 		list[#list + 1] = { k = "comment", docs = lines, gap = true, is_type = true }
+	end
+	function c.type_statement(list, statement, lead)
+		local name_node = statement.target or statement.targets[1]
+		add_jsdoc_typedef(list, name_node.name, facts.declaration(name_node), lead)
+	end
+	-- The type that an interface declared as code gives the file, at the local that holds it.
+	function c.add_interface_typedef(list, id, lead)
+		add_jsdoc_typedef(list, id.name, facts.declared(id.name), lead)
 	end
 
 	-- in_scope: the scope is there already
@@ -936,6 +946,10 @@ return function(c)
 					c.lead_of_value = lead
 					c.trail_of_value = plan.value.type == "Call" and c.comments.take_trailing(node) or nil
 				else
+					-- A member of an interface has no code, but there can be comments in its signature.
+					for _, line in ipairs(plan.interface_member_statements[node] and c.comments.take(node.from, node.to) or {}) do
+						lead[#lead + 1] = line
+					end
 					lead[#lead + 1] = node.type ~= "Return" and c.comments.take_trailing(node) or nil
 					groups[#groups + 1] = #lead > 0 and lead or nil
 				end

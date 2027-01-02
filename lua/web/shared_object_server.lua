@@ -1,5 +1,5 @@
--- Lets pages call functions of objects on the computer over a WebSocket. docs/javascript.md describes the messages ("Messages") and what
--- the functions can be ("The line"); page/line.js is the other end. web.server provides the connections.
+-- Lets pages call functions of objects on the computer over a WebSocket. docs/javascript.md describes the messages ("WebSocket messages") and what
+-- the functions can be ("WebSocket protocol for calling shared objects"); page/line.js is the other end. web.server provides the connections.
 -- lua/annotated_lua/javascript/handed.lua generates the function that makes SharedObjects of a program's own objects.
 --
 -- An invalid message closes the connection of its page. An error in a called function doesn't: it is logged, and the page only learns that
@@ -32,15 +32,18 @@ local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, 
 -- Reads a value. The call returns it as JSON, or nil if it isn't available yet. It is repeated whenever something that it read has changed
 -- (object_store.change_tracking).
 --: ReadMethod = { discriminator = "read", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
+--: is_data_type(ReadMethod)
 -- Receives a function that returns the answer as JSON.
 --: AnswerWriterCallback = Function({ Function({}, { String }) }, {})
 --: QueryMethod = { discriminator = "ask", prepare = Function({ List(Json) }, { Function({ AnswerWriterCallback }, {}) }) }
+--: is_data_type(QueryMethod)
 -- Receives the result of a change once, immediately or later: nil if it was made, or else a message for the user that says why not, "" if
 -- the reason isn't known.
 --: ChangeResultCallback = Function({ Optional(String) }, {})
 -- Changes something. The next change of the page starts after this one has called back. Readings and questions of the page are answered
 -- meanwhile, with the state at that time. So a question that depends on the result of a running change has to wait for it itself.
 --: ChangeMethod = { discriminator = "change", prepare = Function({ List(Json) }, { Function({ ChangeResultCallback }, {}) }) }
+--: is_data_type(ChangeMethod)
 --: SharedMethod = OneOf(ReadMethod, QueryMethod, ChangeMethod)
 -- By object name, the methods by name.
 --: SharedObjects = Map(String, Map(String, SharedMethod))
@@ -64,8 +67,23 @@ local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, 
 -- save_page(device_id, page_id, page_state, callback): Saves the state, except for a change that is still running. Calls back when that is
 --   done or has failed.
 -- delete_pages(device_id, page_id): Deletes all pages of the device if page_id is nil.
---: PageStateStore = { load_pages = Function({ String }, { Map(String, PageState) }), record_change_start = Function({ String, String, Number, ChangeResultCallback }, {}),
---:     save_page = Function({ String, String, PageState, Function({}, {}) }, {}), delete_pages = Function({ String, Optional(String) }, {}) }
+local PageStateStore = {} --: is_interface(PageStateStore)
+function PageStateStore.load_pages(device_id)
+	--: is(device_id, String)
+	--: returns(Map(String, PageState))
+end
+function PageStateStore.record_change_start(device_id, page_id, change_number, on_recorded)
+	--: is(device_id, String); is(page_id, String); is(change_number, Number); is(on_recorded, ChangeResultCallback)
+	--: returns()
+end
+function PageStateStore.save_page(device_id, page_id, page_state, on_saved)
+	--: is(device_id, String); is(page_id, String); is(page_state, PageState); is(on_saved, Function({}, {}))
+	--: returns()
+end
+function PageStateStore.delete_pages(device_id, page_id)
+	--: is(device_id, String); is(page_id, Optional(String))
+	--: returns()
+end
 -- last_sent_entry: As JSON.
 -- evaluate_reading(): Returns the entry with the current value as JSON, or "" if the value isn't available yet.
 --: ActiveReading = { reader = changes.ChangeReader, last_sent_entry = String, evaluate_reading = Function({}, { String }) }
@@ -78,6 +96,7 @@ local INVALID_MESSAGE_CODE, UNAUTHORIZED_CODE, REPLACED_CODE, OTHER_BUILD_CODE, 
 -- has_running_changes(): Returns whether changes are running that are certain to call back, however long that takes. They don't time out
 --   then. If the function is nil, all changes can time out.
 --: SharedObjectServerOptions = { has_running_changes = Optional(Function({}, { Boolean })), create_shared_objects = Function({ String }, { SharedObjects }), page_build_id = String, now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Function({}, {}), page_state_store = Optional(PageStateStore) }
+--: is_data_type(SharedObjectServerOptions)
 
 local SharedObjectServer = {}
 SharedObjectServer.__index = SharedObjectServer
@@ -623,4 +642,5 @@ end
 M.SharedObjectServer = SharedObjectServer
 M.Connection = Connection
 
+M.PageStateStore = PageStateStore
 return M

@@ -26,6 +26,7 @@ local M = {}
 --: Wanted = { matching = matching.TextMatcher, include = String, exclude = String, has_hidden = Boolean, has_ignored = Boolean }
 --: Found = { path = String, name = String, content = String, matches = List(pattern.Match) }
 --: Options = { tools = results.EventLoop, folder = left_out.GetFolder, most_bytes = Number, index = Optional(Function({ String }, { Optional(Place) })) }
+--: is_data_type(Options)
 -- below: where the folder is in the one that the index is of: "" or "a/b/"
 --: Place = { index = folder_indexed.FolderIndex, below = String }
 --: Search = Function({ String, Wanted, Map(String, String), Function({ List(Found) }, {}), Function({ Skipped, Boolean }, {}) }, { results.Operation })

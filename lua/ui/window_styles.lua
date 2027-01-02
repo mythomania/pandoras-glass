@@ -24,6 +24,7 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 --: WindowStylerOptions = {
 --:   user_preferences = elements.UserPreferences, interaction_state = interaction_states.InteractionState, find_picture = Optional(Function({ String }, { Optional(pixel_images.PixelImage) })),
 --: }
+--: is_data_type(WindowStylerOptions)
 
 -- The text properties that an element passes on to the elements inside of it.
 --: InheritedTextStyle = { font_size_rem = Number, text_color = style_sheets.Color, font_weight = Number, text_align = String, text_halo = Optional(display_lists.Halo) }
@@ -79,6 +80,7 @@ local floor, max, min, huge, rad = math.floor, math.max, math.min, math.huge, ma
 -- For boxes that scroll in both directions. has_overlaid_scroll_bars: draw the scroll bars over the content instead of beside it, so that
 -- the available space is always the same.
 --: HorizontalScrolling = { scroll_bar_thumb = elements.Element, compute_content_size = ComputeContentSizeFunction, has_overlaid_scroll_bars = Optional(Boolean) }
+--: is_data_type(HorizontalScrolling)
 -- A box around a view.
 -- scrolling_view: the content that scrolls. The box applies the horizontal padding of the style rule, and the content applies the vertical
 -- padding.
@@ -1106,6 +1108,7 @@ function M.new(options)
 	-- A picture with this size in logical pixels. draw_picture: receives the corner radii as arguments, in the format of draw.shape, or
 	-- nothing if the corners aren't rounded.
 	--: PictureBoxOptions = { key = String, control = Optional(controls.ControlProperties), width = Number, height = Number, draw_picture = elements.DrawFunction }
+	--: is_data_type(PictureBoxOptions)
 	local function create_picture_box(element_style, active_conditions, deferred_conditions, inherited_style, box_options)
 		--: is(element_style, ElementStyle)
 		--: is(active_conditions, Number)

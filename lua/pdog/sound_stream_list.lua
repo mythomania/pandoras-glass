@@ -27,6 +27,7 @@ local M = {}
 --:   windows = Function({ Function({ Optional(List(other_windows.WindowIdentity)) }, {}) }, {}),
 --:   called = Function({ icon_files.Names }, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 -- sign: another one when the row is another.
 --: Known = {
 --:   row = Row,

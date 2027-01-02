@@ -31,9 +31,23 @@ local M = {}
 
 --: Entry = { item = palettes.PaletteItem, fit = Optional(Number), opens = Optional(String), copies = Optional(String) }
 --: SearchFunction = Function({ String, Function({ List(Entry) }, {}), Function({ Optional(String) }, {}), Function({}, {}) }, { Optional(results.Operation) })
---: Asked = { ask = SearchFunction }
+local Asked = {} --: is_interface(Asked)
+function Asked.ask(search_text, add_search_entries, on_search_ended, ask_all_sources_again)
+	--: is(search_text, String); is(add_search_entries, Function({ List(Entry) }, {})); is(on_search_ended, Function({ Optional(String) }, {})); is(ask_all_sources_again, Function({}, {}))
+	--: returns(Optional(results.Operation))
+end
 --: SearchSourceDependencies = { copy = Function({ String }, {}) }
---: Source = { is_at_once = Optional(Boolean), id = String, label = String, scope = List(String), activation_condition = OneOf("always", "when named"), open = Function({ SearchSourceDependencies }, { Optional(Asked), Optional(String) }) }
+--: is_data_type(SearchSourceDependencies)
+local Source = {} --: is_interface(Source)
+Source.is_at_once = {} --: is_interface_field(Source.is_at_once, Optional(Boolean))
+Source.id = {} --: is_interface_field(Source.id, String)
+Source.label = {} --: is_interface_field(Source.label, String)
+Source.scope = {} --: is_interface_field(Source.scope, List(String))
+Source.activation_condition = {} --: is_interface_field(Source.activation_condition, OneOf("always", "when named"))
+function Source.open(search_source_dependencies)
+	--: is(search_source_dependencies, SearchSourceDependencies)
+	--: returns(Optional(Asked), Optional(String))
+end
 --: Use = { weight = Number, at = Number }
 --: Uses = { clock = Number, uses = Map(String, Use) }
 --: State = { typed = Map(String, Uses), order = List(String), all = Uses }
@@ -195,4 +209,5 @@ function M.create_choice_history(state, changed)
 	end }
 end
 
+M.Asked, M.Source = Asked, Source
 return M

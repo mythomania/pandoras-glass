@@ -13,6 +13,7 @@ local RESTART_DELAY_MS = 5000
 --   (search.index_maintenance). nil: search/index_process_start.lua, and request_maintenance fails.
 --: IndexFileOpener = { open = Function({ String }, { index_process.IndexFileClient }), close = Function({}, {}) }
 --: IndexesOptions = { maintenance_script_path = Optional(String), start_worker_process = worker_process.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(IndexesOptions)
 --: IndexRequest = { encoded_request = String, callback = results.ResultCallback(List(String)), has_called_back = Boolean }
 
 local function create_process(options, mode)

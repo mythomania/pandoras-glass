@@ -7,6 +7,7 @@ local paths = require("path")
 local results = require("results")
 
 --: Options = { get_folder = Function({ String }, { folder.Folder }), files = file_system.FileSystem }
+--: is_data_type(Options)
 
 local function get_file_name(path)
 	--: is(path, String)

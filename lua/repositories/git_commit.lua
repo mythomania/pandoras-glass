@@ -24,6 +24,7 @@ local START_MS, STEP_MS, IDLE_MS, GATHER_MS = 10000, 20000, 2000, 150
 local LIMITS = { max_memory_bytes = 768 * 2 ^ 20, max_shared_memory_bytes = MOST + 65536 } --: is(LIMITS, processes.SandboxLimits)
 
 --: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), files = on_disk.FileSystem, memory = memories.Memory, root = String, get_folder = Function({ String }, { folders.Folder }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 -- path: in the repository. known: the id of what it was told.
 --: Listener = { path = String, known = String, told = earlier.PreviousContentCallback, is_asked = Boolean }
 --: Watch = { name = String, stop = Function({}, {}) }

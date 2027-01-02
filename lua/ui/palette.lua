@@ -36,6 +36,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 --:   get_thumbnail = Optional(Function({}, { Optional(ItemThumbnail) })), run = Function({}, {}),
 --:   run_in_location = Optional(Function({ String }, {})),
 --: }
+--: is_data_type(PaletteItem)
 -- search(text, add, run_later): called after each change of the text. add(items) can be called any number of times, also later. Items for a
 -- previous text are ignored.
 -- run_later(callback): calls the callback when the user pauses typing, or immediately if nothing was typed. If the text changes before
@@ -56,6 +57,7 @@ local DESTRUCTIVE = { "destructive" } --: is(DESTRUCTIVE, List(String))
 --:   get_status_text = Optional(Function({}, { Optional(String) })), search = SearchFunction, close_palette = Function({}, {}),
 --:   find_tokens = Optional(Function({ String }, { List(text_editors.TextToken) })),
 --: }
+--: is_data_type(PaletteOptions)
 -- get_page, find_image: for ui.window_renderer. create_commands: returns "palette next", "palette before", "palette run", "palette run in
 -- tab", "palette run in window" and "palette close".
 -- list_items: returns all displayed items in order. The list must not be changed.

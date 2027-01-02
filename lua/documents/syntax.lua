@@ -12,7 +12,13 @@ local M = {}
 --: MarkupSyntaxError = { start_byte = Number, end_byte = Number, message = results.Content(String) }
 -- root_node: Covers the whole text. A reader can stop at the first error; then the root node has no child nodes.
 --: SyntaxTree = { root_node = SyntaxNode, syntax_errors = List(MarkupSyntaxError) }
---: SyntaxReader = { language_name = String, parse = results.ReadOnly(Function({ results.Content(String), results.ResultCallback(SyntaxTree) }, { results.Operation })) }
+local SyntaxReader = {} --: is_interface(SyntaxReader)
+SyntaxReader.language_name = {} --: is_interface_field(SyntaxReader.language_name, String)
+function SyntaxReader.parse(parsed_source_text, on_syntax_reader_parse_result)
+	--: is(parsed_source_text, results.Content(String))
+	--: is(on_syntax_reader_parse_result, results.ResultCallback(SyntaxTree))
+	--: returns(results.Operation)
+end
 
 -- Lists the nodes that contain the byte, outermost first.
 function M.find_path_at_byte(node, byte)
@@ -51,5 +57,11 @@ function M.is_in_text_or_comment(node, byte)
 	for _, path_node in ipairs(M.find_path_at_byte(node, byte)) do if path_node.node_type == "text" or path_node.node_type == "comment" then return true end end
 	return false
 end
+
+M.SyntaxReader = SyntaxReader
+M.syntax_interface_function_effects = {
+	[SyntaxReader.parse] = { changes_nothing_observable = true },
+}
+--: is(M.syntax_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

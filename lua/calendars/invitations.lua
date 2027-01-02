@@ -23,11 +23,41 @@ local M = {}
 --: local Running = results.Operation
 --: local Event = calendars.Event
 --: local Component = schema.Fields
---: Invited = { discriminator = "invited", event = Event, answer = Function({ calendars.Answer, results.ResultCallback(Event) }, { Running }) }
---: EventCancellation = { discriminator = "canceled", event = Event, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
---: Answered = { discriminator = "answered", event = Event, guest = calendars.Guest, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
+local Invited = {} --: is_interface(Invited)
+Invited.discriminator = {} --: is_interface_field(Invited.discriminator, "invited")
+Invited.event = {} --: is_interface_field(Invited.event, Event)
+function Invited.answer(invitation_answer, on_invited_answer_result)
+	--: is(invitation_answer, calendars.Answer)
+	--: is(on_invited_answer_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
+local EventCancellation = {} --: is_interface(EventCancellation)
+EventCancellation.discriminator = {} --: is_interface_field(EventCancellation.discriminator, "canceled")
+EventCancellation.event = {} --: is_interface_field(EventCancellation.event, Event)
+function EventCancellation.accept(on_event_cancellation_accept_result)
+	--: is(on_event_cancellation_accept_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
+local Answered = {} --: is_interface(Answered)
+Answered.discriminator = {} --: is_interface_field(Answered.discriminator, "answered")
+Answered.event = {} --: is_interface_field(Answered.event, Event)
+Answered.guest = {} --: is_interface_field(Answered.guest, calendars.Guest)
+function Answered.accept(on_answered_accept_result)
+	--: is(on_answered_accept_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
 --: Invitation = OneOf(Invited, EventCancellation, Answered)
---: Invitations = { read = results.ReadOnly(Function({ mails.MailContent, results.ResultCallback(results.WithDataLosses(List(Invitation))) }, { Running })), invite = Function({ Event, results.ResultCallback(List(mails.FailedRecipient)) }, { Running }) }
+local Invitations = {} --: is_interface(Invitations)
+function Invitations.read(received_mail_content, on_invitations_read_result)
+	--: is(received_mail_content, mails.MailContent)
+	--: is(on_invitations_read_result, results.ResultCallback(results.WithDataLosses(List(Invitation))))
+	--: returns(Running)
+end
+function Invitations.invite(invited_calendar_event, on_invitations_invite_result)
+	--: is(invited_calendar_event, Event)
+	--: is(on_invitations_invite_result, results.ResultCallback(List(mails.FailedRecipient)))
+	--: returns(Running)
+end
 
 local VERBS = { comes = "Accepted", ["doesn't come"] = "Declined", ["may come"] = "Tentative", ["hasn't answered"] = "Not decided" }
 --: is(VERBS, Map(String, String))
@@ -285,5 +315,13 @@ function M.of(options, sender)
 		end)
 	end }
 end
+
+M.Invited, M.EventCancellation, M.Answered, M.Invitations = Invited, EventCancellation, Answered, Invitations
+M.invitations_interface_function_effects = {
+	[EventCancellation.accept] = { is_safe_to_repeat = true },
+	[Answered.accept] = { is_safe_to_repeat = true },
+	[Invitations.read] = { changes_nothing_observable = true },
+}
+--: is(M.invitations_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

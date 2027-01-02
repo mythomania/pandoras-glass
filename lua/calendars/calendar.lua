@@ -63,16 +63,79 @@ local M = {}
 --: Reminder = { seconds_before = Number }
 --: local Repeats = repeats.RecurrenceRule
 --: EventChanges = { title = Optional(results.Content(String)), when = Optional(When), place = Optional(results.Content(String)), notes = Optional(results.Content(String)), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(Invited)), reminders = Optional(List(Reminder)) }
---: Series = { repeats = Optional(Repeats), extra_clocks = List(Number), left_out_clocks = List(Number), change_all = Function({ EventChanges, results.ResultCallback(Event) }, { Running }), change_from_here = Function({ EventChanges, results.ResultCallback(Event) }, { Running }), repeat_differently = Function({ Repeats, results.ResultCallback(Event) }, { Running }), remove_all = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), remove_from_here = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), answer_all = Optional(results.Idempotent(Function({ Answer, results.ResultCallback(Event) }, { Running }))) }
---: Event = { key = results.Key(String), icalendar = Optional(results.Content(String)), title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(results.Idempotent(Function({ EventChanges, results.ResultCallback(Event) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))), answer = Optional(results.Idempotent(Function({ Answer, results.ResultCallback(Event) }, { Running }))) }
+local Series = {} --: is_interface(Series)
+Series.repeats = {} --: is_interface_field(Series.repeats, Optional(Repeats))
+Series.extra_clocks = {} --: is_interface_field(Series.extra_clocks, List(Number))
+Series.left_out_clocks = {} --: is_interface_field(Series.left_out_clocks, List(Number))
+function Series.change_all(event_changes, on_series_change_all_result)
+	--: is(event_changes, EventChanges)
+	--: is(on_series_change_all_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
+function Series.change_from_here(event_changes, on_series_change_from_here_result)
+	--: is(event_changes, EventChanges)
+	--: is(on_series_change_from_here_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
+function Series.repeat_differently(new_event_repetition, on_series_repeat_differently_result)
+	--: is(new_event_repetition, Repeats)
+	--: is(on_series_repeat_differently_result, results.ResultCallback(Event))
+	--: returns(Running)
+end
+function Series.remove_all(on_series_remove_all_result)
+	--: is(on_series_remove_all_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Series.remove_from_here(on_series_remove_from_here_result)
+	--: is(on_series_remove_from_here_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+Series.answer_all = {} --: is_interface_field(Series.answer_all, Optional(Function({ Answer, results.ResultCallback(Event) }, { Running })))
+local Event = {} --: is_interface(Event)
+Event.key = {} --: is_interface_field(Event.key, results.Key(String))
+Event.icalendar = {} --: is_interface_field(Event.icalendar, Optional(results.Content(String)))
+Event.title = {} --: is_interface_field(Event.title, results.Content(String))
+Event.when = {} --: is_interface_field(Event.when, When)
+Event.place = {} --: is_interface_field(Event.place, results.Content(String))
+Event.notes = {} --: is_interface_field(Event.notes, results.Content(String))
+Event.link = {} --: is_interface_field(Event.link, String)
+Event.labels = {} --: is_interface_field(Event.labels, List(String))
+Event.is_busy = {} --: is_interface_field(Event.is_busy, Boolean)
+Event.is_canceled = {} --: is_interface_field(Event.is_canceled, Boolean)
+Event.guests = {} --: is_interface_field(Event.guests, List(Guest))
+Event.organizer = {} --: is_interface_field(Event.organizer, Optional(Guest))
+Event.reminders = {} --: is_interface_field(Event.reminders, List(Reminder))
+Event.series = {} --: is_interface_field(Event.series, Optional(Series))
+Event.change = {} --: is_interface_field(Event.change, Optional(Function({ EventChanges, results.ResultCallback(Event) }, { Running })))
+Event.remove = {} --: is_interface_field(Event.remove, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Event.answer = {} --: is_interface_field(Event.answer, Optional(Function({ Answer, results.ResultCallback(Event) }, { Running })))
 --: NewEvent = { title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, guests = List(Invited), reminders = List(Reminder), repeats = Optional(Repeats) }
 --: Period = { from_unix_seconds = Number, before_unix_seconds = Number }
 --: EventAdded = { discriminator = "added", event = Event }
 --: EventChanged = { discriminator = "changed", event = Event }
 --: EventRemoved = { discriminator = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
---: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.ResultCallback(results.WithDataLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })), subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
---: CalendarAccount = { list_calendars = results.ReadOnly(Function({ results.ResultCallback(List(Calendar)) }, { Running })), add_calendar = Optional(Function({ String, results.ResultCallback(Calendar) }, { Running })) }
+local Calendar = {} --: is_interface(Calendar)
+Calendar.name = {} --: is_interface_field(Calendar.name, String)
+function Calendar.list_events(listed_time_period, on_calendar_list_events_result)
+	--: is(listed_time_period, Period)
+	--: is(on_calendar_list_events_result, results.ResultCallback(results.WithDataLosses(List(Event))))
+	--: returns(Running)
+end
+function Calendar.find_one(calendar_event_key, on_calendar_find_one_result)
+	--: is(calendar_event_key, results.Key(String))
+	--: is(on_calendar_find_one_result, results.ResultCallback(Optional(Event)))
+	--: returns(Running)
+end
+Calendar.add_event = {} --: is_interface_field(Calendar.add_event, Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })))
+Calendar.subscribe_to_changes = {} --: is_interface_field(Calendar.subscribe_to_changes, Optional(Function({ results.EventListener(EventHappening) }, { Running })))
+Calendar.remove_with_all_events = {} --: is_interface_field(Calendar.remove_with_all_events, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+local CalendarAccount = {} --: is_interface(CalendarAccount)
+function CalendarAccount.list_calendars(on_calendar_account_list_calendars_result)
+	--: is(on_calendar_account_list_calendars_result, results.ResultCallback(List(Calendar)))
+	--: returns(Running)
+end
+CalendarAccount.add_calendar = {} --: is_interface_field(CalendarAccount.add_calendar, Optional(Function({ String, results.ResultCallback(Calendar) }, { Running })))
 --: Free = { from_unix_seconds = Number, to_unix_seconds = Number }
 
 -- What only has a title and a time.
@@ -190,5 +253,21 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 	go_on()
 	return steps.operation
 end
+
+M.Series, M.Event, M.Calendar, M.CalendarAccount = Series, Event, Calendar, CalendarAccount
+M.calendar_interface_function_effects = {
+	[Series.remove_all] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Series.remove_from_here] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Series.answer_all] = { is_safe_to_repeat = true },
+	[Event.change] = { is_safe_to_repeat = true },
+	[Event.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Event.answer] = { is_safe_to_repeat = true },
+	[Calendar.list_events] = { changes_nothing_observable = true },
+	[Calendar.find_one] = { changes_nothing_observable = true },
+	[Calendar.subscribe_to_changes] = { changes_nothing_observable = true },
+	[Calendar.remove_with_all_events] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[CalendarAccount.list_calendars] = { changes_nothing_observable = true },
+}
+--: is(M.calendar_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

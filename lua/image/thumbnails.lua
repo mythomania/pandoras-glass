@@ -27,6 +27,7 @@ local M = {}
 -- get_max_byte_count(): Returns the limit for the thumbnails that this program created. Above it, the ones that weren't used for the
 -- longest time are deleted.
 --: ThumbnailCacheOptions = { files = file_system.FileSystem, memory = memories.Memory, event_loop = results.EventLoop, now_unix_seconds = Function({}, { Number }), get_storage_properties = indexed_source.GetStorageProperties, permanent_drives = Optional(permanent_drives.PermanentDrives), root = String, private_folder_path = String, name = String, get_max_byte_count = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(ThumbnailCacheOptions)
 -- A thumbnail that this program created.
 -- last_seen_unix_seconds: Updated at most once a day.
 -- permanent_disk_id: The disk of the original if the thumbnail is only allowed because the user declared that disk permanent, or "-".

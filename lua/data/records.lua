@@ -22,8 +22,20 @@ local M = {}
 --: local Inside = language.ContainerContent
 --: local Edit = language.Edit
 --: local Part = edits.TextReplacement
---: Structure = { doc = Function({}, { Doc }), entry_of = Function({ String }, { Optional(Entry) }), apply_edit_parts = Function({ List(Part), Number, String }, {}) }
+local Structure = {} --: is_interface(Structure)
+function Structure.doc()
+	--: returns(Doc)
+end
+function Structure.entry_of(entry_key)
+	--: is(entry_key, String)
+	--: returns(Optional(Entry))
+end
+function Structure.apply_edit_parts(edit_parts, preceding_entry_count, entry_key)
+	--: is(edit_parts, List(Part)); is(preceding_entry_count, Number); is(entry_key, String)
+	--: returns()
+end
 --: Options = { event_loop = results.EventLoop, list = String, language = language.Language, structure = Structure, on_table_changed = Function({ OneOf("table", "cells") }, {}), show_message = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Records = { is_record_list = Function({}, { Boolean }), table = Function({}, { tables.Table }), table_editor = tables.TableEditor, entry = Function({ String, Number }, { Optional(Entry) }), read_again = Function({}, {}) }
 -- One of several edits after each other: it's asked for the text that those before it have made.
 --: Step = Function({ Doc }, { Optional(Edit), Optional(String) })
@@ -539,4 +551,5 @@ function M.new(o)
 	end }
 end
 
+M.Structure = Structure
 return M

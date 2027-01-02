@@ -35,11 +35,15 @@ local ways = require("pdog.viewer")
 --: Above = { name = String, to = String }
 -- For what is shown in a part of the window `owner`: `inside` has its place there. close(): closes that window.
 --: Docked = { owner = String, inside = browsers.Element, close = Function({}, {}) }
+--: is_data_type(Docked)
 -- Shown: name(named): what the next window that is opened is called, also one that takes another's place in its window (its id stays the window's then). owner_of(node): the id of the window that this element is in, or nil
 --: Named = { docked = Optional(Docked), id = String, above = Function({}, { List(Above) }), takes_files = Boolean }
+--: is_data_type(Named)
 -- tabs_above(): whether the tab strip is above the rest of the bar, and not between it and what the window shows.
 --: Shared = { tabs_above = Function({}, { Boolean }), activated = Function({ Optional(String) }, {}), log = Function({ String }, {}), bindings = bindings.BindingIndex }
+--: is_data_type(Shared)
 --: Shown = { colors = color_dialog.Dialogs, own = presentations.Presentation, activate = Function({ String }, {}), active = Function({}, { Optional(String) }), is_single = Function({}, { Boolean }), name = Function({ Named }, {}), owner_of = Function({ browsers.Element }, { Optional(String) }) }
+--: is_data_type(Shown)
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
 --: Difference = { before = List(String), after = List(String), regions = List(Region) }
@@ -50,7 +54,9 @@ local ways = require("pdog.viewer")
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil. file_of(part): of a thing that is one
 --: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})
 --: DocumentOptions = { documents = Function({ Function({ rendered_texts.RenderedTexts }, {}) }, {}), color = Color, language_of = Function({ String }, { Optional(String) }), pictures = pictures.Pictures, picture_at = Function({ String, String, Function({ Optional(files.File) }, {}) }, {}), file_at = FileAt, file_of = Function({ Thing }, { files.File }) }
+--: is_data_type(DocumentOptions)
 --: Helping = { name = String, wants = Function({}, { seens.TextAssistanceSettings }), colors = Function({}, { markings.ControlColors }), ask = Function({ Function({ text_helping.TextHelping }, { results.Operation }) }, { results.Operation }) }
+--: is_data_type(Helping)
 -- canvas_shown(is, wants, put): a document that is a canvas, which browser_client.canvas_document puts there: put(canvas) then, and wants(w, h) when it has this size in device pixels. put_there(put): a document that is a <div>, for elements: put(node) then. picture_at(address, w, h): a picture as the page has them. image_of(address, told): told(that of a data: URL, later), or told(nil) if the browser can't show it. let_go(picture): nobody shows it any more.
 -- bytes, is_old_wanted: for browser_client.resource_requests.
 --: Color = Function({ text_colors.TextAnalysisRequest, results.ResultCallback(text_colors.Colors) }, { results.Operation })

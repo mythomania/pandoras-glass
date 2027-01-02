@@ -17,6 +17,7 @@ local EXT_INTERFACE, KDE_INTERFACE = "ext_background_effect_manager_v1", "org_kd
 --: BackgroundBlurOptions = {
 --:   connection = connections.Connection, compositor_id = Number, on_support_changed = Function({ Boolean }, {}),
 --: }
+--: is_data_type(BackgroundBlurOptions)
 
 -- The blur of one surface.
 local BackgroundBlur = {}

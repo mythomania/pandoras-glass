@@ -14,6 +14,11 @@ local results = require("results")
 
 -- bind_shortcuts: Must be called once with all shortcuts, since some desktops ask the user about them. Interrupted if the desktop or the
 -- user refuses, or if the desktop doesn't support global shortcuts. Canceling the operation releases the shortcuts.
---: GlobalShortcuts = { bind_shortcuts = Function({ List(ShortcutRequest), results.EventListener(GlobalShortcutEvent) }, { results.Operation }) }
+local GlobalShortcuts = {} --: is_interface(GlobalShortcuts)
+function GlobalShortcuts.bind_shortcuts(shortcut_requests, shortcut_event_listener)
+	--: is(shortcut_requests, List(ShortcutRequest))
+	--: is(shortcut_event_listener, results.EventListener(GlobalShortcutEvent))
+	--: returns(results.Operation)
+end
 
-return {}
+return { GlobalShortcuts = GlobalShortcuts }

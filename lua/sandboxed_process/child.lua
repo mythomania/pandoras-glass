@@ -11,11 +11,27 @@ local message = require("sandboxed_process.message")
 --: PrepareRequestHandler = Function({}, { RequestHandler })
 -- read(offset, destination): Returns the number of bytes read, 0 at the end of the file, or nil if it failed.
 -- rewind(): Moves the file position to the start, for FFmpeg, which reads the file itself.
---: InputFile = { read = Function({ Number, memories.Bytes }, { Optional(Number) }), rewind = Function({}, {}) }
+local InputFile = {} --: is_interface(InputFile)
+function InputFile.read(byte_offset, destination)
+	--: is(byte_offset, Number); is(destination, memories.Bytes)
+	--: returns(Optional(Number))
+end
+function InputFile.rewind()
+	--: returns()
+end
 -- One of the parent's readable_file_paths. size: 0 if the file can't be read. read: As for InputFile.
---: ReadableFile = { size = Number, read = Function({ Number, memories.Bytes }, { Optional(Number) }) }
+local ReadableFile = {} --: is_interface(ReadableFile)
+ReadableFile.size = {} --: is_interface_field(ReadableFile.size, Number)
+function ReadableFile.read(byte_offset, destination)
+	--: is(byte_offset, Number); is(destination, memories.Bytes)
+	--: returns(Optional(Number))
+end
 -- write(offset, bytes): Returns whether the bytes are now where the parent can read them.
---: SharedMemoryWriter = { write = Function({ Number, memories.Bytes }, { Boolean }) }
+local SharedMemoryWriter = {} --: is_interface(SharedMemoryWriter)
+function SharedMemoryWriter.write(byte_offset, written_bytes)
+	--: is(byte_offset, Number); is(written_bytes, memories.Bytes)
+	--: returns(Boolean)
+end
 -- What linux.lua and windows.lua return for only_c. libraries: Those that were asked for, by name. architecture: nil on Windows.
 --: OpenedLibraries = { c = binding.Callable, memory = memories.Memory, architecture = Optional(String), libraries = Map(String, binding.Callable) }
 -- What the module that runs in the process receives. It says so with is(platform, ModulePlatform(Libraries)), so that what it uses is compared with what it's handed.
@@ -26,7 +42,28 @@ local message = require("sandboxed_process.message")
 -- enter_sandbox(): Returns whether all restrictions of the newest systems are active, or nil and the error if the process isn't sandboxed.
 -- receive_bytes(byte_count): Returns exactly this many bytes, or nil if the parent has closed the connection.
 -- write_bytes(bytes): Returns false if the parent has closed the connection.
---: ChildProcessPlatform = { memory = memories.Memory, input_file = Optional(InputFile), readable_files = List(ReadableFile), shared_memory = SharedMemoryWriter, now_ms = Function({}, { Number }), create_shared_memory = Function({}, {}), enter_sandbox = Function({}, { Optional(Boolean), Optional(String) }), receive_bytes = Function({ Number }, { Optional(String) }), write_bytes = Function({ String }, { Boolean }) }
+local ChildProcessPlatform = {} --: is_interface(ChildProcessPlatform)
+ChildProcessPlatform.memory = {} --: is_interface_field(ChildProcessPlatform.memory, memories.Memory)
+ChildProcessPlatform.input_file = {} --: is_interface_field(ChildProcessPlatform.input_file, Optional(InputFile))
+ChildProcessPlatform.readable_files = {} --: is_interface_field(ChildProcessPlatform.readable_files, List(ReadableFile))
+ChildProcessPlatform.shared_memory = {} --: is_interface_field(ChildProcessPlatform.shared_memory, SharedMemoryWriter)
+function ChildProcessPlatform.now_ms()
+	--: returns(Number)
+end
+function ChildProcessPlatform.create_shared_memory()
+	--: returns()
+end
+function ChildProcessPlatform.enter_sandbox()
+	--: returns(Optional(Boolean), Optional(String))
+end
+function ChildProcessPlatform.receive_bytes(byte_count)
+	--: is(byte_count, Number)
+	--: returns(Optional(String))
+end
+function ChildProcessPlatform.write_bytes(written_bytes)
+	--: is(written_bytes, String)
+	--: returns(Boolean)
+end
 
 local M = {}
 
@@ -68,4 +105,8 @@ function M.run(platform, prepare)
 	end
 end
 
+M.InputFile = InputFile
+M.ReadableFile = ReadableFile
+M.SharedMemoryWriter = SharedMemoryWriter
+M.ChildProcessPlatform = ChildProcessPlatform
 return M

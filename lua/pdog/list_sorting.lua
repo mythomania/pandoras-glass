@@ -145,31 +145,62 @@ local M = {}
 --:   all = Function({ String }, {}),
 --:   stop = Function({}, {}),
 --: }
---: Read = {
---:   known = Function({ String }, { Optional(List(property.Property)) }),
---:   want = Function({ String, Boolean }, {}),
---:   stop = Function({}, {}),
---: }
---: Supply = {
---:   keys = Function({}, { List(String) }),
---:   mark = Function({ String }, { Optional(String) }),
---:   name = Function({ String }, { String }),
---:   is_folder = Function({ String }, { Boolean }),
---:   value = Function({ String, String }, { Optional(Value) }),
---:   sorts = Function({ String, String }, { Optional(Value) }),
---:   said = Function({ String, String }, { Optional(String) }),
---:   properties = Function({ String }, { List(property.Property) }),
---:   text = Function({ String, String, Optional(Number) }, { Optional(String) }),
---:   want = Optional(Function({ String, String }, {})),
---:   there = Optional(Function({ String }, { Boolean })),
---:   reading = Optional(Reading),
---:   is_read = Optional(Function({ String }, { Boolean })),
---:   is_least = Optional(Function({ String, String }, { Boolean })),
---:   pieces = Optional(Function({ String }, { List(TypedPiece) })),
---:   suggest = Optional(Function({ String, Number }, { List(Suggestion) })),
---:   offers = Optional(Function({ String }, { Boolean })),
---: }
---: extends(Supply, arranged.Contents)
+local Read = {} --: is_interface(Read)
+function Read.known(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(Optional(List(property.Property)))
+end
+function Read.want(list_item_key, has_priority)
+	--: is(list_item_key, String); is(has_priority, Boolean)
+	--: returns()
+end
+function Read.stop()
+	--: returns()
+end
+local Supply = {} --: is_interface(Supply); extends(Supply, arranged.Contents)
+function Supply.keys()
+	--: returns(List(String))
+end
+function Supply.mark(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(Optional(String))
+end
+function Supply.name(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(String)
+end
+function Supply.is_folder(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(Boolean)
+end
+function Supply.value(list_item_key, item_property_id)
+	--: is(list_item_key, String); is(item_property_id, String)
+	--: returns(Optional(Value))
+end
+function Supply.sorts(list_item_key, item_property_id)
+	--: is(list_item_key, String); is(item_property_id, String)
+	--: returns(Optional(Value))
+end
+function Supply.said(list_item_key, item_property_id)
+	--: is(list_item_key, String); is(item_property_id, String)
+	--: returns(Optional(String))
+end
+function Supply.properties(list_item_key)
+	--: is(list_item_key, String)
+	--: returns(List(property.Property))
+end
+function Supply.text(list_item_key, item_property_id, max_count)
+	--: is(list_item_key, String); is(item_property_id, String); is(max_count, Optional(Number))
+	--: returns(Optional(String))
+end
+Supply.want = {} --: is_interface_field(Supply.want, Optional(Function({ String, String }, {})))
+Supply.there = {} --: is_interface_field(Supply.there, Optional(Function({ String }, { Boolean })))
+Supply.reading = {} --: is_interface_field(Supply.reading, Optional(Reading))
+Supply.is_read = {} --: is_interface_field(Supply.is_read, Optional(Function({ String }, { Boolean })))
+Supply.is_least = {} --: is_interface_field(Supply.is_least, Optional(Function({ String, String }, { Boolean })))
+Supply.pieces = {} --: is_interface_field(Supply.pieces, Optional(Function({ String }, { List(TypedPiece) })))
+Supply.suggest = {} --: is_interface_field(Supply.suggest, Optional(Function({ String, Number }, { List(Suggestion) })))
+Supply.offers = {} --: is_interface_field(Supply.offers, Optional(Function({ String }, { Boolean })))
 --: Line = {
 --:   label = String,
 --:   text = String,
@@ -179,16 +210,31 @@ local M = {}
 --:   lines = List(Line),
 --:   unread = List(String),
 --: }
---: Opened = {
---:   supply = Function({ Supply }, { Supply }),
---:   again = Function({ Optional(List(String)) }, {}),
---:   close = Function({}, {}),
---: }
---: More = {
---:   kind = Function({ Kind }, { Kind }),
---:   label = Function({ String }, { Optional(String) }),
---:   open = Function({ Kind, Function({ String }, { Optional(thing.Resource) }), Function({ String }, {}) }, { Opened }),
---: }
+local Opened = {} --: is_interface(Opened)
+function Opened.supply(base_item_supply)
+	--: is(base_item_supply, Supply)
+	--: returns(Supply)
+end
+function Opened.again(changed_item_keys)
+	--: is(changed_item_keys, Optional(List(String)))
+	--: returns()
+end
+function Opened.close()
+	--: returns()
+end
+local More = {} --: is_interface(More)
+function More.kind(base_item_kind)
+	--: is(base_item_kind, Kind)
+	--: returns(Kind)
+end
+function More.label(item_property_id)
+	--: is(item_property_id, String)
+	--: returns(Optional(String))
+end
+function More.open(item_kind, find_resource_by_item_key, on_item_properties_read)
+	--: is(item_kind, Kind); is(find_resource_by_item_key, Function({ String }, { Optional(thing.Resource) })); is(on_item_properties_read, Function({ String }, {}))
+	--: returns(Opened)
+end
 --: PropertyFormatter = Function({ String, Optional(Json) }, { Optional(String) })
 -- What the look of a folder says of this.
 --: Arranged = {
@@ -709,4 +755,5 @@ function M.describe_filter(kind, filter)
 	return table.concat(out, ", ")
 end
 
+M.Read, M.Supply, M.Opened, M.More = Read, Supply, Opened, More
 return M

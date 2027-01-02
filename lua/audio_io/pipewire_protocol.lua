@@ -20,6 +20,7 @@ local spa_pod = require("audio_io.spa_pod")
 --:   client_properties = Map(String, String),
 --:   on_disconnected = Function({ String }, {}),
 --: }
+--: is_data_type(PipewireConnectionOptions)
 
 local M = {}
 

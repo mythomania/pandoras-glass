@@ -17,6 +17,7 @@ local MIN_NOTIFY_INTERVAL_MS = 20
 -- schedule(callback, at_ms): Calls callback() at this time of now_ms(). Replaces an earlier time for the same callback. nil: cancels it.
 --: OpenStoreOptions = { start_worker_process = worker_processes.StartWorkerProcess, memory = memories.Memory, library = c_sqlite.Library, schedule = Function({ Function({}, {}), Optional(Number) }, {}), files = file_system.FileSystem,
 --:     random_bytes = Function({ Number }, { String }), now_unix_seconds = Function({}, { Number }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(OpenStoreOptions)
 
 -- Returns open(path), which returns a StoreManager, or nil and an error message. It creates the file if it doesn't exist, but not its
 -- directory. The large contents are in the directory "<path>-contents" (object_store.content_files). If the worker process can't be

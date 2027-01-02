@@ -2,6 +2,7 @@
 local M = {}
 
 --: ProgramNameDependencies = { getenv = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+--: is_data_type(ProgramNameDependencies)
 
 -- Returns find_program_name(app_id). app_id: On Wayland the app ID, on X11 the class, which is the file name of the desktop entry without
 -- ".desktop". Returns app_id if there is no desktop entry.

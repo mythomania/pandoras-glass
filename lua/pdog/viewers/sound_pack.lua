@@ -39,6 +39,7 @@ local M = {}
 --:   generate_random_bytes = Function({ Number }, { String }),
 --:   default_folder_viewer = way.Viewer,
 --: }
+--: is_data_type(SoundPackDependencies)
 --: SoundPackViewers = {
 --:   pack_folder_viewer = way.Viewer,
 --:   pack_file_viewer = way.Viewer,

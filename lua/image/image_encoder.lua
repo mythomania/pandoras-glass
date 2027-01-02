@@ -1,5 +1,5 @@
 -- Writes images as WebP, AVIF and GIF with the library that lua/built_from_source/image_encoder_build.lua builds (docs/converting.md,
--- section 7). The encoders are large C programs and take long, so they run in a sandboxed process of their own
+-- "Image, audio and video encoders"). The encoders are large C programs and take long, so they run in a sandboxed process of their own
 -- (image.sandboxed_image_encoder).
 local memories = require("bind.memory")
 local file_system = require("files.file_system")
@@ -20,6 +20,7 @@ local MAX_SIDE_PX, MAX_FRAMES = 65535, 2 ^ 16
 -- find_library(): Returns the library in the form that linux.lua loads ("write=PATH"), or nil and a message for the user. Called each time,
 -- so a newly built library works without a restart.
 --: ImageEncoderOptions = { files = file_system.FileSystem, memory = memories.Memory, root = String, start_process = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), find_library = Function({}, { Optional(String), Optional(String) }) }
+--: is_data_type(ImageEncoderOptions)
 -- format: "webp", "avif" or "gif".
 -- quality: 0 (smallest file) to 100 (closest to the original), or 101 for lossless.
 -- effort: 0 (fast) to 10 (smallest file).

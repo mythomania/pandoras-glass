@@ -1,5 +1,5 @@
 -- Generates the code that lets a page call functions of the program's objects over a WebSocket, from the type of these objects: a Lua
--- module for the computer and a JavaScript module for the page. docs/javascript.md, "The line", describes which types are supported and how
+-- module for the computer and a JavaScript module for the page. docs/javascript.md, "WebSocket protocol for calling shared objects", describes which types are supported and how
 -- they are sent.
 --
 -- handed(facts_of, path, name) -> { lua, js, needs }, problems
@@ -594,7 +594,7 @@ end
 local LETTERS = { "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p" }
 
 -- Describes a function of an object: { name, kind, takes, gives?, sent?, ends? }
---   kind: "read", "ask" or "change", see docs/javascript.md, "The line".
+--   kind: "read", "ask" or "change", see docs/javascript.md, "WebSocket protocol for calling shared objects".
 --   takes: The descriptions of the parameters, without the callback.
 --   gives: The description of the result of a "read" or "ask".
 --   sent: For a "read", the same without the case `waiting`, which is never sent.

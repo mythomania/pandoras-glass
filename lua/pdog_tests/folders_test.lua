@@ -9,12 +9,6 @@ function IMPLS.on_disk(world)
 	local own = world.directory()
 	return { folder = world.folder(own.path), put = own.write }
 end
-function IMPLS.on_disk_watched(world)
-	local own = IMPLS.on_disk(world)
-	own.folder = require("folders.folder_observer").Folder(own.folder, world.watcher)
-	return own
-end
-
 local M = neighbors.each(support, IMPLS, CHECKS)
 
 function M.finishing_an_incomplete_write_keeps_the_old_file()

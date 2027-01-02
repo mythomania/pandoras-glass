@@ -121,8 +121,10 @@ while sound < count and tried < 40 * count do
 		local text = program()
 		for _, source in ipairs({ text, spaced(text) }) do
 			texts = texts + 1
-			local edits, new = format.list_edits(source)
-			if not edits then
+			local ran, edits, new = pcall(format.list_edits, source)
+			if not ran then
+				fail("style " .. tried .. ": " .. edits, source)
+			elseif not edits then
 				fail("style " .. tried .. ": " .. new, source)
 			elseif source_edits.apply(source, edits) ~= new then
 				fail("style " .. tried .. ": the edits don't make the text", source)

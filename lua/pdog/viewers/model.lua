@@ -31,12 +31,49 @@ local M = {}
 --: local Json = json.Json
 -- is_mark: a few words for the line beside the name, instead of a notice.
 --: ModelWarning = { text = String, is_minor = Boolean, is_mark = Optional(Boolean) }
---: ModelRenderer = { bounds_min = List(Number), bounds_max = List(Number), warnings = List(ModelWarning), draw = Function({ cameras.Projection, Number, Number, Function({ Boolean, Optional(String) }, {}) }, {}), subscribe_to_changes = Function({ Function({}, {}) }, {}), load = Optional(Function({}, {})) }
+local ModelRenderer = {} --: is_interface(ModelRenderer)
+ModelRenderer.bounds_min = {} --: is_interface_field(ModelRenderer.bounds_min, List(Number))
+ModelRenderer.bounds_max = {} --: is_interface_field(ModelRenderer.bounds_max, List(Number))
+ModelRenderer.warnings = {} --: is_interface_field(ModelRenderer.warnings, List(ModelWarning))
+function ModelRenderer.draw(camera_projection, width_px, height_px, on_frame_drawn)
+	--: is(camera_projection, cameras.Projection); is(width_px, Number); is(height_px, Number); is(on_frame_drawn, Function({ Boolean, Optional(String) }, {}))
+	--: returns()
+end
+function ModelRenderer.subscribe_to_changes(on_model_changed)
+	--: is(on_model_changed, Function({}, {}))
+	--: returns()
+end
+ModelRenderer.load = {} --: is_interface_field(ModelRenderer.load, Optional(Function({}, {})))
+
 -- front: a Scene's.
---: OpenedModel = { cameras = List(cameras.FileCamera), front = Number, warnings = List(ModelWarning), create_renderer = Function({ Function({ Optional(ModelRenderer), Optional(String) }, {}) }, {}),
---:     surface = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}) }, { shown.DocumentView }), close = Function({}, {}) }
---: Opener = { open = Function({ way.ViewerContext, Function({ Optional(OpenedModel), Optional(String) }, {}) }, {}), create_thumbnail = Function({ Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }
+local OpenedModel = {} --: is_interface(OpenedModel)
+OpenedModel.cameras = {} --: is_interface_field(OpenedModel.cameras, List(cameras.FileCamera))
+OpenedModel.front = {} --: is_interface_field(OpenedModel.front, Number)
+OpenedModel.warnings = {} --: is_interface_field(OpenedModel.warnings, List(ModelWarning))
+function OpenedModel.create_renderer(on_renderer_created)
+	--: is(on_renderer_created, Function({ Optional(ModelRenderer), Optional(String) }, {}))
+	--: returns()
+end
+function OpenedModel.surface(get_control_properties, on_surface_resized)
+	--: is(get_control_properties, Function({}, { controls.ControlProperties })); is(on_surface_resized, Function({ Number, Number }, {}))
+	--: returns(shown.DocumentView)
+end
+function OpenedModel.close()
+	--: returns()
+end
+
+local Opener = {} --: is_interface(Opener)
+function Opener.open(viewer_context, on_model_opened)
+	--: is(viewer_context, way.ViewerContext); is(on_model_opened, Function({ Optional(OpenedModel), Optional(String) }, {}))
+	--: returns()
+end
+function Opener.create_thumbnail(max_size_px, on_thumbnail_created, thumbnail_request)
+	--: is(max_size_px, Number); is(on_thumbnail_created, Function({ Optional(way.Thumbnail) }, {})); is(thumbnail_request, way.ThumbnailRequest)
+	--: returns()
+end
+
 --: Options = { now_ms = Function({}, { Number }), opener = Opener }
+--: is_data_type(Options)
 
 local floor, max, min, pi = math.floor, math.max, math.min, math.pi
 

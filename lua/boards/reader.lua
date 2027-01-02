@@ -9,13 +9,26 @@ local results = require("results")
 local M = {}
 
 --: BoardReaderDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
+--: is_data_type(BoardReaderDependencies)
 --: extends(BoardReaderDependencies, results.EventLoop)
---: BoardCodec = {
---:   format = String,
---:   read = Function({ results.Content(String), Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }),
---:   write = Function({ results.Content(String), boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }),
---:   change = Function({ results.Content(String), List(boards.Edit), Optional(Function({}, {})) }, { Optional(boards.File), List(boards.Edit), Optional(String) }),
---:   new = Function({}, { boards.File }),
---: }
+local BoardCodec = {} --: is_interface(BoardCodec)
+BoardCodec.format = {} --: is_interface_field(BoardCodec.format, String)
+function BoardCodec.read(content, pause)
+	--: is(content, results.Content(String)); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(boards.File), Optional(String))
+end
+function BoardCodec.write(content, board, pause)
+	--: is(content, results.Content(String)); is(board, boards.Board); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(boards.File), Optional(String))
+end
+function BoardCodec.change(content, edits, pause)
+	--: is(content, results.Content(String)); is(edits, List(boards.Edit)); is(pause, Optional(Function({}, {})))
+	--: returns(Optional(boards.File), List(boards.Edit), Optional(String))
+end
+function BoardCodec.new()
+	--: returns(boards.File)
+end
+
+M.BoardCodec = BoardCodec
 
 return M

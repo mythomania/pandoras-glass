@@ -10,6 +10,7 @@ local max, min = math.max, math.min
 
 -- should_preserve_focus: a press doesn't move the focus.
 --: ButtonOptions = { name = String, press = Function({}, {}), is_disabled = Optional(Boolean), should_preserve_focus = Optional(Boolean) }
+--: is_data_type(ButtonOptions)
 
 function M.create_button_control(options)
 	--: is(options, ButtonOptions)
@@ -28,6 +29,7 @@ end
 
 -- follow: called when the link is pressed.
 --: LinkOptions = { name = String, follow = Function({}, {}) }
+--: is_data_type(LinkOptions)
 
 function M.create_link_control(options)
 	--: is(options, LinkOptions)
@@ -45,6 +47,7 @@ end
 
 -- A button that shows or hides the content below it. set_open(is_open): receives the new state.
 --: DisclosureOptions = { name = String, is_open = Boolean, set_open = Function({ Boolean }, {}) }
+--: is_data_type(DisclosureOptions)
 
 function M.create_disclosure_control(options)
 	--: is(options, DisclosureOptions)
@@ -56,6 +59,7 @@ end
 
 -- checked_state: "true", "false", or "mixed" if it stands for several values that differ. set_checked(is_checked): receives the new state.
 --: CheckboxOptions = { name = String, checked_state = controls.CheckedState, set_checked = Function({ Boolean }, {}), is_disabled = Optional(Boolean) }
+--: is_data_type(CheckboxOptions)
 
 function M.create_checkbox_control(options)
 	--: is(options, CheckboxOptions)
@@ -74,6 +78,7 @@ end
 
 -- A modal dialog. The first control inside gets the focus unless another one requests it. close: called for Escape.
 --: DialogOptions = { name = String, close = Function({}, {}) }
+--: is_data_type(DialogOptions)
 
 function M.create_dialog_control(options)
 	--: is(options, DialogOptions)
@@ -92,6 +97,7 @@ end
 --: ScrollBarOptions = {
 --:   is_horizontal = Optional(Boolean), name = String, scroll_bar_state = scroll_bars.ScrollBarState, min_thumb_length_px = Number, on_track_press = Function({ Number, Boolean }, { Boolean }),
 --: }
+--: is_data_type(ScrollBarOptions)
 
 function M.create_scroll_bar_control(options)
 	--: is(options, ScrollBarOptions)

@@ -9,7 +9,6 @@ local format_source = loadfile(REPOSITORY_ROOT .. "/lua/pdog/formatted_text.lua"
 local modules = dofile(REPOSITORY_ROOT .. "/lua/sandbox.lua").modules(REPOSITORY_ROOT .. "/lua/")
 local codec_generator = modules.load_file(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_codec.lua")()
 local type_description_generator = modules.load_file(REPOSITORY_ROOT .. "/lua/web/codecs_from_annotations/generate_type_descriptions.lua")()
-local wrapper_generator = modules.load_file(REPOSITORY_ROOT .. "/lua/watching_from_annotations/generate_wrapper.lua")()
 local hash = modules.load_file(REPOSITORY_ROOT .. "/lua/web/hash.lua")()
 local syntax = modules.load_file(REPOSITORY_ROOT .. "/lua/annotated_lua/syntax.lua")()
 
@@ -30,6 +29,6 @@ local function write_formatted_file(path, text)
 end
 for _, module_name in ipairs(module_names) do
 	local path_without_extension = REPOSITORY_ROOT .. "/lua/" .. module_name:gsub("%.", "/")
-	write_formatted_file(path_without_extension .. "_codec.lua", codec_generator.write(wrapper_generator, syntax.parse, module_name, read_module, function(text) return hash.hex_from_bytes(hash.sha256(text)):sub(1, 8) end))
-	write_formatted_file(path_without_extension .. "_types.lua", type_description_generator.write(wrapper_generator, syntax.parse, module_name, read_module))
+	write_formatted_file(path_without_extension .. "_codec.lua", codec_generator.write(syntax.parse, module_name, read_module, function(text) return hash.hex_from_bytes(hash.sha256(text)):sub(1, 8) end))
+	write_formatted_file(path_without_extension .. "_types.lua", type_description_generator.write(syntax.parse, module_name, read_module))
 end

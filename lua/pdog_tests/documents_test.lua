@@ -221,17 +221,7 @@ function CHECKS.random_changes(world, own, eq)
 	assert(done >= 120, done .. " of 150 worked:\n" .. table.concat(failed, "\n"))
 end
 
-local IMPLS = {}
-for name, make in pairs(FORMATS) do IMPLS[name] = make end
--- Two are enough to see that the wrapper changes nothing: one that is a text and one that isn't.
-for _, name in ipairs({ "markdown", "docx" }) do
-	IMPLS[name .. "_watched"] = function(world)
-		local own = FORMATS[name](world)
-		own.reader = require("documents.document_observer").DocumentReader(own.reader, world.watcher)
-		return own
-	end
-end
-local tests = neighbors.each(support, IMPLS, CHECKS)
+local tests = neighbors.each(support, FORMATS, CHECKS)
 
 local function with_world(test)
 	return function()
@@ -241,27 +231,6 @@ local function with_world(test)
 		if not ok then error(why, 0) end
 	end
 end
-
-tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(world, eq)
-	local own = IMPLS.markdown_watched(world)
-	local document = read(world, own)
-	change(world, document, new_text(only(document, "strong"), "very secret"))
-	-- What is lost is in the words of whoever wrote it, and so could be why something fails.
-	local lost = change(world, document, new_text(only(document, "me world, a stro"), "x"))
-	assert(#lost.data_losses > 0, "something is lost")
-	local failed = 0
-	for _, new in ipairs({ "very secret\n\n# very secret", "\n- very secret\n\n", "\0very secret" }) do
-		if world.ask(function(told) return document.create_changed_document({ new_text(only(document, "Last"), new) }, told) end).discriminator == "failed" then failed = failed + 1 end
-	end
-	assert(failed > 0, "something fails")
-	local writer = require("documents.document_observer").DocumentWriter(require("documents.plain_text").create_writer(world.tools), world.watcher)
-	local written = world.value(function(told) return writer.write_document({ format = writer.supported_formats[1], title = nil, blocks = document.blocks }, told) end)
-	assert(#written.data_losses > 3, "a text alone loses a lot")
-	local text = world.texts_in_log()
-	assert(#world.log > 0, "there is a log")
-	for _, content in ipairs({ "very secret", "world", "Made up", "doe99", "example.org", "The note", "strong word", "Last words" }) do assert(not text:find(content, 1, true), content .. " is in the log") end
-	assert(text:find("document.Document.create_changed_document", 1, true), "what was done is in it")
-end)
 
 -- What somebody else made of it becomes suggestions in the first. What is different is the same for all, whatever format the other has.
 tests.two_versions_become_suggestions = with_world(function(world, eq)

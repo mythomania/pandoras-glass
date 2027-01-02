@@ -21,12 +21,60 @@ M.MOST_TEXT = 256 * 1024
 M.MOST = 300
 
 --: Format = { media_type = String, size = Number, read = Function({ Number, Number }, { Optional(String), Optional(String) }) }
+--: is_data_type(Format)
 --: Copy = { id = String, name = String, title = String, text = Optional(String), formats = List(Format), copied_at_unix_seconds = Number, program = Optional(String), is_guess = Boolean, origin = String, left_out = Optional(String), bytes = Number, is_on_shelf = Boolean, is_dropped = Boolean, only_copies = Boolean }
 --: NewFormat = { type = String, bytes = String }
 --: New = { key = String, name = String, title = String, text = Optional(String), formats = List(NewFormat), copied = Number, expires = Optional(Number), program = Optional(String), is_guess = Boolean, origin = String, left_out = Optional(String), is_on_shelf = Boolean, only_copies = Boolean }
 --: Kept = Function({ Optional(Copy), Optional(String) }, {})
 --: Ended = Function({ Optional(String) }, {})
---: Shelf = { keep = Function({ New, Kept }, {}), find = Function({ String, Function({ List(Copy) }, {}) }, {}), one = Function({ String, Function({ Optional(Copy) }, {}) }, {}), hide = Function({ List(Copy), Boolean, Ended }, {}), on_shelf = Function({ Function({ List(Copy) }, {}) }, {}), put_on_shelf = Function({ List(Copy), Boolean, Number, Ended }, {}), erase = Function({ List(Copy), Ended }, {}), erase_all = Function({ Ended }, {}), tidy = Function({ Number, Number, Ended }, {}), bytes = Function({}, { Number }), note = Function({ String, Optional(Number) }, {}), noted = Function({ String }, { Optional(Number) }) }
+local Shelf = {} --: is_interface(Shelf)
+function Shelf.keep(new_copy, on_kept)
+	--: is(new_copy, New); is(on_kept, Kept)
+	--: returns()
+end
+function Shelf.find(search_text, on_found)
+	--: is(search_text, String); is(on_found, Function({ List(Copy) }, {}))
+	--: returns()
+end
+function Shelf.one(copy_name, on_found)
+	--: is(copy_name, String); is(on_found, Function({ Optional(Copy) }, {}))
+	--: returns()
+end
+function Shelf.hide(copies, is_hidden, on_done)
+	--: is(copies, List(Copy)); is(is_hidden, Boolean); is(on_done, Ended)
+	--: returns()
+end
+function Shelf.on_shelf(on_found)
+	--: is(on_found, Function({ List(Copy) }, {}))
+	--: returns()
+end
+function Shelf.put_on_shelf(copies, is_on_shelf, expiry_time, on_done)
+	--: is(copies, List(Copy)); is(is_on_shelf, Boolean); is(expiry_time, Number); is(on_done, Ended)
+	--: returns()
+end
+function Shelf.erase(copies, on_done)
+	--: is(copies, List(Copy)); is(on_done, Ended)
+	--: returns()
+end
+function Shelf.erase_all(on_done)
+	--: is(on_done, Ended)
+	--: returns()
+end
+function Shelf.tidy(now_unix_seconds, max_bytes, on_done)
+	--: is(now_unix_seconds, Number); is(max_bytes, Number); is(on_done, Ended)
+	--: returns()
+end
+function Shelf.bytes()
+	--: returns(Number)
+end
+function Shelf.note(note_name, note_number)
+	--: is(note_name, String); is(note_number, Optional(Number))
+	--: returns()
+end
+function Shelf.noted(note_name)
+	--: is(note_name, String)
+	--: returns(Optional(Number))
+end
 
 function M.size_of(new)
 	--: is(new, New)
@@ -44,5 +92,7 @@ function M.numbered(name, number)
 	local base, ending = name:match("^(.*)(%.%w+)$")
 	return (base or name) .. " " .. number .. (ending or "")
 end
+
+M.Shelf = Shelf
 
 return M

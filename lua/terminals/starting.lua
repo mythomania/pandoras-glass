@@ -10,6 +10,7 @@
 -- code: what it returned, or nil if something else ended it. signal: which one that was, on systems that have them
 --: ExitStatus = { code = Optional(Number), signal = Optional(Number) }
 --: TerminalProcessListener = { output = Function({ String }, {}), on_exit = Function({ ExitStatus }, {}) }
+--: is_data_type(TerminalProcessListener)
 --: TerminalProcess = { write = Method({ String }, { Boolean }), resize = Method({ Size }, {}), is_typing_shown = Method({}, { Boolean }), hang_up = Method({}, {}), end_now = Method({}, {}) }
 --: StartTerminalProcess = Function({ Command, Size, TerminalProcessListener }, { Optional(TerminalProcess), Optional(String) })
 

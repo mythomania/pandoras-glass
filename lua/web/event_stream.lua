@@ -31,11 +31,26 @@ local INVALID_MESSAGE_CODE, GOING_AWAY_CODE, TOO_SLOW_CODE = 4000, 1001, 4005
 -- read_message(): Returns the next complete message, or nil.
 -- get_unsent_byte_count(): Returns how much data is still waiting to be sent.
 -- close(close_code): After this, none of the functions is called again.
---: WebSocketConnection = { read_message = Function({}, { Optional(String) }), send = Function({ String }, {}), get_unsent_byte_count = Function({}, { Number }), close = Function({ Number }, {}) }
+local WebSocketConnection = {} --: is_interface(WebSocketConnection)
+function WebSocketConnection.read_message()
+	--: returns(Optional(String))
+end
+function WebSocketConnection.send(message_text)
+	--: is(message_text, String)
+	--: returns()
+end
+function WebSocketConnection.get_unsent_byte_count()
+	--: returns(Number)
+end
+function WebSocketConnection.close(close_code)
+	--: is(close_code, Number)
+	--: returns()
+end
 --: ConnectionListener = { on_data_received = Method({}, {}), on_connection_closed = Method({}, {}) }
 -- find_call_registry(device_id): Returns nil if the device has no access.
 -- schedule_processing(): Has to make the event loop call process_pending_work() soon.
 --: EventStreamOptions = { find_call_registry = Function({ String }, { Optional(call_registry.CallRegistry) }), now_ms = Function({}, { Number }), log = Function({ String }, {}), schedule_processing = Function({}, {}) }
+--: is_data_type(EventStreamOptions)
 
 local Connection = {}
 Connection.__index = Connection
@@ -215,4 +230,5 @@ end
 
 M.EventStream = EventStream
 
+M.WebSocketConnection = WebSocketConnection
 return M

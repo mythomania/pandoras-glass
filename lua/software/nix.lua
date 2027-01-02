@@ -47,6 +47,7 @@ local sqlite = require("tables.sqlite")
 --:   remove = Optional(sources.ChangeRequirements),
 --:   update = Optional(sources.ChangeRequirements),
 --: }
+--: is_data_type(Options)
 -- One path of the closure. refs: the numbers of the paths that it refers to
 --: Path = {
 --:   path = String,

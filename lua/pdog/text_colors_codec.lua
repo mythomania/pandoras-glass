@@ -6,7 +6,7 @@ local json_validation = require("web.json_validation")
 local weak_maps = require("web.weak_map")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "c7a85b05"
+local TYPES_HASH = "b9290af5"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local TextColors_by_registered_object = weak_maps.create() --: is(TextColors_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, text_colors.TextColors))

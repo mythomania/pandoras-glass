@@ -15,6 +15,7 @@ local floor, min = math.floor, math.min
 --: PngEncodingOptions = {
 --:   pause = Optional(Function({}, {})), chunks = Optional(List(png_chunks.PngChunk)), has_straight_alpha = Optional(Boolean),
 --: }
+--: is_data_type(PngEncodingOptions)
 -- The file only has an alpha channel if the image has pixels that aren't opaque.
 --: PngEncoder = { encode_image = Function({ pixel_images.PixelImage, PngEncodingOptions }, { String }) }
 

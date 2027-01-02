@@ -17,7 +17,24 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Row = tables.Row
---: Blocks = { size = Number, read = Function({ Number, results.ResultCallback(Optional(List(Row))) }, { Running }), count = Function({ results.ResultCallback(Number) }, { Running }), guess = Function({}, { Number, Boolean }), find_row_index = Function({ String }, { Optional(Number) }) }
+local Blocks = {} --: is_interface(Blocks)
+Blocks.size = {} --: is_interface_field(Blocks.size, Number)
+function Blocks.read(block_number, on_block_read)
+	--: is(block_number, Number)
+	--: is(on_block_read, results.ResultCallback(Optional(List(Row))))
+	--: returns(Running)
+end
+function Blocks.count(on_rows_counted)
+	--: is(on_rows_counted, results.ResultCallback(Number))
+	--: returns(Running)
+end
+function Blocks.guess()
+	--: returns(Number, Boolean)
+end
+function Blocks.find_row_index(row_key)
+	--: is(row_key, String)
+	--: returns(Optional(Number))
+end
 --: Options = { event_loop = results.EventLoop, columns = List(tables.Column), blocks = Blocks }
 --: SequentialTableReader = { read_rows = Function({ tables.RowsRequest, results.ResultCallback(tables.RowPage) }, { Running }), count_rows = Function({ List(property.Condition), results.ResultCallback(Number) }, { Running }) }
 -- at: the rows that were found, by their place in the table. place_of: the way back.
@@ -449,5 +466,7 @@ function M.new(o)
 		return steps.operation
 	end }
 end
+
+M.Blocks = Blocks
 
 return M

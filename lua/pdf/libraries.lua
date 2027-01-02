@@ -40,6 +40,7 @@ local BLOCK = 512
 --: Library = { path = Function({}, { Optional(String) }), address = addresses.Url, bytes = Number, host = String, licenses = String, build = Build, folder = String }
 --: Options = { files = on_disk.FileSystem, platform = String, folder = Optional(String) }
 --: PdfiumDownloadDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
+--: is_data_type(PdfiumDownloadDependencies)
 --: extends(PdfiumDownloadDependencies, results.EventLoop)
 --: Fetching = { visitor = visiting.UrlFetcher, saving = savings.SaveQueue, dependencies = PdfiumDownloadDependencies, library = Library }
 --: Member = { path = String, left = Number, padding = Number, parts = List(String) }

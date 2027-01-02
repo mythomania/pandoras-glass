@@ -24,6 +24,7 @@ local M = {}
 --:     installed = installed_programs.InstalledPrograms,
 --:     path = Function({}, { Optional(String) }),
 --: }
+--: is_data_type(ShebangAssistantOptions)
 
 -- Options of env whose value is the next argument (env(1) of GNU coreutils 9).
 local ENV_OPTIONS_WITH_VALUE = { ["-u"] = true, ["--unset"] = true, ["-C"] = true, ["--chdir"] = true, ["-a"] = true, ["--argv0"] = true }

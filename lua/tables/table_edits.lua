@@ -29,6 +29,7 @@ local to_json, from_json = copied.to_json, copied.from_json
 --: local Value = tables.Value
 --: TableEditsChange = OneOf("cells", "rows", "table", "said")
 --: Options = { event_loop = results.EventLoop, tables = tables.Tables, table = tables.Table, on_table_edits_changed = Function({ TableEditsChange }, {}), saved_state = Optional(json.Json) }
+--: is_data_type(Options)
 -- A row that is there. was: what was seen of it, by column; values: what is another one here. others: what is there now instead of what was seen. is_gone: it isn't there any more
 --: Entry = { was = Map(Number, Value), values = Map(Number, Value), others = Map(Number, Value), is_removed = Boolean, is_gone = Boolean }
 -- A row that isn't there yet.

@@ -31,6 +31,7 @@ local M = {}
 --:   pick_color = Optional(color_choosers.ScreenColorPicker), saved_state = Optional(json.Json),
 --:   write_clipboard = Function({ data_exchange.DataSource }, {}), read_clipboard = Function({ data_exchange.DataOfferCallback }, {}),
 --: }
+--: is_data_type(ImageDrawingOptions)
 
 local BLACK, WHITE, ACCENT = 0xff000000, 0xffffffff, 0xff2f6fe0
 

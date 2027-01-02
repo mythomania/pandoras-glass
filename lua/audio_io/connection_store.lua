@@ -43,13 +43,39 @@ local sound_graph = require("audio_io.sound_graph")
 -- remember_connection(): remembers the connection between two existing endpoints.
 -- add_connection(): remembers a connection again, for example one that was forgotten. Does nothing if it is already remembered. Endpoints that already exist aren't connected.
 -- forget_connection(): doesn't disconnect the endpoints.
---: ConnectionStore = {
---:   graph = sound_graph.SoundGraph,
---:   read_connections = results.ReadOnly(Function({ results.ResultCallback(StoredConnections) }, { results.Operation })),
---:   subscribe_to_changes = results.ReadOnly(Function({ results.EventListener(StoreChanged) }, { results.Operation })),
---:   remember_connection = results.Idempotent(Function({ sound_graph.ConnectionKeys, results.ResultCallback(RememberedConnection) }, { results.Operation })),
---:   add_connection = results.Idempotent(Function({ SavedConnection, results.ResultCallback(results.NoValue) }, { results.Operation })),
---:   forget_connection = results.Idempotent(Function({ SavedConnection, results.ResultCallback(results.NoValue) }, { results.Operation })),
---: }
+local ConnectionStore = {} --: is_interface(ConnectionStore)
+ConnectionStore.graph = {} --: is_interface_field(ConnectionStore.graph, sound_graph.SoundGraph)
+function ConnectionStore.read_connections(on_connection_store_read_connections_result)
+	--: is(on_connection_store_read_connections_result, results.ResultCallback(StoredConnections))
+	--: returns(results.Operation)
+end
+function ConnectionStore.subscribe_to_changes(connection_store_subscribe_to_changes_event_listener)
+	--: is(connection_store_subscribe_to_changes_event_listener, results.EventListener(StoreChanged))
+	--: returns(results.Operation)
+end
+function ConnectionStore.remember_connection(remembered_connection_keys, on_connection_store_remember_connection_result)
+	--: is(remembered_connection_keys, sound_graph.ConnectionKeys)
+	--: is(on_connection_store_remember_connection_result, results.ResultCallback(RememberedConnection))
+	--: returns(results.Operation)
+end
+function ConnectionStore.add_connection(added_saved_connection, on_connection_store_add_connection_result)
+	--: is(added_saved_connection, SavedConnection)
+	--: is(on_connection_store_add_connection_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+function ConnectionStore.forget_connection(forgotten_saved_connection, on_connection_store_forget_connection_result)
+	--: is(forgotten_saved_connection, SavedConnection)
+	--: is(on_connection_store_forget_connection_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
 
-return {}
+local connection_store_interface_function_effects = {
+	[ConnectionStore.read_connections] = { changes_nothing_observable = true },
+	[ConnectionStore.subscribe_to_changes] = { changes_nothing_observable = true },
+	[ConnectionStore.remember_connection] = { is_safe_to_repeat = true },
+	[ConnectionStore.add_connection] = { is_safe_to_repeat = true },
+	[ConnectionStore.forget_connection] = { is_safe_to_repeat = true },
+}
+--: is(connection_store_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { ConnectionStore = ConnectionStore, connection_store_interface_function_effects = connection_store_interface_function_effects }

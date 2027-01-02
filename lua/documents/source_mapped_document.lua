@@ -49,12 +49,57 @@ local M = {}
 -- beginning.
 -- create_suggestion_edits(part_texts, block, text_place, change, suggested_replacements): nil if the format doesn't support suggestions.
 -- complete_edits(part_texts, edits): Returns the edits with everything else that they require.
---: DocumentSyntax = { parse = Function({ List(String) }, { Optional(ParsedDocument), Optional(String) }), escape_text = Function({ String, TextPlace, SourceSegment }, { Optional(String), Optional(String) }), escape_first_text = Function({ String, TextPlace }, { Optional(String), Optional(String) }), create_mark_edits = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument }, { Optional(List(SourceEdit)), Optional(String) }), create_unmark_edits = Function({ List(String), TextBlock, TextPlace, Mark, ParsedDocument, Boolean }, { Optional(List(SourceEdit)), Optional(String) }), serialize_blocks = Function({ List(String), List(Block), Optional(BlockPlace) }, { Optional(String), Optional(String) }), create_suggestion_edits = Optional(Function({ List(String), TextBlock, TextPlace, documents.ReplaceTextChange, documents.SuggestedReplacements }, { Optional(List(SourceEdit)), Optional(String) })), complete_edits = Function({ List(String), List(SourceEdit) }, { List(SourceEdit) }) }
+local DocumentSyntax = {} --: is_interface(DocumentSyntax)
+function DocumentSyntax.parse(part_texts)
+	--: is(part_texts, List(String))
+	--: returns(Optional(ParsedDocument), Optional(String))
+end
+function DocumentSyntax.escape_text(unescaped_text, text_place, source_segment)
+	--: is(unescaped_text, String)
+	--: is(text_place, TextPlace)
+	--: is(source_segment, SourceSegment)
+	--: returns(Optional(String), Optional(String))
+end
+function DocumentSyntax.escape_first_text(unescaped_text, text_place)
+	--: is(unescaped_text, String)
+	--: is(text_place, TextPlace)
+	--: returns(Optional(String), Optional(String))
+end
+function DocumentSyntax.create_mark_edits(part_texts, text_block, text_place, text_mark, parsed_document)
+	--: is(part_texts, List(String))
+	--: is(text_block, TextBlock)
+	--: is(text_place, TextPlace)
+	--: is(text_mark, Mark)
+	--: is(parsed_document, ParsedDocument)
+	--: returns(Optional(List(SourceEdit)), Optional(String))
+end
+function DocumentSyntax.create_unmark_edits(part_texts, text_block, text_place, text_mark, parsed_document, keeps_marked_text)
+	--: is(part_texts, List(String))
+	--: is(text_block, TextBlock)
+	--: is(text_place, TextPlace)
+	--: is(text_mark, Mark)
+	--: is(parsed_document, ParsedDocument)
+	--: is(keeps_marked_text, Boolean)
+	--: returns(Optional(List(SourceEdit)), Optional(String))
+end
+function DocumentSyntax.serialize_blocks(part_texts, new_blocks, previous_block_place)
+	--: is(part_texts, List(String))
+	--: is(new_blocks, List(Block))
+	--: is(previous_block_place, Optional(BlockPlace))
+	--: returns(Optional(String), Optional(String))
+end
+DocumentSyntax.create_suggestion_edits = {} --: is_interface_field(DocumentSyntax.create_suggestion_edits, Optional(Function({ List(String), TextBlock, TextPlace, documents.ReplaceTextChange, documents.SuggestedReplacements }, { Optional(List(SourceEdit)), Optional(String) })))
+function DocumentSyntax.complete_edits(part_texts, source_edits)
+	--: is(part_texts, List(String))
+	--: is(source_edits, List(SourceEdit))
+	--: returns(List(SourceEdit))
+end
 -- content: The bytes of the document.
 -- part_texts: The texts in it. Most formats have one.
 -- add_format_functions(document, parsed_document): Adds to the Document what only this format supports.
 -- is_text: The content is the only part.
 --: SourceMappedContent = { content = String, part_texts = List(String), parsed_document = ParsedDocument, pack_parts = PackParts, add_format_functions = Function({ Document, ParsedDocument }, {}), is_text = Boolean }
+--: is_data_type(SourceMappedContent)
 -- Collects the text of a block with its marks and source segments.
 -- add_text(text, source_start_byte, source_end_byte, is_exact, segment_context)
 -- add_mark(mark, source_start_byte, inner_start_byte, inner_end_byte, source_end_byte)
@@ -651,5 +696,7 @@ function M.pack_text(event_loop)
 	--: returns(PackParts)
 	return function(parts, _, callback) return results.deliver_later(event_loop, callback, results.success(parts[1] or "")) end
 end
+
+M.DocumentSyntax = DocumentSyntax
 
 return M

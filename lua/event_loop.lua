@@ -4,6 +4,14 @@
 --   new one replaces it, and nil removes it.
 -- wait(timeout_ms): Waits until something happens or the time is over (-1: no limit), and returns whether something happened. Raises an
 --   error if called from a handler.
---: WaitableEventLoop = { schedule = Function({ Function({}, {}), Optional(Number) }, {}), wait = Function({ Number }, { Boolean }) }
+local WaitableEventLoop = {} --: is_interface(WaitableEventLoop)
+function WaitableEventLoop.schedule(handler, time_ms)
+	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
+	--: returns()
+end
+function WaitableEventLoop.wait(timeout_ms)
+	--: is(timeout_ms, Number)
+	--: returns(Boolean)
+end
 
-return {}
+return { WaitableEventLoop = WaitableEventLoop }

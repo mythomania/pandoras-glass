@@ -7,7 +7,44 @@ local M = {}
 --: local ColorChannel = formulas.ColorChannel
 -- How the language writes each operation. Operands are texts in that language.
 -- format_if_less(left, right, value_if_less, value_otherwise)
---: FormulaSyntax = { format_number = Function({ Number }, { String }), format_channel_value = Function({ Number, ColorChannel }, { String }), x_px = String, y_px = String, format_minimum = Function({ String, String }, { String }), format_maximum = Function({ String, String }, { String }), format_power = Function({ String, String }, { String }), format_sine = Function({ String }, { String }), format_if_less = Function({ String, String, String, String }, { String }) }
+local FormulaSyntax = {} --: is_interface(FormulaSyntax)
+function FormulaSyntax.format_number(number_to_format)
+	--: is(number_to_format, Number)
+	--: returns(String)
+end
+function FormulaSyntax.format_channel_value(channel_value, color_channel)
+	--: is(channel_value, Number)
+	--: is(color_channel, ColorChannel)
+	--: returns(String)
+end
+FormulaSyntax.x_px = {} --: is_interface_field(FormulaSyntax.x_px, String)
+FormulaSyntax.y_px = {} --: is_interface_field(FormulaSyntax.y_px, String)
+function FormulaSyntax.format_minimum(left_operand_text, right_operand_text)
+	--: is(left_operand_text, String)
+	--: is(right_operand_text, String)
+	--: returns(String)
+end
+function FormulaSyntax.format_maximum(left_operand_text, right_operand_text)
+	--: is(left_operand_text, String)
+	--: is(right_operand_text, String)
+	--: returns(String)
+end
+function FormulaSyntax.format_power(base_text, exponent_text)
+	--: is(base_text, String)
+	--: is(exponent_text, String)
+	--: returns(String)
+end
+function FormulaSyntax.format_sine(angle_text)
+	--: is(angle_text, String)
+	--: returns(String)
+end
+function FormulaSyntax.format_if_less(left_operand_text, right_operand_text, value_if_less_text, value_otherwise_text)
+	--: is(left_operand_text, String)
+	--: is(right_operand_text, String)
+	--: is(value_if_less_text, String)
+	--: is(value_otherwise_text, String)
+	--: returns(String)
+end
 
 -- Returns the formula as text. It can't depend on time: see formulas.substitute_time().
 function M.format_formula(formula, syntax)
@@ -42,5 +79,7 @@ function M.format_formula(formula, syntax)
 	elseif formula.discriminator == "sine" then return syntax.format_sine(first)
 	else return syntax.format_if_less(first, second, operands[3] or "", operands[4] or "") end
 end
+
+M.FormulaSyntax = FormulaSyntax
 
 return M

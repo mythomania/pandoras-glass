@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local property_codec = require("search.property_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "53f5f24d"
+local TYPES_HASH = "6f9e918e"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local TrashRow_by_registered_object = weak_maps.create() --: is(TrashRow_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, trash_rows.TrashRow))

@@ -11,8 +11,45 @@ local plans = require("change_plans.change_plan")
 local results = require("results")
 
 --: local Running = results.Operation
---: Installed = { name = String, version = Optional(String), size_bytes = Optional(Number), plan_removal = Function({ results.ResultCallback(plans.ChangePlan) }, { Running }), plan_update = Optional(Function({ results.ResultCallback(plans.ChangePlan) }, { Running })) }
---: Available = { name = String, version = Optional(String), about = Optional(String), is_installed = Optional(Boolean), plan_installation = Function({ results.ResultCallback(plans.ChangePlan) }, { Running }) }
---: ProgramSource = { list_installed = results.ReadOnly(Function({ results.ResultCallback(List(Installed)) }, { Running })), search = results.ReadOnly(Function({ String, results.ResultCallback(results.ListPage(Available)) }, { Running })), plan_updates = Function({ results.ResultCallback(plans.ChangePlan) }, { Running }), list_earlier = Optional(results.ReadOnly(Function({ results.ResultCallback(List(plans.RestorableState)) }, { Running }))) }
+local Installed = {} --: is_interface(Installed)
+Installed.name = {} --: is_interface_field(Installed.name, String)
+Installed.version = {} --: is_interface_field(Installed.version, Optional(String))
+Installed.size_bytes = {} --: is_interface_field(Installed.size_bytes, Optional(Number))
+function Installed.plan_removal(on_installed_plan_removal_result)
+	--: is(on_installed_plan_removal_result, results.ResultCallback(plans.ChangePlan))
+	--: returns(Running)
+end
+Installed.plan_update = {} --: is_interface_field(Installed.plan_update, Optional(Function({ results.ResultCallback(plans.ChangePlan) }, { Running })))
+local Available = {} --: is_interface(Available)
+Available.name = {} --: is_interface_field(Available.name, String)
+Available.version = {} --: is_interface_field(Available.version, Optional(String))
+Available.about = {} --: is_interface_field(Available.about, Optional(String))
+Available.is_installed = {} --: is_interface_field(Available.is_installed, Optional(Boolean))
+function Available.plan_installation(on_available_plan_installation_result)
+	--: is(on_available_plan_installation_result, results.ResultCallback(plans.ChangePlan))
+	--: returns(Running)
+end
+local ProgramSource = {} --: is_interface(ProgramSource)
+function ProgramSource.list_installed(on_program_source_list_installed_result)
+	--: is(on_program_source_list_installed_result, results.ResultCallback(List(Installed)))
+	--: returns(Running)
+end
+function ProgramSource.search(program_search_text, on_program_source_search_result)
+	--: is(program_search_text, String)
+	--: is(on_program_source_search_result, results.ResultCallback(results.ListPage(Available)))
+	--: returns(Running)
+end
+function ProgramSource.plan_updates(on_program_source_plan_updates_result)
+	--: is(on_program_source_plan_updates_result, results.ResultCallback(plans.ChangePlan))
+	--: returns(Running)
+end
+ProgramSource.list_earlier = {} --: is_interface_field(ProgramSource.list_earlier, Optional(Function({ results.ResultCallback(List(plans.RestorableState)) }, { Running })))
 
-return {}
+local package_source_interface_function_effects = {
+	[ProgramSource.list_installed] = { changes_nothing_observable = true },
+	[ProgramSource.search] = { changes_nothing_observable = true },
+	[ProgramSource.list_earlier] = { changes_nothing_observable = true },
+}
+--: is(package_source_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Installed = Installed, Available = Available, ProgramSource = ProgramSource, package_source_interface_function_effects = package_source_interface_function_effects }

@@ -37,6 +37,7 @@ local M = {}
 --:     words = Function({ String, String }, { List(String) }),
 --:     read = Function({ CheckerOutput, LineIndex }, { Optional(List(CheckerProblem)), Optional(String) }),
 --: }
+--: is_data_type(ExternalChecker)
 -- readable_paths: What the program can read in addition to its folder.
 --: CheckerLaunch = {
 --:     program = commands.Program,
@@ -54,6 +55,7 @@ local M = {}
 --:     start = Function({ String, String }, { Optional(CheckerLaunch) }),
 --:     limits = Function({}, { CheckerLimits }),
 --: }
+--: is_data_type(ExternalCheckerOptions)
 
 local function create_line_index(text)
 	--: is(text, String)

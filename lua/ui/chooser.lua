@@ -44,6 +44,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   list_completions = Optional(Function({}, { List(ChooserChoice) })), accept_completion = Optional(Function({ String }, {})),
 --:   list_groups = Function({}, { List(ChoiceGroup) }), select_choice = Function({ String }, {}),
 --: }
+--: is_data_type(Chooser)
 --: MaxPanelSize = { width = Number, height = Number }
 -- toggle_panel: called when the button or a choice of a "do" group was pressed. icon_name: from ui.icons, displayed before the text of the
 -- button. button_content: what a button with an icon shows, as in ui.buttons.
@@ -55,6 +56,7 @@ local floor, max, min = math.floor, math.max, math.min
 --:   button_content = Optional(String), on_hint_changed = Optional(Function({ Optional(String) }, {})), max_button_width_px = Optional(Number),
 --:   max_panel_size = Optional(MaxPanelSize), scroll_bar_state = Optional(scroll_bars.ScrollBarState),
 --: }
+--: is_data_type(ChooserOptions)
 --: extends(ChooserOptions, marking_menu.ButtonAppearance)
 
 -- In logical pixels.

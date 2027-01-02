@@ -28,6 +28,7 @@ local M = {}
 --:   has_popups_above_pinned_windows = Boolean, has_popups_above_all_windows = Boolean, send_request = DesktopScriptRequestFunction,
 --:   log = Function({ String }, {}),
 --: }
+--: is_data_type(DesktopScriptOptions)
 
 local function parse_rect(value)
 	--: is(value, Optional(Json))

@@ -20,6 +20,7 @@ local thing = require("pdog.resource")
 local transfer = require("browser_client.data_transfer")
 
 --: Options = { palette = List(color_choosers.NamedColor), boards = Function({ Function({ board_views.BoardViews }, {}) }, {}), side = carried.Endpoint, file_of = Function({ thing.Resource }, { Optional(files.File) }), image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), browser = browsers.Window }
+--: is_data_type(Options)
 --: Embedded = { image = Optional(pixel_images.PixelImage), why = String }
 
 -- Bytes: as pdog.opening_boards has it.

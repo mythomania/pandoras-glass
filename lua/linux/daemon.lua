@@ -11,7 +11,14 @@ local streams = require("net.streams")
 
 -- serve_connection(stream, on_ended): Owns the connection from then on, and calls on_ended once when it has ended. end_all_kept(): Has
 --   ended everything when it returns.
---: DaemonService = { serve_connection = Function({ streams.Stream, Function({}, {}) }, {}), end_all_kept = Function({}, {}) }
+local DaemonService = {} --: is_interface(DaemonService)
+function DaemonService.serve_connection(connection_stream, on_ended)
+	--: is(connection_stream, streams.Stream); is(on_ended, Function({}, {}))
+	--: returns()
+end
+function DaemonService.end_all_kept()
+	--: returns()
+end
 -- daemon_folder_path: Contains the socket, named "socket". The daemon creates the folder if necessary, and allows only this user to access
 --   it.
 -- exit_when_idle_ms: The daemon exits after nothing was kept and nobody was connected for this long.
@@ -105,4 +112,5 @@ function M.run_daemon(c, memory, socket_event_loop, options, on_started, create_
 	service.end_all_kept()
 end
 
+M.DaemonService = DaemonService
 return M

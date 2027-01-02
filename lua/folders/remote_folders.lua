@@ -16,12 +16,14 @@ local streams = require("net.streams")
 local M = {}
 
 --: RemoteFoldersDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
+--: is_data_type(RemoteFoldersDependencies)
 --: extends(RemoteFoldersDependencies, results.EventLoopWithRandom)
 --: extends(RemoteFoldersDependencies, results.EventLoop)
 -- create_ssh_connector(arguments, token): Returns a connector that starts `ssh` with these arguments. token: Identifies the server in the
 --   prompts of this `ssh` (find_server_by_token).
 -- on_server_state_changed(server): Called after each change of a server's state.
 --: RemoteFoldersOptions = { dependencies = RemoteFoldersDependencies, create_ssh_connector = Function({ List(String), String }, { streams.Connector }), protocol_description = sftp.SftpDescription, on_server_state_changed = Function({ String }, {}) }
+--: is_data_type(RemoteFoldersOptions)
 -- "none": No request was sent yet since the login was allowed. "connecting": `ssh` is running, and may be waiting for the user.
 -- "there": The server answers. "away": Not connected; error_message says why.
 --: ServerState = { discriminator = OneOf("none", "connecting", "there", "away"), error_message = String }

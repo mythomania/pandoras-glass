@@ -26,11 +26,23 @@ local MIN_FRAME_DURATION_MS, REPLACED_FRAME_DURATION_MS = 10, 100
 -- is_nine_patch_file: The outermost pixels are marks (image.nine_patch).
 -- animation_timers: nil shows only the first frame.
 --: BackgroundImageOptions = { memory = memories.Memory, crop_rectangle = Optional(image_orientation.ImageRectangle), render_overlay = Optional(image_reader.RenderOverlay), object_fit = String, is_nine_patch_file = Boolean, animation_timers = Optional(timers.TimerQueue) }
+--: is_data_type(BackgroundImageOptions)
 -- changes: Records "" for a new image or an error.
 -- get_image(): Returns nil until the image is loaded.
 -- width, height: The natural size, which can be larger than the pixels of the image.
 -- nine_patch_insets: From the marks, or nil.
---: BackgroundImage = { changes = changes.ChangeLog, get_image = Function({}, { Optional(pixel_images.PixelImage) }), width = Number, height = Number, nine_patch_insets = Optional(List(Number)), error_message = Optional(String), release = Function({}, {}) }
+local BackgroundImage = {} --: is_interface(BackgroundImage)
+BackgroundImage.changes = {} --: is_interface_field(BackgroundImage.changes, changes.ChangeLog)
+function BackgroundImage.get_image()
+	--: returns(Optional(pixel_images.PixelImage))
+end
+BackgroundImage.width = {} --: is_interface_field(BackgroundImage.width, Number)
+BackgroundImage.height = {} --: is_interface_field(BackgroundImage.height, Number)
+BackgroundImage.nine_patch_insets = {} --: is_interface_field(BackgroundImage.nine_patch_insets, Optional(List(Number)))
+BackgroundImage.error_message = {} --: is_interface_field(BackgroundImage.error_message, Optional(String))
+function BackgroundImage.release()
+	--: returns()
+end
 
 -- Blends premultiplied colors.
 local function blend_pixel(bottom_argb, top_argb)
@@ -137,5 +149,7 @@ function M.create_background_image(source_image, background_options)
 	read_frame()
 	return background_image
 end
+
+M.BackgroundImage = BackgroundImage
 
 return M

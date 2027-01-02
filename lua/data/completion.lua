@@ -16,6 +16,7 @@ local types = require("net.service_types")
 local M = {}
 
 --: Options = { event_loop = results.EventLoop, description = Function({ String, language.Doc }, { Optional(descriptions.Description) }) }
+--: is_data_type(Options)
 --: local Doc = language.Doc
 --: local Entry = language.Entry
 --: local Type = types.DataType

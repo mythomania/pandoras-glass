@@ -13,13 +13,24 @@ local tls = require("net.tls")
 local visiting = require("net.url_fetcher")
 
 --: NetworkClientDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.ContentDecoder }), random_bytes = Function({ Number }, { String }) }
+--: is_data_type(NetworkClientDependencies)
 --: extends(NetworkClientDependencies, visiting.UrlFetcherDependencies)
---: Network = {
---:   create_tcp_connector = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { streams.Connector }),
---:   create_tls_connector = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { Optional(streams.Connector), Optional(String) }),
---:   load_trust_store = Function({}, { Optional(tls.TrustStore), Optional(String) }),
---:   create_program_connector = Function({ String, List(String), List(String) }, { streams.Connector }),
---:   dependencies = NetworkClientDependencies,
---: }
+local Network = {} --: is_interface(Network)
+function Network.create_tcp_connector(host, port, is_address_allowed)
+	--: is(host, String); is(port, Number); is(is_address_allowed, Optional(Function({ String }, { Boolean })))
+	--: returns(streams.Connector)
+end
+function Network.create_tls_connector(host, port, is_address_allowed)
+	--: is(host, String); is(port, Number); is(is_address_allowed, Optional(Function({ String }, { Boolean })))
+	--: returns(Optional(streams.Connector), Optional(String))
+end
+function Network.load_trust_store()
+	--: returns(Optional(tls.TrustStore), Optional(String))
+end
+function Network.create_program_connector(program_path, program_arguments, environment_variables)
+	--: is(program_path, String); is(program_arguments, List(String)); is(environment_variables, List(String))
+	--: returns(streams.Connector)
+end
+Network.dependencies = {} --: is_interface_field(Network.dependencies, NetworkClientDependencies)
 
-return {}
+return { Network = Network }

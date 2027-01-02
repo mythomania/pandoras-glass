@@ -7,6 +7,7 @@ local streams = require("net.streams")
 -- on_message: If it raises an error, the message is invalid, and the stream is closed. on_connection_failed(error_message): The stream
 -- couldn't be opened or broke. It's closed by then.
 --: MessageStreamHandlers = { is_connection_needed = Function({}, { Boolean }), on_message = Function({ String }, {}), on_connection_failed = Function({ String }, {}) }
+--: is_data_type(MessageStreamHandlers)
 -- send_encoded_message: Does nothing while the stream isn't open. reset_retry_delay: Call it once the peer has proven to be the right one,
 -- so that the next reconnect happens soon again. close_stream: Permanent. No handler is called afterward.
 --: ReconnectingMessageStream = { open_if_needed = Function({}, {}), is_stream_open = Function({}, { Boolean }), send_encoded_message = Function({ String }, {}), reset_retry_delay = Function({}, {}), close_stream = Function({}, {}) }

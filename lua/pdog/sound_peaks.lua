@@ -36,6 +36,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --:   now_unix_seconds = Function({}, { Number }),
 --:   log = Function({ String }, {}),
 --: }
+--: is_data_type(Options)
 --: Service = {
 --:   of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --:   wave = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Waveform) }),

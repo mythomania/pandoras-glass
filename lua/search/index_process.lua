@@ -16,7 +16,21 @@ local M = {}
 -- is_working(): Returns whether any index is being updated right now.
 -- handle_maintenance_request(path, operation_name, arguments): Handles a request about the index file with this path and returns the
 --   response.
---: IndexMaintenanceServer = { is_working = Function({}, { Boolean }), handle_maintenance_request = Function({ String, String, List(String) }, { List(String) }), stop_maintenance = Function({ String }, {}), close = Function({}, {}) }
+local IndexMaintenanceServer = {} --: is_interface(IndexMaintenanceServer)
+function IndexMaintenanceServer.is_working()
+	--: returns(Boolean)
+end
+function IndexMaintenanceServer.handle_maintenance_request(index_path, operation_name, operation_arguments)
+	--: is(index_path, String); is(operation_name, String); is(operation_arguments, List(String))
+	--: returns(List(String))
+end
+function IndexMaintenanceServer.stop_maintenance(index_path)
+	--: is(index_path, String)
+	--: returns()
+end
+function IndexMaintenanceServer.close()
+	--: returns()
+end
 -- set_maintenance_listener(path, listener): Sets who receives the messages of the IndexMaintenanceServer about this file. nil removes the
 --   listener.
 --: SetMaintenanceListener = Function({ String, Optional(Function({ List(String) }, {})) }, {})
@@ -28,6 +42,7 @@ local M = {}
 --   wait, or -1 for no limit.
 -- delete_file(path): Also has to delete the files that SQLite creates next to it.
 --: IndexProcessOptions = { schedule = Optional(Function({ Function({}, {}), Optional(Number) }, {})), create_maintenance_server = Optional(Function({ SendIndexRequest, Function({ List(String) }, {}) }, { IndexMaintenanceServer })), library = c_sqlite.Library, now_ms = Function({}, { Number }), wait_for_requests = Function({ Number }, { Optional(List(String)) }), send_encoded_response = Function({ String }, {}), delete_file = Function({ String }, {}), is_read_only = Boolean }
+--: is_data_type(IndexProcessOptions)
 -- true_counts_by_name: For each requested name, the number of items that have a true boolean property with this name.
 --: IndexedItemCounts = { item_count = Number, unread_text_count = Number, failed_text_count = Number, true_counts_by_name = Map(String, Number) }
 -- send_request(request_texts, is_urgent, callback): is_urgent requests are sent before others that are waiting. If the process was
@@ -414,4 +429,5 @@ function M.create_index_file_client(send_request, path, send_search_request, set
 		end }
 end
 
+M.IndexMaintenanceServer = IndexMaintenanceServer
 return M

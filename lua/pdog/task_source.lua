@@ -13,6 +13,7 @@ local texts = require("unicode.text_operations")
 
 --: local Folder = note_files.Folder
 --: Options = { id = String, label = String, scope = List(String), folders = Function({}, { List(Folder) }), look = looking.Look, path_of = Function({ String }, { Optional(String) }), read = notes_source.Read, open = Function({ String, String }, {}), tasks_of = note_files.TasksOf }
+--: is_data_type(Options)
 
 local MOST_NOTES, MOST = 30, 20
 

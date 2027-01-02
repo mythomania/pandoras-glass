@@ -8,9 +8,17 @@ local page_descriptions = require("ui.page_description")
 --:   notification_window_top_px = Number, notification_window_width_px = Number, notification_window_height_px = Number,
 --:   on_notification_window_dismissed = Function({}, {}),
 --: }
+--: is_data_type(NotificationWindowDescription)
 -- move_notification_window(top_px): Does nothing if the desktop decides where the window is.
---: NotificationWindow = { move_notification_window = Function({ Number }, {}), close_notification_window = Function({}, {}) }
+local NotificationWindow = {} --: is_interface(NotificationWindow)
+function NotificationWindow.move_notification_window(notification_window_top_px)
+	--: is(notification_window_top_px, Number)
+	--: returns()
+end
+function NotificationWindow.close_notification_window()
+	--: returns()
+end
 -- Returns nil and the reason if the window can't be opened.
 --: CreateNotificationWindow = Function({ NotificationWindowDescription }, { NotificationWindow, Nil }, { Nil, String })
 
-return {}
+return { NotificationWindow = NotificationWindow }

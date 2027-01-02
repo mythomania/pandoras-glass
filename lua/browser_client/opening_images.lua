@@ -33,6 +33,7 @@ local way = require("pdog.viewer")
 --: extends(turned.ImageRectangle, picture_edits.Area)
 --: extends(turned.BlockGridAxis, planes.GridLines)
 --: Options = { browser = browsers.Window, all = pictures.Pictures, bytes = asking.Bytes, picture_at = Function({ String, Number, Number }, { pixel_images.PixelImage }), file_of = Function({ Thing }, { File }), edits = Optional(Function({ Function({ PictureEdits }, {}) }, {})), folder_at = Function({ String, Function({ Optional(folders.Folder), String }, {}) }, {}), side = carried.Endpoint }
+--: is_data_type(Options)
 
 -- Enough to see whether something is transparent in a thumbnail (pixels).
 local SIDE = 32

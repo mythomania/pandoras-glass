@@ -1,5 +1,5 @@
 -- Finds which of many sets of conditions match an item, without checking all of them. Used for rules about appearance, sounds and
--- notifications. See docs/finding.md, "Which conditions fit".
+-- notifications.
 --
 -- Each set is indexed under one of its conditions, or under each part of an "any of". Sets that can't be indexed are checked for every
 -- item: those with only "not" conditions or empty texts, and empty sets.

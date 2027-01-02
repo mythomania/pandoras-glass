@@ -38,6 +38,7 @@ local EXACT_DIFFERENCE_OPTIONS = { ignores_space = false } --: is(EXACT_DIFFEREN
 --:   is_editable = Optional(Boolean), now_ms = Function({}, { Number }),
 --:   on_text_changed = Optional(Function({ Function({}, { String }) }, {})),
 --: }
+--: is_data_type(TextFieldOptions)
 
 -- line_comment_marker: what starts a line comment. block_comment_markers: the start and end of block comments, as in writing.languages.
 -- block_words: as in text.line_edits.

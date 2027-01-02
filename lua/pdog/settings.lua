@@ -34,6 +34,7 @@ local M = {}
 --: Fields = Map(String, Json)
 --: Take = Function({ declared_settings.Settings }, { List(String) })
 --: Options = { description = descriptions.Description, read = Function({}, { Optional(String) }), write = Function({ String, Function({ Boolean, String }, {}) }, {}), problem = Function({}, { Optional(String) }), told = Function({ String }, {}), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Options)
 --: Settings = { now = Function({}, { declared_settings.Settings }), follow = Function({ Take }, { Function({}, {}) }), fields = Function({}, { Fields }), is_readable = Function({}, { Boolean }), change = Function({ List(declared.Change) }, { Optional(String) }), again = Function({}, {}), applied = way.Applied, flush = Function({}, {}), out = Function({}, { Optional(Json) }), restore = Function({ Json }, {}), changed = Function({ Function({}, {}) }, {}) }
 -- added: the value is what was there with these at the end, so the list keeps its comments.
 --: Change = { names = List(String), value = Optional(Json), added = Optional(List(Json)) }

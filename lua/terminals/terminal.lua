@@ -95,11 +95,90 @@ local results = require("results")
 --: Happening = OneOf(Seen, Rang, Notified, CommandEnded, WantsToCopy)
 --: Typed = { text = results.Confidential(String) }
 --: Paste = { text = results.Content(String), may_run_lines = Boolean }
---: History = { list_lines = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Line)) }, { Running })), forget = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
---: Terminal = { name = String, is_same_as = Function({ Terminal }, { Boolean }), follow = results.ReadOnly(Function({ results.EventListener(Happening) }, { Running })), read_screen = results.ReadOnly(Function({ results.ResultCallback(Screen) }, { Running })), type_text = Function({ Typed, results.ResultCallback(Nothing) }, { Running }), press = Function({ Press, results.ResultCallback(Nothing) }, { Running }), paste = Function({ Paste, results.ResultCallback(Nothing) }, { Running }), tell_focus = Optional(results.Idempotent(Function({ Focus, results.ResultCallback(Nothing) }, { Running }))), point = Optional(Function({ Point, results.ResultCallback(Nothing) }, { Running })), resize = Optional(results.Idempotent(Function({ Size, results.ResultCallback(Nothing) }, { Running }))), rename = Optional(results.Idempotent(Function({ String, results.ResultCallback(Nothing) }, { Running }))), ask_to_end = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), kill_process = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), history = Optional(History) }
+local History = {} --: is_interface(History)
+function History.list_lines(on_history_list_lines_result)
+	--: is(on_history_list_lines_result, results.ResultCallback(results.ListPage(Line)))
+	--: returns(Running)
+end
+History.forget = {} --: is_interface_field(History.forget, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+local Terminal = {} --: is_interface(Terminal)
+Terminal.name = {} --: is_interface_field(Terminal.name, String)
+function Terminal.is_same_as(other_terminal)
+	--: is(other_terminal, Terminal)
+	--: returns(Boolean)
+end
+function Terminal.follow(terminal_follow_event_listener)
+	--: is(terminal_follow_event_listener, results.EventListener(Happening))
+	--: returns(Running)
+end
+function Terminal.read_screen(on_terminal_read_screen_result)
+	--: is(on_terminal_read_screen_result, results.ResultCallback(Screen))
+	--: returns(Running)
+end
+function Terminal.type_text(typed_terminal_input, on_terminal_type_text_result)
+	--: is(typed_terminal_input, Typed)
+	--: is(on_terminal_type_text_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Terminal.press(terminal_key_press, on_terminal_press_result)
+	--: is(terminal_key_press, Press)
+	--: is(on_terminal_press_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Terminal.paste(terminal_paste, on_terminal_paste_result)
+	--: is(terminal_paste, Paste)
+	--: is(on_terminal_paste_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+Terminal.tell_focus = {} --: is_interface_field(Terminal.tell_focus, Optional(Function({ Focus, results.ResultCallback(Nothing) }, { Running })))
+Terminal.point = {} --: is_interface_field(Terminal.point, Optional(Function({ Point, results.ResultCallback(Nothing) }, { Running })))
+Terminal.resize = {} --: is_interface_field(Terminal.resize, Optional(Function({ Size, results.ResultCallback(Nothing) }, { Running })))
+Terminal.rename = {} --: is_interface_field(Terminal.rename, Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })))
+function Terminal.ask_to_end(on_terminal_ask_to_end_result)
+	--: is(on_terminal_ask_to_end_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Terminal.kill_process(on_terminal_kill_process_result)
+	--: is(on_terminal_kill_process_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Terminal.remove(on_terminal_remove_result)
+	--: is(on_terminal_remove_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+Terminal.history = {} --: is_interface_field(Terminal.history, Optional(History))
 --: Variable = { name = String, value = results.Confidential(String) }
 --: UnclearCode = { exit_code = Number, why = String }
 --: NewTerminal = { name = String, program_and_arguments = List(String), directory = String, environment = List(Variable), size = Size, unclear_codes = List(UnclearCode) }
---: Terminals = { list = results.ReadOnly(Function({ results.ResultCallback(List(Terminal)) }, { Running })), start = Function({ NewTerminal, results.ResultCallback(Terminal) }, { Running }), follow_list = results.ReadOnly(Function({ results.EventListener(List(Terminal)) }, { Running })) }
+local Terminals = {} --: is_interface(Terminals)
+function Terminals.list(on_terminals_list_result)
+	--: is(on_terminals_list_result, results.ResultCallback(List(Terminal)))
+	--: returns(Running)
+end
+function Terminals.start(new_terminal, on_terminals_start_result)
+	--: is(new_terminal, NewTerminal)
+	--: is(on_terminals_start_result, results.ResultCallback(Terminal))
+	--: returns(Running)
+end
+function Terminals.follow_list(terminals_follow_list_event_listener)
+	--: is(terminals_follow_list_event_listener, results.EventListener(List(Terminal)))
+	--: returns(Running)
+end
 
-return {}
+local terminal_interface_function_effects = {
+	[History.list_lines] = { changes_nothing_observable = true },
+	[History.forget] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Terminal.follow] = { changes_nothing_observable = true },
+	[Terminal.read_screen] = { changes_nothing_observable = true },
+	[Terminal.tell_focus] = { is_safe_to_repeat = true },
+	[Terminal.resize] = { is_safe_to_repeat = true },
+	[Terminal.rename] = { is_safe_to_repeat = true },
+	[Terminal.ask_to_end] = { is_safe_to_repeat = true },
+	[Terminal.kill_process] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Terminal.remove] = { is_safe_to_repeat = true, destroys_irrecoverably = true },
+	[Terminals.list] = { changes_nothing_observable = true },
+	[Terminals.follow_list] = { changes_nothing_observable = true },
+}
+--: is(terminal_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { History = History, Terminal = Terminal, Terminals = Terminals, terminal_interface_function_effects = terminal_interface_function_effects }

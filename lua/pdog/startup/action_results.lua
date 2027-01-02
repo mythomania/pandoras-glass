@@ -32,6 +32,7 @@ local asking = require("pdog.external_questions")
 --:   leave_result = Function({ String, String }, {}),
 --:   is_untaken = Function({ String }, { Boolean }),
 --: }
+--: is_data_type(Options)
 --: Answers = { expect = Function({ String }, { asking.Asker }), stop = Function({}, {}) }
 --: One = {
 --:   result = Optional(String),

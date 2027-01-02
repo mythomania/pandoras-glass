@@ -10,6 +10,7 @@ local M = {}
 -- token: The token of the ChangeSet that the source returned then.
 -- list_stamps(keys, callback): Calls back with the stamp that each item had then, "" for items that are new.
 --: PreviousState = { token = String, list_stamps = Function({ List(String), results.ResultCallback(List(String)) }, { results.Operation }) }
+--: is_data_type(PreviousState)
 --: StampedKey = { key = String, stamp = String }
 -- stamp: If it's "", the item is reported again the next time. item: nil if it doesn't have the requested type.
 --: function ChangedItem(T) return { key = String, stamp = String, item = Optional(T) } end

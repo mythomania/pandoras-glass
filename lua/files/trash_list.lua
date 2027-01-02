@@ -16,6 +16,7 @@ local trashes = require("files.trash")
 --:   get_folder = Function({ String }, { folder.Folder }),
 --:   event_loop = results.EventLoop,
 --: }
+--: is_data_type(Options)
 -- version_tag: Changes whenever the row does.
 --: ListedRow = {
 --:   row = Row,

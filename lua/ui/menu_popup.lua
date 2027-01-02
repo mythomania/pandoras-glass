@@ -23,6 +23,7 @@ local MEASURING_SIZE_PX = 4000
 --:   window = windows.Window, user_preferences = elements.UserPreferences, now_ms = Function({}, { Number }), style_sheet = style_sheets.StyleSheet, accessible_name = String,
 --:   list_items = Function({}, { List(page_description.MenuItem) }), anchor_rect = popups.DeviceRect,
 --: }
+--: is_data_type(MenuPopupOptions)
 
 local MenuPopup = {}
 MenuPopup.__index = MenuPopup

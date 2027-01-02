@@ -2,7 +2,7 @@
 -- comes from here, because a broken file can have taken over this process.
 --
 -- All pixels are as stored: not rotated, and with the colors of the file, not premultiplied. The image reader does the rest, because Lua
--- is slow in the sandbox (docs/media.md, "Pictures").
+-- is slow in the sandbox (docs/media.md, "Images").
 --
 -- Requests are texts with numbers. Results are written to the shared memory:
 --

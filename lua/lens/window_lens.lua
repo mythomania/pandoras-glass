@@ -13,6 +13,7 @@ local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local RADIUS, MOST = 110, 0.35
 
 --: Tool = { id = String, run = Function({ shows.WindowContext }, {}) }
+--: is_data_type(Tool)
 -- Which lens a window has.
 local open_in = weak_map()
 --: is(open_in, Map(shows.WindowContext, lenses.LensType))

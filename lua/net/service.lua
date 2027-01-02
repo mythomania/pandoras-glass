@@ -36,8 +36,10 @@ local M = {}
 -- on_partial_result(value): Called with each part of the result as it arrives, if the operation has partial results.
 -- on_progress(completed_count, total_count): total_count is nil if unknown. The unit depends on the service, usually bytes.
 --: ProgressHandlers = { on_partial_result = Optional(Function({ Json }, {})), on_progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: is_data_type(ProgressHandlers)
 -- on_ended(outcome): Called exactly once, and never before call() has returned.
 --: CallHandlers = { on_ended = Function({ CallOutcome }, {}), on_partial_result = Optional(Function({ Json }, {})), on_progress = Optional(Function({ Number, Optional(Number) }, {})) }
+--: is_data_type(CallHandlers)
 --: extends(CallHandlers, ProgressHandlers)
 -- "connected" and "disconnected" describe the connection itself, which is reopened automatically. reconnect_after_ms: The delay until then,
 -- or nil if unknown.
@@ -50,7 +52,14 @@ local M = {}
 -- call(operation_name, arguments, handlers): Returns at once. The results arrive through handlers, from the event loop.
 -- subscribe_to_events(callback): Returns a function that unsubscribes. nil if the service can't report events by itself.
 -- close(): Ends what the connection keeps open; no calls are possible afterwards. nil if it keeps nothing open.
---: Connection = { service_description = Service, call = Function({ String, Arguments, CallHandlers }, { results.Operation }), subscribe_to_events = Optional(Function({ Function({ ServiceEvent }, {}) }, { Function({}, {}) })), close = Optional(Function({}, {})) }
+local Connection = {} --: is_interface(Connection)
+Connection.service_description = {} --: is_interface_field(Connection.service_description, Service)
+function Connection.call(operation_name, operation_arguments, call_handlers)
+	--: is(operation_name, String); is(operation_arguments, Arguments); is(call_handlers, CallHandlers)
+	--: returns(results.Operation)
+end
+Connection.subscribe_to_events = {} --: is_interface_field(Connection.subscribe_to_events, Optional(Function({ Function({ ServiceEvent }, {}) }, { Function({}, {}) })))
+Connection.close = {} --: is_interface_field(Connection.close, Optional(Function({}, {})))
 
 -- Returns the operation with this name, or nil.
 function M.find_operation(service, name)
@@ -100,4 +109,5 @@ function M.create_restricted_connection(connection, operation_names)
 	}
 end
 
+M.Connection = Connection
 return M

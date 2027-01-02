@@ -11,8 +11,31 @@ local results = require("results")
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Hold = { let_go = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+local Hold = {} --: is_interface(Hold)
+function Hold.let_go(on_hold_let_go_result)
+	--: is(on_hold_let_go_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
 --: Happening = OneOf("goes to sleep", "woke up", "turns off")
---: Computer = { turn_off = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), restart = Function({ results.ResultCallback(Nothing) }, { Running }), sleep = Optional(Function({ results.ResultCallback(Nothing) }, { Running })), hibernate = Optional(Function({ results.ResultCallback(Nothing) }, { Running })), keep_awake = Optional(Function({ String, results.ResultCallback(Hold) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.EventListener(Happening) }, { Running }))) }
+local Computer = {} --: is_interface(Computer)
+function Computer.turn_off(on_computer_turn_off_result)
+	--: is(on_computer_turn_off_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Computer.restart(on_computer_restart_result)
+	--: is(on_computer_restart_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+Computer.sleep = {} --: is_interface_field(Computer.sleep, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Computer.hibernate = {} --: is_interface_field(Computer.hibernate, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
+Computer.keep_awake = {} --: is_interface_field(Computer.keep_awake, Optional(Function({ String, results.ResultCallback(Hold) }, { Running })))
+Computer.follow = {} --: is_interface_field(Computer.follow, Optional(Function({ results.EventListener(Happening) }, { Running })))
 
-return {}
+local power_control_interface_function_effects = {
+	[Hold.let_go] = { is_safe_to_repeat = true },
+	[Computer.turn_off] = { is_safe_to_repeat = true },
+	[Computer.follow] = { changes_nothing_observable = true },
+}
+--: is(power_control_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Hold = Hold, Computer = Computer, power_control_interface_function_effects = power_control_interface_function_effects }

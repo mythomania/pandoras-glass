@@ -13,14 +13,26 @@ local failures = require("failures")
 --: ExternalQuestionList = { question_list_version = Number, listed_external_questions = List(ListedExternalQuestion) }
 -- await_external_questions(known_version): Returns those that wait for the person, once the version isn't this one. nil: at once.
 -- open_external_question(id): Brings its window to the front.
---: ExternalQuestionSource = {
---:   await_external_questions = Function({ Optional(Number) }, { ExternalQuestionList, Nil }, { Nil, failures.AccessRevoked }),
---:   open_external_question = Function({ ExternalQuestionId }, { True, Nil }, { Nil, failures.AccessRevoked }),
---: }
+local ExternalQuestionSource = {} --: is_interface(ExternalQuestionSource)
+function ExternalQuestionSource.await_external_questions(known_question_list_version)
+	--: is(known_question_list_version, Optional(Number))
+	--: returns(ExternalQuestionList, Nil)
+	--: returns(Nil, failures.AccessRevoked)
+end
+function ExternalQuestionSource.open_external_question(external_question_id)
+	--: is(external_question_id, ExternalQuestionId)
+	--: returns(True, Nil)
+	--: returns(Nil, failures.AccessRevoked)
+end
 -- What the app hands out of its questions. list_open_external_questions(): Returns those that wait for the person.
---: ExternalQuestionAccess = {
---:   list_open_external_questions = Function({}, { List(ListedExternalQuestion) }), bring_external_question_to_front = Function({ ExternalQuestionId }, {}),
---: }
+local ExternalQuestionAccess = {} --: is_interface(ExternalQuestionAccess)
+function ExternalQuestionAccess.list_open_external_questions()
+	--: returns(List(ListedExternalQuestion))
+end
+function ExternalQuestionAccess.bring_external_question_to_front(external_question_id)
+	--: is(external_question_id, ExternalQuestionId)
+	--: returns()
+end
 -- What a constructor needs to be given to follow these questions.
 --: ExternalQuestionSourceDependency = { external_question_source = ExternalQuestionSource }
 

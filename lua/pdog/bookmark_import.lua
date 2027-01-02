@@ -27,13 +27,17 @@ local M = {}
 --:   name = String,
 --:   reads = String,
 --: }
---: Browser = {
---:   id = String,
---:   label = String,
---:   looked_in = String,
---:   profiles = Function({}, { List(Profile) }),
---:   read = Function({ Profile, results.ResultCallback(List(sources.Bookmark)) }, { results.Operation }),
---: }
+local Browser = {} --: is_interface(Browser)
+Browser.id = {} --: is_interface_field(Browser.id, String)
+Browser.label = {} --: is_interface_field(Browser.label, String)
+Browser.looked_in = {} --: is_interface_field(Browser.looked_in, String)
+function Browser.profiles()
+	--: returns(List(Profile))
+end
+function Browser.read(browser_profile, on_bookmarks_read)
+	--: is(browser_profile, Profile); is(on_bookmarks_read, results.ResultCallback(List(sources.Bookmark)))
+	--: returns(results.Operation)
+end
 --: Options = {
 --:   importing = importing.Importing,
 --:   browsers = List(Browser),
@@ -41,6 +45,7 @@ local M = {}
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
 --:   shown = Function({ String }, { String }),
 --: }
+--: is_data_type(Options)
 --: BookmarkImport = { actions_of = Function({ List(Thing), doing.Done }, { List(invoking.Action) }) }
 
 local function counted(count)

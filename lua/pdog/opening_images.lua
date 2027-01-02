@@ -31,6 +31,7 @@ local way = require("pdog.viewer")
 
 --: Shared = { changes = changes.ChangeLog, users = Number, own = Optional(filled.BackgroundImage), why = Optional(String), stop = Function({}, {}) }
 --: Options = { unreadable = Function({ String }, {}), memory = memories.Memory, home = String, open = Function({ sources.MediaSource, pictures.ImageOpenedCallback }, { pictures.Request }), read = Function({ sources.MediaSource, pictures.ImageReadOptions, pictures.ImageReadCallback }, { pictures.Request }), png = png_encoders.PngEncoder, reading = readings.MetadataReader, cropping = crop_files.ImageCropper, pixels = Function({ List(boards.Item), turned.ImageRectangle, Number }, { memories.UInt32s }) }
+--: is_data_type(Options)
 --: extends(turned.BlockGridAxis, planes.GridLines)
 --: extends(larges.LargeImageView, shown.LargeImage)
 --: extends(pictures.OpenImage, filled.BackgroundImageSource)

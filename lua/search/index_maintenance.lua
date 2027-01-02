@@ -1,6 +1,5 @@
 -- Keeps indexes up to date in the process that writes them (search.index_process). Listing a source, reading its texts and indexing them
--- can use the processor for minutes, which would block the user interface in the program's own process. See docs/finding.md, "Where an
--- index is kept up to date".
+-- can use the processor for minutes, which would block the user interface in the program's own process. See docs/finding.md, "Indexed folders".
 --
 -- The program sends requests with IndexFileClient.request_maintenance. When the state of an index changes, it receives a message, at most
 -- every MIN_NOTIFICATION_INTERVAL_MS. If the process ends, the client starts maintenance again. It then begins with a new pass, so changes
@@ -17,18 +16,43 @@ local M = {}
 -- The functions of the IndexedSource (search.indexed_source) that does the indexing.
 -- get_source_revision(): Returns a text that changes when the client's part of the source has to know about something, see
 --   on_source_revision_changed.
---: IndexMaintainer = { get_index_state_with_data_losses = Function({}, { indexed_source.IndexStateWithDataLosses }), list_pending_keys = Function({}, { List(String) }), queue_keys = Function({ List(String) }, {}), refresh = Function({ results.ResultCallback(NoValue) }, { Operation }), set_indexing_paused = Function({ Boolean }, {}),
---:     close = Function({}, {}), get_source_revision = Function({}, { String }) }
+local IndexMaintainer = {} --: is_interface(IndexMaintainer)
+function IndexMaintainer.get_index_state_with_data_losses()
+	--: returns(indexed_source.IndexStateWithDataLosses)
+end
+function IndexMaintainer.list_pending_keys()
+	--: returns(List(String))
+end
+function IndexMaintainer.queue_keys(item_keys)
+	--: is(item_keys, List(String))
+	--: returns()
+end
+function IndexMaintainer.refresh(on_refreshed)
+	--: is(on_refreshed, results.ResultCallback(NoValue))
+	--: returns(Operation)
+end
+function IndexMaintainer.set_indexing_paused(is_paused)
+	--: is(is_paused, Boolean)
+	--: returns()
+end
+function IndexMaintainer.close()
+	--: returns()
+end
+function IndexMaintainer.get_source_revision()
+	--: returns(String)
+end
 -- create_index_maintainer(index_file, arguments, on_state_changed): Returns nil and an error message if it can't be indexed. arguments: The
 --   index_maintainer_arguments of the client.
 --: CreateIndexMaintainer = Function({ index_process.IndexFileClient, List(String), Function({}, {}) }, { Optional(IndexMaintainer), Optional(String) })
 --: IndexMaintenanceServerOptions = { create_index_maintainer = CreateIndexMaintainer, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(IndexMaintenanceServerOptions)
 -- requested_refresh_count: The number of refreshes that the program has requested, which is also the number of the last one.
 --   finished_refresh_count: The number of the last finished one. refresh_error_message: Why that one failed, or "".
 --: MaintainedIndex = { maintainer = IndexMaintainer, encoded_arguments = String, requested_refresh_count = Number, finished_refresh_count = Number, refresh_error_message = String, is_notification_scheduled = Boolean, send_state = Function({}, {}) }
 -- on_source_revision_changed(): Called when get_source_revision of the IndexMaintainer returns another value. log(line): The line never has
 --   any content of items.
 --: IndexMaintenanceClientOptions = { event_loop = indexed_source.EventLoopWithUnixTime, index_file = index_process.IndexFileClient, index_maintainer_arguments = List(String), on_state_changed = Function({}, {}), log = Function({ String }, {}), on_source_revision_changed = Function({}, {}) }
+--: is_data_type(IndexMaintenanceClientOptions)
 -- refresh_number: nil until the process has accepted the request.
 --: PendingRefresh = { callback = results.ResultCallback(NoValue), refresh_number = Optional(Number), has_called_back = Boolean }
 
@@ -277,4 +301,5 @@ function M.create_client(options)
 	end }
 end
 
+M.IndexMaintainer = IndexMaintainer
 return M

@@ -8,6 +8,16 @@
 local plans = require("change_plans.change_plan")
 local results = require("results")
 
---: Declared = { plan = Function({ results.ResultCallback(plans.ChangePlan) }, { results.Operation }), list_earlier = Optional(results.ReadOnly(Function({ results.ResultCallback(List(plans.RestorableState)) }, { results.Operation }))) }
+local Declared = {} --: is_interface(Declared)
+function Declared.plan(on_declared_plan_result)
+	--: is(on_declared_plan_result, results.ResultCallback(plans.ChangePlan))
+	--: returns(results.Operation)
+end
+Declared.list_earlier = {} --: is_interface_field(Declared.list_earlier, Optional(Function({ results.ResultCallback(List(plans.RestorableState)) }, { results.Operation })))
 
-return {}
+local declared_interface_function_effects = {
+	[Declared.list_earlier] = { changes_nothing_observable = true },
+}
+--: is(declared_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Declared = Declared, declared_interface_function_effects = declared_interface_function_effects }

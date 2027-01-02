@@ -17,6 +17,7 @@ local M = {}
 -- For a field type that RFC 4251 doesn't have. decode(bytes, position): Returns the value, or nil if bytes is too short, and the next
 -- position.
 --: PacketFieldCodec = { service_type = types.DataType, encode = Function({ Json }, { String }), decode = Function({ String, Number }, { Optional(Json), Number }) }
+--: is_data_type(PacketFieldCodec)
 --: PacketFieldCodecs = Map(String, PacketFieldCodec)
 
 local NONE = {}

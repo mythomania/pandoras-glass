@@ -394,4 +394,4 @@ function CHECKS.what_needs_no_painter(world, painter)
 	end
 end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.rendering_observer").StepRenderer), CHECKS)
+return neighbors.each(support, IMPLS, CHECKS)

@@ -18,8 +18,10 @@ local zones = require("times.time_zones")
 local M = {}
 
 --: TaskListDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random_bytes = Function({ Number }, { String }) }
+--: is_data_type(TaskListDependencies)
 --: extends(TaskListDependencies, results.EventLoop)
 --: Options = { dependencies = TaskListDependencies, cards = card.Cards, format = content_lines.ContentLineFormat, zones_of = fields.ZonesOf, local_time_zone = zones.TimeZone, name = String, poll_ms = Number }
+--: is_data_type(Options)
 --: local Component = schema.Fields
 --: local Running = results.Operation
 --: local Task = tasks.Task

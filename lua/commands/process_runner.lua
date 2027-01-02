@@ -38,6 +38,7 @@ local argument_list = require("commands.argument_list")
 --: ProcessResult = { process_exit_code = Optional(Number), termination_signal = Optional(Number), was_stopped = Boolean, has_exceeded_time_limit = Boolean, duration_ms = Number, file_changes = Optional(FileChanges) }
 -- Without on_output or on_stderr, that output is discarded.
 --: ProcessListener = { on_output = Optional(Function({ String }, {})), on_stderr = Optional(Function({ String }, {})), on_exit = Function({ ProcessResult }, {}) }
+--: is_data_type(ProcessListener)
 --: RunningProcess = { write = Method({ String }, {}), finish_input = Method({}, {}), get_buffered_byte_count = Method({}, { Number }), pause_reading = Method({}, {}), resume_reading = Method({}, {}), stop = Method({}, {}) }
 --: Program = { path = String, name = String, is_sandboxed = Boolean, run = Method({ argument_list.Call, RunOptions, ProcessListener }, { Optional(RunningProcess), Optional(String), Optional(StartErrorCode) }) }
 --: ProgramOpener = { create_path_capability = Function({ String, path_capabilities.Access }, { PathCapability }), open = Function({ String }, { Optional(Program), Optional(String), Optional(StartErrorCode) }) }

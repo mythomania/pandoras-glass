@@ -1,5 +1,5 @@
 -- The installed software of this computer from all of its sources, as a list (search.item_list): a row for each program or package, also where several sources or a
--- desktop entry know the same one. docs/software.md says how they are joined.
+-- desktop entry know the same one. The rules for joining them are at the top of installed_software.lua.
 --
 --   Listing: as search.item_list's, of these rows. Nothing is told between two listings: what is installed is read when it's listed
 --   Row: key, name, properties: as search.item_list's. name: what the desktop's menu calls it, where it has one entry there, and the package's name otherwise
@@ -29,10 +29,23 @@ local results = require("results")
 --:   changed_rows = List(Row),
 --:   removed_keys = List(String),
 --: }
---: Listing = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
---:   find_row_by_key = results.ReadOnly(Function({ results.Key(String), results.ResultCallback(Optional(Row)) }, { Running })),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(Changes) }, { Running }))),
---: }
+local Listing = {} --: is_interface(Listing)
+function Listing.list(on_software_listing_list_result)
+	--: is(on_software_listing_list_result, results.ResultCallback(results.ListPage(Row)))
+	--: returns(Running)
+end
+function Listing.find_row_by_key(software_row_key, on_software_listing_find_row_by_key_result)
+	--: is(software_row_key, results.Key(String))
+	--: is(on_software_listing_find_row_by_key_result, results.ResultCallback(Optional(Row)))
+	--: returns(Running)
+end
+Listing.subscribe_to_changes = {} --: is_interface_field(Listing.subscribe_to_changes, Optional(Function({ results.EventListener(Changes) }, { Running })))
 
-return {}
+local software_rows_interface_function_effects = {
+	[Listing.list] = { changes_nothing_observable = true },
+	[Listing.find_row_by_key] = { changes_nothing_observable = true },
+	[Listing.subscribe_to_changes] = { changes_nothing_observable = true },
+}
+--: is(software_rows_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { Listing = Listing, software_rows_interface_function_effects = software_rows_interface_function_effects }

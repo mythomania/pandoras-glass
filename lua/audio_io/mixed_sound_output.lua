@@ -22,6 +22,7 @@ local floor, min, max = math.floor, math.min, math.max
 -- max_delay_ms: how much to buffer. A larger buffer bridges longer delays of this program: 100 has no gaps with delays of 36 ms (docs/media.md, "Sound output"). But a sound that starts while others play is heard that much later, and more than 50
 -- is too late for feedback to a key.
 --: Options = { playback_device = pcm_stream.PlaybackDevice, event_loop = results.EventLoop, memory = memories.Memory, log = Function({ String }, {}), channels = Number, max_delay_ms = Number }
+--: is_data_type(Options)
 
 -- FAST_UPDATE_INTERVAL_MS: while the samples of a sound aren't ready.
 local RETRY_MS, UPDATE_INTERVAL_MS, FAST_UPDATE_INTERVAL_MS, IDLE_MS = 1000, 50, 10, 2000

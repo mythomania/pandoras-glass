@@ -43,6 +43,7 @@ local M = {}
 --: FindStyleSheet = Function({ String, String }, { Optional(String) })
 -- additional_sheets: CSS that comes before the page's own style sheets.
 --: Options = { additional_sheets = Optional(List(String)), find_style_sheet = Optional(FindStyleSheet) }
+--: is_data_type(Options)
 -- order: among declarations with the same priority, the one with the highest order wins.
 --: MatchedDeclaration = { priority = Number, order = Number, declaration = ParsedDeclaration, match_result = selectors.MatchResult, unknown_condition = String }
 

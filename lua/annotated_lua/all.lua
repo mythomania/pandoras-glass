@@ -15,14 +15,19 @@ local files = listed(programs.files, programs.root, function(path) return path:f
 local is_formatted = programs.run(programs.create_annotated_lua_command({ "format.lua", "--all", unpack(outside.arguments) }), { working_directory = programs.root, input = files }) == 0
 
 local jobs = {}
--- The last three guard conventions.lua, undeclared_functions.lua, and declared_interfaces.lua with object_creations.lua. The three before them guard the checker itself: programs that it once let through unsoundly or that it has to judge in a known way, and whether what it keeps
--- between runs, or other processes, change what it prints. After them, tests/planted_test.lua. lua/annotated_lua/tests/all.lua has the rest.
-for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(programs.find_environment_variable("CHECK_WORKERS")) or 1), "--all" }, { "check_names.lua" }, { "to_js.lua", "--page", "--check", "entry=lua/vscode_extension/extension.lua:activate" },
-	{ "tests/attack_test.lua" }, { "tests/known_test.lua" }, { "tests/kept_test.lua" }, { "tests/conventions_test.lua" }, { "tests/undeclared_functions_test.lua" }, { "tests/interfaces_test.lua" } }) do
+local function add_check_job(words)
 	jobs[#jobs + 1] = { name = words[1], command = programs.create_annotated_lua_command(words), options = { working_directory = programs.root, input = files, output = "text", stderr = "output" } }
 end
--- Fails if tests/all.lua, which takes minutes, hasn't passed with the current checker.
-jobs[#jobs + 1] = { name = "tests/tested_checker_digest.lua", command = programs.create_annotated_lua_command({ "tests/tested_checker_digest.lua" }), options = { input = "", output = "text", stderr = "output" } }
+add_check_job({ "check.lua", "--workers", ("%d"):format(tonumber(programs.find_environment_variable("CHECK_WORKERS")) or 1), "--all" })
+add_check_job({ "check_names.lua" })
+add_check_job({ "to_js.lua", "--page", "--check", "entry=lua/vscode_extension/extension.lua:activate" })
+-- The written test cases. Where a test also generates random programs, "1", "0" asks for none: those run only on GitHub (tests/all.lua).
+for name in ("runner facts rename change file_moves attack filled known signatures patterns messages document hostile growth syntax conventions undeclared_functions interfaces readonly readonly_growth"):gmatch("%S+") do
+	add_check_job({ "tests/" .. name .. "_test.lua" })
+end
+for name in ("kept readonly_kept library language_server formatting"):gmatch("%S+") do add_check_job({ "tests/" .. name .. "_test.lua", "1", "0" }) end
+add_check_job({ "tests/cache_test.lua" })
+add_check_job({ "tests/names_test.lua", programs.native_path_from_path(programs.root) })
 -- lua/pdog_tests/run.lua runs only those that a change can have affected. lua/pdog_tests/all.lua has those that are slow or need the development shell. They run on Linux only.
 if programs.os == "Linux" then
 	for _, name in ipairs(programs.list_names(programs.root .. "/lua/pdog_tests", "_test%.lua$")) do
@@ -50,11 +55,9 @@ local function count(folder)
 end
 count("")
 local is_complete = true
--- What tests/tested_checker_digest.lua printed. It is printed last, as it says what to do next.
-local tested_checker_message = ""
 local all_good = programs.run_all(jobs, 3, function(job, code, text)
 	text = text:gsub("\n+$", "")
-	if job.name == "tests/tested_checker_digest.lua" then tested_checker_message = text else outside.print(text) end
+	outside.print(text)
 	local counted = tonumber(text:match("%f[^\n%z]%a+: (%d+) files, "))
 	if wanted[job.name] and counted ~= wanted[job.name] then
 		is_complete = false
@@ -64,5 +67,4 @@ local all_good = programs.run_all(jobs, 3, function(job, code, text)
 end)
 -- Afterwards, as it takes what check.lua has kept.
 local has_noticed = programs.run(programs.create_annotated_lua_command({ "tests/planted_test.lua" }), { working_directory = programs.root, input = files }) == 0
-if tested_checker_message ~= "" then outside.print(tested_checker_message) end
 return all_good and is_formatted and is_complete and has_noticed

@@ -40,7 +40,29 @@ local seens = require("pdog.theme")
 --: local Entry = language.Entry
 --: extends(grid_shown.GridView, shown.DocumentView); extends(grid_shown.Colors, drawings.Colors)
 -- known: data.schemas'. path_of(at): the path of the file on disk, or nil. These change the settings: choose(path, address): selects a schema for a file; address nil: removes that selection. allow(host): allows downloads from there. is_chosen(path): whether one is selected. follow(f) -> stop: calls f() after the settings have changed.
---: Schemas = { known = schemas.Schemas, path_of = Function({ String }, { Optional(String) }), choose = Function({ String, Optional(String) }, { Optional(String) }), is_chosen = Function({ String }, { Boolean }), allow = Function({ Optional(String) }, { Optional(String) }), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
+local Schemas = {} --: is_interface(Schemas)
+Schemas.known = {} --: is_interface_field(Schemas.known, schemas.Schemas)
+function Schemas.path_of(file_address)
+	--: is(file_address, String)
+	--: returns(Optional(String))
+end
+function Schemas.choose(file_path, schema_address)
+	--: is(file_path, String); is(schema_address, Optional(String))
+	--: returns(Optional(String))
+end
+function Schemas.is_chosen(file_path)
+	--: is(file_path, String)
+	--: returns(Boolean)
+end
+function Schemas.allow(download_host)
+	--: is(download_host, Optional(String))
+	--: returns(Optional(String))
+end
+function Schemas.follow(on_schema_settings_changed)
+	--: is(on_schema_settings_changed, Function({}, {}))
+	--: returns(Function({}, {}))
+end
+
 -- The list that is shown as a table.
 --: Seen = { key = String, records = records.Records, grid = grids.Grid, shown = grid_shown.GridView, choosers = Function({}, { List(choosers.Chooser) }) }
 

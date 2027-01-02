@@ -36,6 +36,7 @@ Node.__index = Node
 --:   should_focus_first_element = Optional(Boolean), user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState, create_root_element = Function({ String }, { elements.Element }),
 --:   width = Number, height = Number, scale = Number,
 --: }
+--: is_data_type(ElementTreeOptions)
 
 --: NodesWithSamePath = { older_node = Node, newer_node = Node }
 -- The state that all nodes of a UI share.

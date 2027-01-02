@@ -19,6 +19,7 @@ local M = {}
 
 --: local Thing = thing.Resource
 --: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })), trashes = Optional(Function({ String }, { Boolean })) }
+--: is_data_type(Options)
 --: Drops = { set_dragged_items = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.DataOffer, Optional(Thing) }, { Optional(String) }), text = Function({ selections.DataOffer, Optional(Thing) }, { String }) }
 
 local SAID = { copy = "Copy to", move = "Move to", link = "Create link in" }

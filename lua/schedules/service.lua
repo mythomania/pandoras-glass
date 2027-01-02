@@ -20,8 +20,52 @@ local results = require("results")
 --: Uncounted = { discriminator = "nobody counts" }
 --: Failures = OneOf(Counted, Uncounted)
 --: ServiceState = { is_now = Phase, why = Optional(String), since_unix_seconds = Optional(Number), failures = Failures }
---: AtStart = { find_whether = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }
---: Service = { name = results.Key(String), about = Optional(String), find_state = results.ReadOnly(Function({ results.ResultCallback(ServiceState) }, { Running })), start = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), stop = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), restart = Function({ results.ResultCallback(Nothing) }, { Running }), at_start = Optional(AtStart), follow = Optional(results.ReadOnly(Function({ results.EventListener(ServiceState) }, { Running }))) }
---: Services = { list = results.ReadOnly(Function({ results.ResultCallback(List(Service)) }, { Running })) }
+local AtStart = {} --: is_interface(AtStart)
+function AtStart.find_whether(on_at_start_find_whether_result)
+	--: is(on_at_start_find_whether_result, results.ResultCallback(Boolean))
+	--: returns(Running)
+end
+function AtStart.change(should_start_with_system, on_at_start_change_result)
+	--: is(should_start_with_system, Boolean)
+	--: is(on_at_start_change_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+local Service = {} --: is_interface(Service)
+Service.name = {} --: is_interface_field(Service.name, results.Key(String))
+Service.about = {} --: is_interface_field(Service.about, Optional(String))
+function Service.find_state(on_service_find_state_result)
+	--: is(on_service_find_state_result, results.ResultCallback(ServiceState))
+	--: returns(Running)
+end
+function Service.start(on_service_start_result)
+	--: is(on_service_start_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Service.stop(on_service_stop_result)
+	--: is(on_service_stop_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+function Service.restart(on_service_restart_result)
+	--: is(on_service_restart_result, results.ResultCallback(Nothing))
+	--: returns(Running)
+end
+Service.at_start = {} --: is_interface_field(Service.at_start, Optional(AtStart))
+Service.follow = {} --: is_interface_field(Service.follow, Optional(Function({ results.EventListener(ServiceState) }, { Running })))
+local Services = {} --: is_interface(Services)
+function Services.list(on_services_list_result)
+	--: is(on_services_list_result, results.ResultCallback(List(Service)))
+	--: returns(Running)
+end
 
-return {}
+local service_interface_function_effects = {
+	[AtStart.find_whether] = { changes_nothing_observable = true },
+	[AtStart.change] = { is_safe_to_repeat = true },
+	[Service.find_state] = { changes_nothing_observable = true },
+	[Service.start] = { is_safe_to_repeat = true },
+	[Service.stop] = { is_safe_to_repeat = true },
+	[Service.follow] = { changes_nothing_observable = true },
+	[Services.list] = { changes_nothing_observable = true },
+}
+--: is(service_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { AtStart = AtStart, Service = Service, Services = Services, service_interface_function_effects = service_interface_function_effects }

@@ -42,6 +42,7 @@ local abs = math.abs
 --:   user_preferences = elements.UserPreferences, ui_state = persistent_state.UiState, get_colors = Function({}, { Colors }), accessible_name = String,
 --:   thumbnail_options = Optional(ThumbnailOptions), text_size_px = Optional(Number),
 --: }
+--: is_data_type(GridViewOptions)
 --: RegionContentKind = OneOf("names", "numbers", "corner", "cells")
 -- A part of the grid that is drawn at once: some of the columns and rows. content_x, content_y: the position of its content in the
 -- scrolling area, from the first column and from below the header.

@@ -18,6 +18,7 @@ local M = {}
 -- base: the digest of the content that the draft is based on
 --: Draft = { text = String, base = String }
 --: Options = { tools = results.EventLoop, look = file_at.Look, field = fields.Field }
+--: is_data_type(Options)
 --: Drafted = { look = file_at.Look, text = Function({}, { Optional(String) }), set = Function({ String, String }, { Function({}, {}) }), clear = Function({}, {}), compare = Function({ results.ResultCallback(String) }, { results.Operation }), rebase = Function({ results.ResultCallback(Boolean) }, { results.Operation }), out = Function({}, { Optional(json.Json) }), back = Function({ Optional(json.Json) }, {}) }
 
 local CHANGED = "another app changed the file"

@@ -39,6 +39,7 @@ local MIN_STROKE_LENGTH_PX, MENU_RADIUS_PX, SHOW_DELAY_MS = 16, 104, 333
 -- slot.
 --: ItemActionCallback = Function({ OneOf("run", "place"), String, Number }, {})
 --: MarkingMenuOptions = { user_preferences = elements.UserPreferences, get_colors = Function({}, { ControlColors }), now_ms = Function({}, { Number }), open_popup = OpenMenuPopup }
+--: is_data_type(MarkingMenuOptions)
 --: local Box = controls.Box
 --: OpenMenu = {
 --:   x = Number, y = Number, is_button_held = Boolean, items_by_slot = Map(Number, MarkingMenuItem), on_item_action = ItemActionCallback, active_slot = Optional(Number),

@@ -5,7 +5,15 @@ local memories = require("bind.memory")
 -- channels: 1, 2, 6 (front left, front right, front center, low-frequency, rear left, rear right) or 8 (and side left, side right).
 -- sample_count: samples per channel, nil if the sound has no end.
 -- read_samples(first_sample, sample_count): returns interleaved samples from -1 to 1, which are copied. Returns nil if they aren't ready. Then it is called again later.
---: Sound = { samples_per_second = Number, channels = Number, sample_count = Optional(Number), read_samples = Function({ Number, Number }, { Optional(memories.Floats) }) }
+local Sound = {} --: is_interface(Sound)
+Sound.samples_per_second = {} --: is_interface_field(Sound.samples_per_second, Number)
+Sound.channels = {} --: is_interface_field(Sound.channels, Number)
+Sound.sample_count = {} --: is_interface_field(Sound.sample_count, Optional(Number))
+function Sound.read_samples(first_sample_index, sample_count_to_read)
+	--: is(first_sample_index, Number)
+	--: is(sample_count_to_read, Number)
+	--: returns(Optional(memories.Floats))
+end
 -- volume: 0 to 1, 1 if it is nil. start_sample: 0 if it is nil.
 --: PlaybackOptions = { volume = Optional(Number), start_sample = Optional(Number) }
 -- get_position_samples(): which sample is heard now, with a fraction. The time continues without a sound server or device, so that video can follow it. When there is one again, the sound is heard from the position that it has reached.
@@ -23,5 +31,7 @@ local M = {}
 
 -- Feedback is best when it is heard 20 to 70 ms after the touch (Kaaresoja, Latency guidelines for touchscreen virtual button feedback, Glasgow 2016, https://theses.gla.ac.uk/7075). This leaves 20 ms for the way from the key to the app.
 M.MAX_FEEDBACK_LATENCY_MS = 50
+
+M.Sound = Sound
 
 return M

@@ -38,6 +38,7 @@ local M = {}
 --:   list_running_processes = Function({}, { List(Process) }),
 --:   settings_folders = List(String),
 --: }
+--: is_data_type(Options)
 --: Member = {
 --:   source = sources.Source,
 --:   package = sources.Package,

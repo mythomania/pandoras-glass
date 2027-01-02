@@ -9,9 +9,15 @@ local utf8 = require("unicode.utf8")
 -- The X locale data.
 -- locale_folder: Contains compose.dir, locale.alias and <locale>/Compose. Is %S in Compose files.
 -- read_locale_file: Takes paths relative to locale_folder.
---: LocaleDataSource = { locale_folder = String, read_locale_file = Function({ String }, { Optional(String) }) }
+local LocaleDataSource = {} --: is_interface(LocaleDataSource)
+LocaleDataSource.locale_folder = {} --: is_interface_field(LocaleDataSource.locale_folder, String)
+function LocaleDataSource.read_locale_file(relative_path)
+	--: is(relative_path, String)
+	--: returns(Optional(String))
+end
 -- locale_name: A POSIX locale name. home_folder: %H in Compose files.
 --: ComposeParseOptions = { locale_name = String, locale_data = Optional(LocaleDataSource), home_folder = Optional(String), read_file = Function({ String }, { Optional(String) }) }
+--: is_data_type(ComposeParseOptions)
 -- token_type: "keysym" (<name>), ":", "!", "~", "string", "ident", "include" or "error".
 --: ComposeToken = { token_type = String, token_text = String }
 -- What follows a keysym in a sequence: next_nodes by keysym, or the result if the sequence is complete.
@@ -591,5 +597,7 @@ function ComposeState:reset()
 	--: returns()
 	self.sequence_keysyms = {}
 end
+
+M.LocaleDataSource = LocaleDataSource
 
 return M

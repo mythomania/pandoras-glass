@@ -18,6 +18,28 @@ local mipmap_tiles = require("image.mipmap_tiles")
 -- read_small(file, callback): Reads the coarsest level, which is a single tile, for lists. The result is a JPEG, a PNG if the image has
 -- transparent pixels, or the file itself if that is hardly larger. Doesn't require read_info.
 -- read_tile(tile_request, callback): Reads one tile as a JPEG or a PNG.
---: ImageTileReader = { read_info = results.ImmutableResult(Function({ File, results.ResultCallback(TiledImageInfo) }, { Running })), read_small = results.ImmutableResult(Function({ File, results.ResultCallback(results.Content(String)) }, { Running })), read_tile = results.ImmutableResult(Function({ TileRequest, results.ResultCallback(results.Content(String)) }, { Running })) }
+local ImageTileReader = {} --: is_interface(ImageTileReader)
+function ImageTileReader.read_info(tiled_image_file, on_image_tile_reader_read_info_result)
+	--: is(tiled_image_file, File)
+	--: is(on_image_tile_reader_read_info_result, results.ResultCallback(TiledImageInfo))
+	--: returns(Running)
+end
+function ImageTileReader.read_small(tiled_image_file, on_image_tile_reader_read_small_result)
+	--: is(tiled_image_file, File)
+	--: is(on_image_tile_reader_read_small_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
+function ImageTileReader.read_tile(image_tile_request, on_image_tile_reader_read_tile_result)
+	--: is(image_tile_request, TileRequest)
+	--: is(on_image_tile_reader_read_tile_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
 
-return {}
+local tiles_interface_function_effects = {
+	[ImageTileReader.read_info] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[ImageTileReader.read_small] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[ImageTileReader.read_tile] = { changes_nothing_observable = true, always_returns_same_result = true },
+}
+--: is(tiles_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { ImageTileReader = ImageTileReader, tiles_interface_function_effects = tiles_interface_function_effects }

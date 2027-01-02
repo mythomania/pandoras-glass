@@ -16,6 +16,7 @@ local services = require("dbus.service")
 --:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   now_ms = Function({}, { Number }),
 --: }
+--: is_data_type(KwinScriptDependencies)
 --: PendingScript = { path = String, script_callback = Function({ Optional(String), Optional(String) }, {}), time_out = Function({}, {}) }
 
 -- KWin responds within a few ms. Until this time is over, a window waits for its position.

@@ -25,10 +25,17 @@ local M = {}
 -- open: nil if images can't be decoded. Then metadata in the pixels isn't found.
 -- flattened_image_reader: nil to not read what files of drawing programs say about themselves.
 --: ImageMetadataReaderOptions = { memory = memories.Memory, open = Optional(Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request })), create_png_chunk = Function({ String, String }, { String }), flattened_image_reader = Optional(flattened_reading.FlattenedImageReader) }
+--: is_data_type(ImageMetadataReaderOptions)
 -- property_reader: Provides the properties by which images can be found. Never decodes an image, so metadata hidden in the pixels isn't
 -- included. Only reads the parts of the file that contain metadata.
 -- read_metadata(bytes, callback): Only decodes the image if it can have metadata in its pixels.
---: MetadataReader = { property_reader = file_finding.PropertyReader, read_metadata = Function({ String, Function({ ImageMetadata }, {}) }, {}) }
+local MetadataReader = {} --: is_interface(MetadataReader)
+MetadataReader.property_reader = {} --: is_interface_field(MetadataReader.property_reader, file_finding.PropertyReader)
+function MetadataReader.read_metadata(image_file_bytes, on_metadata_read)
+	--: is(image_file_bytes, String)
+	--: is(on_metadata_read, Function({ ImageMetadata }, {}))
+	--: returns()
+end
 
 -- Change this whenever property_reader returns different properties for the same file.
 local VERSION = "image metadata 4"
@@ -136,5 +143,7 @@ function M.create_metadata_reader(options)
 	local metadata_reader = { read_metadata = read_metadata, property_reader = { reader_version = VERSION, read_properties = read_properties } } --: is(metadata_reader, MetadataReader)
 	return metadata_reader
 end
+
+M.MetadataReader = MetadataReader
 
 return M

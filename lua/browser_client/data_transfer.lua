@@ -15,6 +15,7 @@ local M = {}
 --: local Given = selections.DataOffer
 --: Listed = Function({ Optional(List(Came)), String }, {})
 --: Came = { name = String, file = Optional(browsers.File), list = Optional(Function({ Listed }, {})), is_bare = Boolean }
+--: is_data_type(Came)
 
 local FILES = "Files"
 -- What was made when it was pasted, and is no file, is this new at most.

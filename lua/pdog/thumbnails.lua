@@ -23,9 +23,19 @@ local thing = require("pdog.resource")
 local way = require("pdog.viewer")
 
 --: local Json = json.Json
---: Kept = { around = Function({ String, Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }, { Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }), forget = Function({ List(String) }, {}) }
+local Kept = {} --: is_interface(Kept)
+function Kept.around(file_address, create_thumbnail)
+	--: is(file_address, String); is(create_thumbnail, Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}))
+	--: returns(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}))
+end
+function Kept.forget(deleted_file_paths)
+	--: is(deleted_file_paths, List(String))
+	--: returns()
+end
+
 --: Options = { disk_cache = Optional(Kept), glance = Optional(Function({ String, Number, Function({ Optional(listed.Glance) }, {}) }, {})), resource_client = reaching.ResourceClient, types = described.TypeDescriptions, viewers = List(way.Viewer), get_max_size_px = Function({}, { Number }), most_bytes = Number, target_of = Function({ String }, { String }),
 --:     get_preview_settings_key = Function({ thing.Resource }, { String }), follow_look = Function({ Function({}, {}) }, { Function({}, {}) }) }
+--: is_data_type(Options)
 -- looked(one): the settings that its preview depends on, as a text; "" for none. follow_look(hear): hear() when settings changed.
 --: One = { at = String, small = Optional(way.Thumbnail), number = Number, ask = Optional(Function({}, {})) }
 --: Smalls = { forget = Function({ List(String) }, {}), of_bytes = Function({ String, String, String, Function({ Optional(way.Thumbnail) }, {}) }, {}), find_thumbnail = Function({ thing.Resource }, { Optional(way.Thumbnail) }), find_thumbnail_by_address = Function({ String }, { Optional(way.Thumbnail) }), refresh_thumbnails = Function({ List(thing.Resource) }, {}), again_where = Function({ Function({ String }, { Boolean }) }, {}) }

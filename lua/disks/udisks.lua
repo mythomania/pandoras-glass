@@ -41,6 +41,7 @@ local variant_values = require("dbus.variant_values")
 --:   open_image_file = Optional(Function({ String }, { Optional(libc.Descriptor), Optional(String) })),
 --:   list_using_programs = Function({ String }, { List(String) }),
 --: }
+--: is_data_type(UdisksDependencies)
 -- block_object_path: The D-Bus object of the block device with the file system. Encrypted volumes have a second one for the decrypted data.
 --: MountedFileSystem = { block_object_path = String, mount_point = String }
 -- block_object_path: The D-Bus object of the partition, or of the whole disk without a partition table.

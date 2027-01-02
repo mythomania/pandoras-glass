@@ -1,4 +1,4 @@
--- Shows a graph (graphs.graph) on a plane, with an outline of its nodes beside it (docs/metadata.md, "Graphs"). It's view only.
+-- Shows a graph (graphs.graph) on a plane, with an outline of its nodes beside it (docs/metadata.md, "ComfyUI workflow graphs"). It's view only.
 --
 --   graph_view.find(doc, chain) -> the entry that is a graph: the first in chain, or else in the file, preferably with positions. nil: none
 --   graph_view.read(doc, entry) -> the Graph, or nil and why not
@@ -35,6 +35,7 @@ local LEVEL, ARROW = 1, 1.5
 local LONG = 24
 
 --: Options = { around = around_.ViewerContext, graph = graphs.Graph, name = String, wrote = Function({}, {}) }
+--: is_data_type(Options)
 -- part: of the node: "input", "output" or "value", with this index; nil: the node itself.
 --: Line = { key = String, node = graphs.Node, part = Optional(OneOf("input", "output", "value")), index = Number }
 --: GraphView = { page = Function({ looks.StyleSheet, drawings.Colors, List(things.PageElement) }, { things.Page }), large = Function({}, { Optional(shown.LargeImage) }), plane = planes.PlaneView, ask = Function({}, {}), search = Function({}, {}), end_search = Function({}, { Boolean }), copy_value = Function({}, {}) }

@@ -19,12 +19,6 @@ function IMPLS.image(world)
 		working_directory = world.commands.create_path_capability(own.directory.path, "write"), image_file = world.commands.create_path_capability(own.path, "write"), disk_name = "made up", image_size_bytes = 64 * MB })
 	return own
 end
-function IMPLS.image_watched(world)
-	local own = IMPLS.image(world)
-	own.disks = require("disks.disk_observer").Disks(own.disks, world.watcher)
-	return own
-end
-
 local function shape(disk)
 	local all = {}
 	for i, one in ipairs(disk.volumes) do all[i] = ("%s:%s:%s"):format(one.label or "", one.volume_format or "", one.size_bytes / MB) end

@@ -23,6 +23,37 @@ local results = require("results")
 --: ToAdd = { id = String, folder = folders.Folder, name = String }
 --: ToReplace = { id = String, file = files.File }
 --: Before = { id = String, is_in_trash = Boolean }
---: PictureEdits = { read_format_info = results.ImmutableResult(Function({ files.File, results.ResultCallback(ImageFormatInfo) }, { Running })), create_edited_image = Function({ Wanted, results.ResultCallback(Made) }, { Running }), read = results.ReadOnly(Function({ String, results.ResultCallback(results.Content(String)) }, { Running })), save_as_new_file = Function({ ToAdd, results.ResultCallback(results.NoValue) }, { Running }), replace = Function({ ToReplace, results.ResultCallback(Before) }, { Running }) }
+local PictureEdits = {} --: is_interface(PictureEdits)
+function PictureEdits.read_format_info(image_file, on_picture_edits_read_format_info_result)
+	--: is(image_file, files.File)
+	--: is(on_picture_edits_read_format_info_result, results.ResultCallback(ImageFormatInfo))
+	--: returns(Running)
+end
+function PictureEdits.create_edited_image(requested_image_edit, on_picture_edits_create_edited_image_result)
+	--: is(requested_image_edit, Wanted)
+	--: is(on_picture_edits_create_edited_image_result, results.ResultCallback(Made))
+	--: returns(Running)
+end
+function PictureEdits.read(edited_image_id, on_picture_edits_read_result)
+	--: is(edited_image_id, String)
+	--: is(on_picture_edits_read_result, results.ResultCallback(results.Content(String)))
+	--: returns(Running)
+end
+function PictureEdits.save_as_new_file(new_image_file_request, on_picture_edits_save_as_new_file_result)
+	--: is(new_image_file_request, ToAdd)
+	--: is(on_picture_edits_save_as_new_file_result, results.ResultCallback(results.NoValue))
+	--: returns(Running)
+end
+function PictureEdits.replace(image_replacement_request, on_picture_edits_replace_result)
+	--: is(image_replacement_request, ToReplace)
+	--: is(on_picture_edits_replace_result, results.ResultCallback(Before))
+	--: returns(Running)
+end
 
-return {}
+local remote_image_edits_interface_function_effects = {
+	[PictureEdits.read_format_info] = { changes_nothing_observable = true, always_returns_same_result = true },
+	[PictureEdits.read] = { changes_nothing_observable = true },
+}
+--: is(remote_image_edits_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
+
+return { PictureEdits = PictureEdits, remote_image_edits_interface_function_effects = remote_image_edits_interface_function_effects }

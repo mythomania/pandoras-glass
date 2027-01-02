@@ -22,7 +22,18 @@ local M = {}
 --: InnerContent = OneOf(SingleFileContent, FolderContent, CollectionContent)
 -- is_recognized(file, callback): Returns whether the file looks like this format. It can still be damaged. Only reads a little.
 -- read_inner_content(file, callback): Fails if the file doesn't have this format or is damaged.
---: ContainerFormat = { name = String, is_recognized = results.ReadOnly(Function({ files.File, results.ResultCallback(Boolean) }, { Operation })), read_inner_content = results.ReadOnly(Function({ files.File, results.ResultCallback(InnerContent) }, { Operation })) }
+local ContainerFormat = {} --: is_interface(ContainerFormat)
+ContainerFormat.name = {} --: is_interface_field(ContainerFormat.name, String)
+function ContainerFormat.is_recognized(container_file, on_container_format_is_recognized_result)
+	--: is(container_file, files.File)
+	--: is(on_container_format_is_recognized_result, results.ResultCallback(Boolean))
+	--: returns(Operation)
+end
+function ContainerFormat.read_inner_content(container_file, on_container_format_read_inner_content_result)
+	--: is(container_file, files.File)
+	--: is(on_container_format_read_inner_content_result, results.ResultCallback(InnerContent))
+	--: returns(Operation)
+end
 
 -- Calls back with the formats that recognize the file, in the order of the list.
 function M.find_formats(formats, file, callback)
@@ -50,5 +61,12 @@ function M.find_formats(formats, file, callback)
 	-- The callback must not be called before this function has returned.
 	return file.read_part({ from_byte = 0, byte_count = 1 }, function() callback(results.success(recognized_formats)) end)
 end
+
+M.ContainerFormat = ContainerFormat
+M.container_formats_interface_function_effects = {
+	[ContainerFormat.is_recognized] = { changes_nothing_observable = true },
+	[ContainerFormat.read_inner_content] = { changes_nothing_observable = true },
+}
+--: is(M.container_formats_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -11,6 +11,7 @@ local EXIT_TIMEOUT_MS, EXIT_CHECK_INTERVAL_MS = 2000, 20
 local MAX_STDERR_BYTES = 4096
 
 --: ProgramConnectorDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }) }
+--: is_data_type(ProgramConnectorDependencies)
 
 local M = {}
 

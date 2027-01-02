@@ -36,6 +36,7 @@ local cos, exp, floor, max, min, rad, sin = math.cos, math.exp, math.floor, math
 --: Amount = { default_amount = Number, min_amount = Number, max_amount = Number, step_factor = Optional(Number) }
 --: LensOptions = { fonts = layouts.LayoutFonts, amount_range = Optional(Amount) }
 --: LensType = { id = String, label = String, keywords = String, clicks = String, amount_range = Amount, plain = Optional(Function({ Number }, { Number })), draw = Optional(Function({ display.DisplayList, Number, Number, Number, Number }, {})), map_to_content = Function({ Number, Number, Number, Number }, { Number, Number }) }
+--: is_data_type(LensType)
 --: extends(layouts.TextLayout, display.RecordableTextLayout)
 --: Button = { name = String, angle = Number }
 

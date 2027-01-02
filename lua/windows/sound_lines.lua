@@ -11,6 +11,7 @@ local event_loops = require("windows.event_loop")
 local win = require("c.win")
 
 --: PlaybackDeviceDependencies = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, now_ms = Function({}, { Number }) }
+--: is_data_type(PlaybackDeviceDependencies)
 
 return function(dependencies)
 	--: is(dependencies, PlaybackDeviceDependencies)

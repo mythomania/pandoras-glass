@@ -22,6 +22,7 @@ local MAX_SECONDS = 120
 local TOLD_MS = 100
 
 --: Options = { sys = abilities.Computer, path_of = Function({ String }, { Optional(String) }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

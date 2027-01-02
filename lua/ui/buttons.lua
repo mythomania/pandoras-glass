@@ -28,6 +28,7 @@ local max = math.max
 --:   on_hint_changed = Function({ Optional(String) }, {}), max_width_px = Optional(Number), on_visible_count_changed = Optional(Function({ Number }, {})),
 --:   button_content = Optional(String),
 --: }
+--: is_data_type(ButtonRowOptions)
 --: extends(ButtonRowOptions, marking_menu.ButtonAppearance)
 
 -- In logical pixels. ICON_PADDING_PX: the space beside an icon without text.

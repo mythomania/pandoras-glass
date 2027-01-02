@@ -51,7 +51,9 @@ local windows = require("window.window")
 
 --: extends(presentations.Spot, placed.ScreenPosition)
 --: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
+--: is_data_type(Tool)
 --: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.

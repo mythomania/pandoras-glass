@@ -31,7 +31,55 @@ local M = {}
 --: Read = { root = Node, comments = List(Span), starts = List(Entry), mistakes = List(language.Mistake) }
 -- A value as a language writes it in one line, whichever it's from; or nil and why it can't.
 --: Inline = Function({ Node }, { Optional(String), Optional(String) })
---: Spec = { read = Function({ String, Optional(Function({}, {})) }, { Read }), value = Function({ String }, { Optional(Node), Optional(String), Number }), set = Function({ String, Node, String }, { Optional(List(Part)), Optional(String) }), rename = Function({ String, Node, String }, { Optional(List(Part)), Optional(String) }), move = Function({ String, Node, Node }, { Optional(List(Part)), Optional(String) }), remove = Function({ String, Node, Set(String) }, { Optional(List(Part)), Optional(String) }), add = Function({ String, Node, Number, List(New) }, { Optional(List(Part)), Number, Optional(String) }), goes_with = Function({ Node }, { Node }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ String, Entry }, { String, Boolean, Optional(String) }), copied = Function({ String, List(Node) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+local Spec = {} --: is_interface(Spec)
+function Spec.read(file_text, pause)
+	--: is(file_text, String); is(pause, Optional(Function({}, {})))
+	--: returns(Read)
+end
+function Spec.value(value_source)
+	--: is(value_source, String)
+	--: returns(Optional(Node), Optional(String), Number)
+end
+function Spec.set(file_text, node, value_source)
+	--: is(file_text, String); is(node, Node); is(value_source, String)
+	--: returns(Optional(List(Part)), Optional(String))
+end
+function Spec.rename(file_text, node, new_name)
+	--: is(file_text, String); is(node, Node); is(new_name, String)
+	--: returns(Optional(List(Part)), Optional(String))
+end
+function Spec.move(file_text, first_node, second_node)
+	--: is(file_text, String); is(first_node, Node); is(second_node, Node)
+	--: returns(Optional(List(Part)), Optional(String))
+end
+function Spec.remove(file_text, holder_node, removed_keys)
+	--: is(file_text, String); is(holder_node, Node); is(removed_keys, Set(String))
+	--: returns(Optional(List(Part)), Optional(String))
+end
+function Spec.add(file_text, holder_node, preceding_entry_count, new_entries)
+	--: is(file_text, String); is(holder_node, Node); is(preceding_entry_count, Number); is(new_entries, List(New))
+	--: returns(Optional(List(Part)), Number, Optional(String))
+end
+function Spec.goes_with(node)
+	--: is(node, Node)
+	--: returns(Node)
+end
+function Spec.source_of(typed_text, value_kind)
+	--: is(typed_text, String); is(value_kind, String)
+	--: returns(Optional(String), Optional(String))
+end
+function Spec.typed_of(file_text, entry)
+	--: is(file_text, String); is(entry, Entry)
+	--: returns(String, Boolean, Optional(String))
+end
+function Spec.copied(file_text, copied_nodes)
+	--: is(file_text, String); is(copied_nodes, List(Node))
+	--: returns(String)
+end
+function Spec.pieces(pasted_text, needs_names)
+	--: is(pasted_text, String); is(needs_names, Boolean)
+	--: returns(Optional(List(New)), Optional(String))
+end
 
 local FAILED, WHOLE = parts.FAILED, language.WHOLE
 local lines_between = parts.lines_between
@@ -526,4 +574,5 @@ function M.language(spec)
 	return own
 end
 
+M.Spec = Spec
 return M

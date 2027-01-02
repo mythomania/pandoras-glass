@@ -41,6 +41,7 @@ local u32 = wire.u32
 --:   create_shared_memory = Function({ Number }, { Optional(SharedMemory), Optional(String) }), glyph_images = glyph_images.GlyphImages,
 --:   card = Optional(cards.GpuProcess), dmabuf = Optional(dmabufs.Dmabuf), is_translucent = Boolean, on_release = Function({}, {}),
 --: }
+--: is_data_type(BufferPoolOptions)
 
 local BufferPool = {}
 BufferPool.__index = BufferPool

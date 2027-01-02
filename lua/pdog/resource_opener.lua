@@ -13,6 +13,29 @@ local M = {}
 --: Where = { path = String }
 --: Inside = { path = String, within = List(String) }
 --: Place = { address = String }
---: Opener = { open_folder = results.ReadOnly(Function({ Where, results.ResultCallback(folders.Folder) }, { results.Operation })), open_inside = results.ReadOnly(Function({ Inside, results.ResultCallback(folders.Folder) }, { results.Operation })), open_place = results.ReadOnly(Function({ Place, results.ResultCallback(folders.Folder) }, { results.Operation })) }
+local Opener = {} --: is_interface(Opener)
+function Opener.open_folder(opened_folder_location, on_opener_open_folder_result)
+	--: is(opened_folder_location, Where)
+	--: is(on_opener_open_folder_result, results.ResultCallback(folders.Folder))
+	--: returns(results.Operation)
+end
+function Opener.open_inside(opened_container_location, on_opener_open_inside_result)
+	--: is(opened_container_location, Inside)
+	--: is(on_opener_open_inside_result, results.ResultCallback(folders.Folder))
+	--: returns(results.Operation)
+end
+function Opener.open_place(opened_place, on_opener_open_place_result)
+	--: is(opened_place, Place)
+	--: is(on_opener_open_place_result, results.ResultCallback(folders.Folder))
+	--: returns(results.Operation)
+end
+
+M.Opener = Opener
+M.resource_opener_interface_function_effects = {
+	[Opener.open_folder] = { changes_nothing_observable = true },
+	[Opener.open_inside] = { changes_nothing_observable = true },
+	[Opener.open_place] = { changes_nothing_observable = true },
+}
+--: is(M.resource_opener_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

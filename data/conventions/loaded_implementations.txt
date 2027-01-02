@@ -1,1 +1,691 @@
 # The files outside the composition root that loaded an implementation with `require` when the convention "only the composition root loads implementations" of lua/pdog/conventions.lua began, each with the files that it loads. Only remove from this list: take the object as an argument (docs/types.md, "Interfaces").
+lua/agent_sessions/acp.lua: lua/agent_sessions/acp_saved_sessions.lua lua/agent_sessions/known.lua lua/agent_sessions/persistent_sessions.lua lua/agent_sessions/running_session.lua
+lua/agent_sessions/acp_saved_sessions.lua: lua/agent_sessions/known.lua lua/agent_sessions/persistent_sessions.lua lua/agent_sessions/running_session.lua
+lua/agent_sessions/acp_updates.lua: lua/agent_sessions/known.lua lua/agent_sessions/running_session.lua
+lua/agent_sessions/claude_code.lua: lua/agent_sessions/known.lua lua/agent_sessions/persistent_sessions.lua lua/agent_sessions/running_session.lua
+lua/agent_sessions/claude_jsonl.lua: lua/agent_sessions/known.lua
+lua/agent_sessions/claude_saved_sessions.lua: lua/agent_sessions/jsonl_files.lua lua/agent_sessions/known.lua lua/folders/folder.lua
+lua/agent_sessions/codex.lua: lua/agent_sessions/known.lua lua/agent_sessions/persistent_sessions.lua lua/agent_sessions/running_session.lua
+lua/agent_sessions/codex_items.lua: lua/agent_sessions/known.lua
+lua/agent_sessions/codex_saved_sessions.lua: lua/agent_sessions/jsonl_files.lua lua/agent_sessions/known.lua lua/folders/folder.lua
+lua/agent_sessions/jsonl_files.lua: lua/folders/folder.lua
+lua/agent_sessions/opencode_saved.lua: lua/agent_sessions/known.lua lua/folders/folder.lua
+lua/agent_sessions/persistent_sessions.lua: lua/agent_sessions/known.lua lua/agent_sessions/running_session.lua
+lua/agent_sessions/running_session.lua: lua/agent_sessions/known.lua
+lua/agent_sessions/saved_session_list.lua: lua/agent_sessions/jsonl_files.lua lua/folders/folder.lua
+lua/agent_sessions/session.lua: lua/search/index_source.lua lua/search/searchable.lua
+lua/annotated_lua/form/saving.lua: lua/files/file_system.lua
+lua/annotated_lua/javascript/tests/page/arranged.lua: lua/ui/elements.lua lua/ui/layout_functions.lua
+lua/annotated_lua/javascript/tests/page/steps.lua: lua/ui/list.lua lua/ui/menu.lua lua/ui/select.lua
+lua/annotated_lua/listed.lua: lua/files/file_system.lua
+lua/app_stores/itch.lua: lua/app_stores/store.lua
+lua/app_stores/schema_org_products.lua: lua/app_stores/store.lua
+lua/app_stores/steam.lua: lua/app_stores/store.lua
+lua/app_stores/store.lua: lua/search/searchable.lua
+lua/applications/desktop_entries.lua: lua/folders/folder.lua
+lua/applications/on_linux.lua: lua/applications/desktop_entries.lua lua/folders/folder.lua
+lua/applications/own_entry.lua: lua/files/file_system.lua
+lua/audio_analysis/spectrogram_images_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/audio_analysis/waveforms_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/audio_io/alsa_card_streams.lua: lua/audio_io/alsa_pcm_streams.lua lua/audio_io/alsa_process.lua
+lua/audio_io/alsa_devices.lua: lua/audio_io/alsa_process.lua
+lua/audio_io/alsa_pcm_streams.lua: lua/audio_io/alsa_process.lua
+lua/audio_io/alsa_process.lua: lua/files/file_system.lua
+lua/audio_io/connection_store_codec.lua: lua/audio_io/sound_graph_codec.lua lua/web/codec.lua
+lua/audio_io/jack_alsa_plugin_streams.lua: lua/audio_io/alsa_pcm_streams.lua lua/audio_io/alsa_process.lua
+lua/audio_io/jack_dbus_port_connections.lua: lua/audio_io/port_connections_from_snapshots.lua lua/services/results_from_bus_calls.lua
+lua/audio_io/pactl_sound_devices.lua: lua/audio_io/sound_server_commands.lua lua/repositories/command_queue.lua
+lua/audio_io/pipewire_alsa_plugin_streams.lua: lua/audio_io/alsa_pcm_streams.lua lua/audio_io/alsa_process.lua
+lua/audio_io/pipewire_sound_graph.lua: lua/audio_io/pulse_peak_meters.lua
+lua/audio_io/pipewire_tools_port_connections.lua: lua/audio_io/port_connections_from_snapshots.lua lua/audio_io/sound_server_commands.lua lua/repositories/command_queue.lua
+lua/audio_io/sound_graph_codec.lua: lua/web/codec.lua
+lua/audio_io/sound_server_commands.lua: lua/repositories/command_queue.lua
+lua/audio_io/wireplumber_sound_devices.lua: lua/audio_io/sound_server_commands.lua lua/repositories/command_queue.lua
+lua/backdrop/backdrop_renderer.lua: lua/backdrop/effects.lua
+lua/backdrop/effects.lua: lua/backdrop/effect_types/blur.lua lua/backdrop/effect_types/color.lua lua/backdrop/effect_types/noise.lua
+lua/bind/call_plan_builder.lua: lua/bind/declarations.lua
+lua/bind/conventions.lua: lua/bind/declarations.lua
+lua/bind/inline_functions.lua: lua/bind/declarations.lua
+lua/bind/library.lua: lua/bind/declarations.lua
+lua/boards/board_codec.lua: lua/web/codec.lua
+lua/boards/copying.lua: lua/web/codec.lua
+lua/bookmarks/bookmark_import.lua: lua/resource_annotations/json_lines.lua lua/search/editable_properties.lua lua/search/stored_editable_properties.lua
+lua/bookmarks/exported.lua: lua/resource_annotations/netscape.lua
+lua/bookmarks/firefox.lua: lua/tables/sqlite.lua
+lua/browser_client/audio_element_player.lua: lua/pdog/inline_playback.lua lua/ui/toolbar.lua
+lua/browser_client/backdrop.lua: lua/backdrop/effects.lua
+lua/browser_client/bar.lua: lua/ui/chooser.lua lua/ui/marking_menu.lua lua/ui/toolbar.lua
+lua/browser_client/derived_views.lua: lua/pdog/viewers/alternative_views.lua
+lua/browser_client/dom_renderer.lua: lua/ui/list.lua lua/ui/text_field.lua
+lua/browser_client/drag_and_copy.lua: lua/pdog/item_transfer.lua
+lua/browser_client/event_stream_client.lua: lua/web/codec.lua
+lua/browser_client/file_urls.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/browser_client/javascript_modules.lua: lua/browser_client/opening_fonts.lua lua/browser_client/pdf.lua lua/browser_client/resource_requests.lua lua/pdog/resource_window.lua lua/pdog/viewers/document.lua lua/pdog/viewers/image.lua lua/ui/elements.lua lua/ui/marking_menu.lua lua/ui/text_field.lua lua/ui/window_renderer.lua
+lua/browser_client/menus.lua: lua/ui/menu.lua
+lua/browser_client/navigation.lua: lua/pdog/navigation.lua lua/pdog/resource_window.lua lua/pdog/tabs.lua
+lua/browser_client/opening_boards.lua: lua/browser_client/data_transfer.lua lua/drawings/clipboard.lua lua/pdog/viewers/board.lua lua/web/codec.lua
+lua/browser_client/opening_fonts.lua: lua/pdog/viewers/font.lua lua/ui/elements.lua
+lua/browser_client/opening_images.lua: lua/browser_client/background_image.lua lua/browser_client/resource_requests.lua lua/folders/folder.lua lua/pdog/viewers/image.lua lua/ui/window_renderer.lua lua/web/codec.lua
+lua/browser_client/opening_models.lua: lua/browser_client/resource_requests.lua lua/pdog/viewers/model.lua lua/ui/window_renderer.lua
+lua/browser_client/palette.lua: lua/browser_client/sheets.lua
+lua/browser_client/pdf.lua: lua/ui/window_renderer.lua
+lua/browser_client/playing.lua: lua/browser_client/resource_requests.lua lua/ui/window_renderer.lua
+lua/browser_client/presentation.lua: lua/browser_client/bar.lua lua/browser_client/data_transfer.lua lua/browser_client/drag_and_copy.lua lua/browser_client/palette.lua lua/browser_client/sheets.lua lua/browser_client/side_preview.lua lua/ui/marking_menu.lua
+lua/browser_client/program.lua: lua/browser_client/data_transfer.lua lua/browser_client/drag_and_copy.lua lua/browser_client/event_stream_client.lua lua/browser_client/navigation.lua lua/browser_client/presentation.lua lua/browser_client/resource_client.lua lua/browser_client/resource_requests.lua lua/browser_client/search.lua lua/browser_client/viewers.lua lua/files/file_codec.lua lua/pdog/clipboard_actions.lua lua/pdog/item_transfer.lua lua/pdog/list_sorting.lua lua/pdog/remote_file_operations.lua lua/pdog/resource_window.lua lua/pdog/search_codec.lua lua/pdog/symbols.lua lua/pdog/undoable_actions.lua lua/pdog/viewers/text.lua lua/ui/palette.lua lua/ui/text_field.lua lua/web/codec.lua
+lua/browser_client/remote_images.lua: lua/browser_client/resource_requests.lua lua/ui/window_renderer.lua lua/web/codec.lua
+lua/browser_client/resource_client.lua: lua/web/codec.lua
+lua/browser_client/resource_requests.lua: lua/browser_client/event_stream_client.lua lua/web/codec.lua
+lua/browser_client/search.lua: lua/pdog/command_palette.lua lua/pdog/palette_sources.lua lua/pdog/resource_window.lua lua/ui/palette.lua
+lua/browser_client/upload.lua: lua/browser_client/data_transfer.lua lua/browser_client/resource_requests.lua lua/pdog/resource_window.lua lua/pdog/undoable_actions.lua
+lua/browser_client/viewers.lua: lua/audio_analysis/spectrogram_images_codec.lua lua/audio_analysis/waveforms_codec.lua lua/browser_client/audio_element_player.lua lua/browser_client/derived_views.lua lua/browser_client/opening_boards.lua lua/browser_client/opening_fonts.lua lua/browser_client/opening_images.lua lua/browser_client/opening_models.lua lua/browser_client/pdf.lua lua/browser_client/playing.lua lua/browser_client/resource_requests.lua lua/folders/folder_codec.lua lua/image/tiles_codec.lua lua/pdog/board_views_codec.lua lua/pdog/font_views_codec.lua lua/pdog/model_views_codec.lua lua/pdog/open_text.lua lua/pdog/remote_image_edits_codec.lua lua/pdog/rendered_texts_codec.lua lua/pdog/text_colors_codec.lua lua/pdog/text_helping_codec.lua lua/pdog/viewers/alternative_views.lua lua/pdog/viewers/board.lua lua/pdog/viewers/document.lua lua/pdog/viewers/fallback.lua lua/pdog/viewers/folder.lua lua/pdog/viewers/font.lua lua/pdog/viewers/image.lua lua/pdog/viewers/model.lua lua/pdog/viewers/text.lua lua/ui/text_field.lua lua/web/codec.lua
+lua/calendars/calendar.lua: lua/search/index_source.lua lua/search/searchable.lua
+lua/calendars/icalendar_calendar.lua: lua/icalendar_vcard/card.lua
+lua/calendars/invitations.lua: lua/calendars/icalendar_calendar.lua lua/icalendar_vcard/card.lua
+lua/change_plans/nix_generations.lua: lua/repositories/command_queue.lua
+lua/character_cards/markdown_from_card.lua: lua/documents/chat_markdown.lua
+lua/chat_logs/sillytavern.lua: lua/documents/chat_markdown.lua
+lua/chats/chat_codec.lua: lua/web/codec.lua
+lua/clipboard/history_folder.lua: lua/folders/folder.lua
+lua/clipboard/persistent_history_store.lua: lua/object_store/query_results.lua
+lua/collections/add_to_folder.lua: lua/folders/folder.lua
+lua/collections/folder_collection.lua: lua/folders/folder.lua lua/folders/folder_search.lua
+lua/collections/s3_collection.lua: lua/files/s3_objects.lua
+lua/collections/store_collection.lua: lua/object_store/query_results.lua
+lua/collections/tmsu.lua: lua/folders/folder.lua lua/repositories/command_queue.lua
+lua/computer/platform_interface.lua: lua/clipboard/system_clipboard.lua lua/files/file_system.lua lua/files/libarchive.lua lua/folders/disk_folder.lua lua/folders/folder.lua lua/image/image_encoder.lua lua/model_3d/card_drawer.lua lua/model_3d/model_reader.lua lua/net/network.lua lua/search/index_process.lua lua/search/indexed_source.lua lua/tables/sqlite.lua lua/video/video_player.lua lua/web/server.lua
+lua/data/completion.lua: lua/data/languages.lua
+lua/data/data_outline.lua: lua/ui/list.lua lua/ui/text_field.lua
+lua/data/ini.lua: lua/data/incremental_tree.lua lua/data/syntax_tree.lua
+lua/data/languages.lua: lua/data/incremental_tree.lua lua/data/ini.lua lua/data/json.lua lua/data/syntax_tree.lua lua/data/toml.lua lua/data/yaml.lua
+lua/data/schema_fetching.lua: lua/net/url_fetcher.lua
+lua/data/toml.lua: lua/data/incremental_tree.lua lua/data/syntax_tree.lua
+lua/data/toml_read.lua: lua/data/syntax_tree.lua
+lua/data/yaml.lua: lua/data/incremental_tree.lua lua/data/syntax_tree.lua
+lua/data/yaml_read.lua: lua/data/syntax_tree.lua
+lua/declarative_configuration/ansible.lua: lua/programs/run_to_completion.lua lua/repositories/command_queue.lua
+lua/declarative_configuration/memory_file.lua: lua/linux/files.lua
+lua/declarative_configuration/nixos.lua: lua/programs/run_to_completion.lua lua/repositories/command_queue.lua
+lua/declarative_configuration/opentofu.lua: lua/repositories/command_queue.lua
+lua/disks/disk.lua: lua/folders/folder.lua
+lua/disks/drive_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/disks/image_file.lua: lua/repositories/command_queue.lua
+lua/disks/udisks.lua: lua/folders/folder.lua lua/services/results_from_bus_calls.lua lua/services/state_subscriptions.lua
+lua/documents/archive.lua: lua/files/formats/zip.lua lua/folders/folder.lua
+lua/documents/chat_markdown.lua: lua/documents/markdown.lua lua/documents/source_mapped_document.lua
+lua/documents/document_converter.lua: lua/folders/folder.lua
+lua/documents/docx.lua: lua/documents/archive.lua lua/documents/source_mapped_document.lua lua/files/formats/zip.lua
+lua/documents/epub.lua: lua/documents/archive.lua lua/documents/html.lua lua/documents/source_mapped_document.lua lua/files/formats/zip.lua
+lua/documents/html.lua: lua/documents/source_mapped_document.lua
+lua/documents/libreoffice.lua: lua/folders/folder.lua lua/repositories/command_queue.lua
+lua/documents/markdown.lua: lua/documents/html.lua lua/documents/source_mapped_document.lua
+lua/documents/odt.lua: lua/documents/archive.lua lua/documents/source_mapped_document.lua lua/files/formats/zip.lua
+lua/documents/org.lua: lua/documents/html.lua lua/documents/markdown.lua lua/documents/source_mapped_document.lua
+lua/documents/pandoc.lua: lua/folders/folder.lua lua/repositories/command_queue.lua
+lua/documents/pdf.lua: lua/repositories/command_queue.lua
+lua/documents/plain_text.lua: lua/documents/source_mapped_document.lua
+lua/documents/short_markdown.lua: lua/documents/markdown.lua
+lua/documents/temporary_files.lua: lua/folders/folder.lua
+lua/documents/tesseract.lua: lua/repositories/command_queue.lua
+lua/downloads/aria2.lua: lua/folders/folder.lua lua/net/json_rpc_http_client.lua
+lua/downloads/download.lua: lua/folders/folder.lua
+lua/downloads/folder_download.lua: lua/folders/folder.lua lua/net/url_fetcher.lua
+lua/downloads/saving.lua: lua/folders/folder.lua lua/net/url_fetcher.lua
+lua/downloads/transmission.lua: lua/net/json_rpc_http_client.lua
+lua/drawings/drawing.lua: lua/drawings/clipboard.lua lua/ui/chooser.lua lua/web/codec.lua
+lua/drawings/drawing_pixels.lua: lua/boards/window_renderer.lua lua/drawings/drawing.lua lua/drawings/image_drawing.lua
+lua/drawings/drawing_tools.lua: lua/boards/selection_tool.lua lua/drawings/drawing.lua lua/ui/chooser.lua
+lua/drawings/image_drawing.lua: lua/boards/window_renderer.lua lua/drawings/clipboard.lua lua/drawings/drawing.lua lua/drawings/drawing_tools.lua lua/ui/elements.lua
+lua/executable_files/executable_metadata.lua: lua/files/file_search.lua
+lua/extensions/vscode_package.lua: lua/folders/folder.lua
+lua/extensions/vscode_relatives.lua: lua/files/file_system.lua
+lua/feeds/feed.lua: lua/folders/folder.lua lua/search/index_source.lua lua/search/searchable.lua
+lua/feeds/feed_parser.lua: lua/downloads/saving.lua lua/net/feeds.lua lua/net/url_fetcher.lua
+lua/feeds/yt_dlp.lua: lua/folders/folder.lua
+lua/files/app_folders.lua: lua/files/file_system.lua
+lua/files/archive.lua: lua/folders/folder.lua
+lua/files/archive_writer.lua: lua/files/formats/gzip_packer.lua lua/files/libarchive.lua lua/files/single_file_compression.lua lua/folders/folder.lua
+lua/files/collection.lua: lua/files/file_search.lua lua/search/searchable.lua
+lua/files/container_formats.lua: lua/folders/folder.lua
+lua/files/disk_worker.lua: lua/files/disk_worker_tasks.lua
+lua/files/disk_worker_tasks.lua: lua/disks/disk_usage.lua lua/files/file_system.lua
+lua/files/fallback_folders.lua: lua/files/file_system.lua
+lua/files/file_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/files/file_property_cache.lua: lua/files/file_search.lua
+lua/files/file_search.lua: lua/search/searchable.lua
+lua/files/formats/asar.lua: lua/files/archive.lua
+lua/files/formats/gzip.lua: lua/files/formats/gzip_packer.lua lua/files/single_file_compression.lua
+lua/files/formats/gzip_packer.lua: lua/files/single_file_compression.lua
+lua/files/formats/libarchive_archives.lua: lua/files/archive.lua lua/files/libarchive.lua lua/files/libarchive_entry_streams.lua
+lua/files/formats/libarchive_single_file.lua: lua/files/libarchive.lua lua/files/libarchive_entry_streams.lua lua/files/single_file_compression.lua
+lua/files/formats/linux_program.lua: lua/files/embedded_parts.lua
+lua/files/formats/tar.lua: lua/files/archive.lua
+lua/files/formats/windows_program.lua: lua/files/embedded_parts.lua
+lua/files/formats/zip.lua: lua/files/archive.lua
+lua/files/libarchive.lua: lua/files/single_file_compression.lua
+lua/files/libarchive_entry_streams.lua: lua/files/libarchive.lua
+lua/files/move_items.lua: lua/files/file_system.lua lua/folders/folder.lua
+lua/files/save_queue.lua: lua/files/file_system.lua
+lua/files/save_worker_tasks.lua: lua/files/file_system.lua
+lua/files/temporary_files.lua: lua/files/file_system.lua
+lua/files/trash_list.lua: lua/folders/folder.lua
+lua/files/trash_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/flashcards/anki.lua: lua/documents/html.lua lua/documents/source_mapped_document.lua
+lua/flashcards/deck.lua: lua/notes/notebook.lua lua/search/searchable.lua
+lua/flashcards/note_flashcards.lua: lua/documents/markdown.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/obsidian.lua
+lua/folders/disk_folder.lua: lua/disks/disk_usage.lua lua/files/disk_worker_tasks.lua lua/files/file_system.lua lua/folders/folder.lua
+lua/folders/file_call_filter.lua: lua/folders/folder.lua
+lua/folders/file_watcher.lua: lua/folders/folder_search.lua lua/folders/ignore_rules.lua
+lua/folders/folder_codec.lua: lua/files/file_codec.lua lua/folders/folder.lua lua/web/codec.lua
+lua/folders/folder_index.lua: lua/files/file_search.lua lua/folders/folder.lua lua/folders/folder_search.lua lua/folders/ignore_rules.lua lua/search/index_file.lua lua/search/index_maintenance.lua lua/search/index_process.lua lua/search/indexed_source.lua lua/search/searchable.lua
+lua/folders/folder_search.lua: lua/files/file_search.lua lua/folders/folder.lua lua/search/index_source.lua lua/search/searchable.lua
+lua/folders/ignore_rules.lua: lua/folders/folder.lua
+lua/folders/path_locations.lua: lua/folders/folder.lua
+lua/folders/remote_folders.lua: lua/folders/folder.lua lua/folders/sftp_folder.lua lua/net/sftp.lua
+lua/folders/s3_folder.lua: lua/files/s3_objects.lua lua/folders/folder.lua
+lua/folders/sftp_folder.lua: lua/folders/folder.lua
+lua/folders/shared_text_file.lua: lua/folders/folder.lua
+lua/folders/single_entry_folder.lua: lua/folders/folder.lua
+lua/folders/webdav_folder.lua: lua/folders/folder.lua
+lua/font/font_reader.lua: lua/files/file_system.lua
+lua/font/font_thumbnail.lua: lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/font/properties.lua: lua/files/file_search.lua
+lua/font/view.lua: lua/ui/elements.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua lua/ui/toolbar.lua
+lua/games/desktop_entry_games.lua: lua/folders/folder.lua lua/games/game_launcher.lua
+lua/games/game.lua: lua/folders/folder.lua lua/search/index_source.lua lua/search/searchable.lua
+lua/games/mods.lua: lua/folders/folder.lua
+lua/games/run_game_folder.lua: lua/folders/folder.lua lua/games/game_launcher.lua lua/games/mods.lua
+lua/games/save_backups.lua: lua/folders/folder.lua
+lua/games/steam.lua: lua/folders/folder.lua
+lua/games/steam_owned_games.lua: lua/games/steam.lua
+lua/gpu/drivers.lua: lua/files/file_system.lua
+lua/icalendar_vcard/accounts.lua: lua/calendars/icalendar_calendar.lua lua/icalendar_vcard/dav.lua lua/people/vcard_address_book.lua lua/tasks/vtodo_task_list.lua
+lua/icalendar_vcard/card.lua: lua/search/index_source.lua
+lua/icalendar_vcard/dav.lua: lua/icalendar_vcard/card.lua
+lua/icalendar_vcard/in_file.lua: lua/folders/folder.lua lua/icalendar_vcard/card.lua
+lua/icalendar_vcard/in_folder.lua: lua/folders/folder.lua lua/icalendar_vcard/card.lua
+lua/image/batch_conversion.lua: lua/files/file_system.lua
+lua/image/conversion_process_start.lua: lua/image/conversion_worker.lua
+lua/image/conversion_worker.lua: lua/image/conversion_process.lua lua/image/image_encoder.lua lua/image/in_process_converter.lua
+lua/image/convertible_files.lua: lua/files/file_system.lua lua/image/metadata/containers.lua
+lua/image/cropped_reader.lua: lua/image/large_image.lua
+lua/image/flattened_reading.lua: lua/documents/archive.lua lua/files/file_system.lua lua/files/formats/zip.lua
+lua/image/image_cropper.lua: lua/image/image_encoder.lua lua/image/metadata/image_metadata.lua
+lua/image/image_encoder.lua: lua/files/file_system.lua
+lua/image/image_reader.lua: lua/files/file_system.lua
+lua/image/in_process_converter.lua: lua/files/file_system.lua lua/image/convertible_files.lua lua/image/flattened_reading.lua lua/image/image_encoder.lua lua/image/metadata/image_metadata.lua
+lua/image/libraries.lua: lua/files/file_system.lua
+lua/image/metadata/cropping.lua: lua/image/metadata/image_metadata.lua
+lua/image/metadata/image_metadata.lua: lua/files/file_search.lua lua/image/flattened_reading.lua lua/image/metadata/containers.lua
+lua/image/metadata/remove_metadata.lua: lua/image/metadata/image_metadata.lua
+lua/image/opaque_region.lua: lua/image/large_image.lua
+lua/image/thumbnails.lua: lua/files/file_system.lua lua/search/indexed_source.lua
+lua/image/tile_reader.lua: lua/image/encoded_image_cache.lua
+lua/image/tiles_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/kernel/yaml.lua: lua/data/syntax_tree.lua
+lua/keys/portal_global_shortcuts.lua: lua/services/results_from_bus_calls.lua
+lua/language_models/anthropic.lua: lua/language_models/events.lua
+lua/language_models/openai.lua: lua/language_models/events.lua
+lua/lens/desktop_lens.lua: lua/lens/window_lens.lua lua/ui/elements.lua lua/ui/window.lua
+lua/lens/window_lens.lua: lua/ui/window.lua
+lua/library_process/libraries.lua: lua/linux/files.lua
+lua/library_process/loaders.lua: lua/linux/files.lua
+lua/linux.lua: lua/linux/system.lua lua/linux/worker_images.lua lua/linux/worker_process.lua
+lua/linux/adjustable_displays.lua: lua/files/file_system.lua lua/screens/backlight_brightness_controls.lua lua/screens/ddc_brightness_controls.lua
+lua/linux/app_folders.lua: lua/linux/files.lua
+lua/linux/clipboards.lua: lua/clipboard/system_clipboard.lua lua/files/file_system.lua lua/wayland/data_exchange.lua lua/wayland/window_positions.lua lua/x11/clipboard.lua
+lua/linux/commands.lua: lua/linux/files.lua
+lua/linux/daemon.lua: lua/linux/files.lua
+lua/linux/daemon_launcher.lua: lua/linux/daemon.lua
+lua/linux/daemon_start.lua: lua/linux/process_daemon.lua lua/linux/terminal_daemon.lua
+lua/linux/databases.lua: lua/linux/files.lua lua/tables/sqlite.lua lua/tables/sqlite_apart.lua
+lua/linux/desktops.lua: lua/files/file_system.lua lua/wayland/desktop_script_positions.lua lua/wayland/hyprland_ipc.lua lua/wayland/sway.lua lua/wayland/window_positions.lua
+lua/linux/detached_process.lua: lua/linux/files.lua
+lua/linux/ffmpeg_media.lua: lua/image/conversion_worker.lua lua/image/flattened_reading.lua lua/image/image_encoder.lua lua/svg/svg_image_renderer.lua
+lua/linux/file_descriptors.lua: lua/files/file_system.lua
+lua/linux/file_system_info.lua: lua/files/file_system.lua lua/search/indexed_source.lua
+lua/linux/files.lua: lua/files/file_system.lua
+lua/linux/fonts.lua: lua/linux/files.lua lua/text/system_fonts.lua
+lua/linux/gnome_desktop.lua: lua/wayland/desktop_script_positions.lua
+lua/linux/gpu_process.lua: lua/linux/files.lua
+lua/linux/kwin_desktop.lua: lua/files/file_system.lua lua/wayland/desktop_script_positions.lua
+lua/linux/libarchive_process.lua: lua/files/libarchive.lua lua/linux/files.lua
+lua/linux/local_disks.lua: lua/disks/udisks.lua lua/folders/folder.lua lua/linux/files.lua
+lua/linux/luajit_processes.lua: lua/linux/files.lua
+lua/linux/manuals.lua: lua/files/file_system.lua
+lua/linux/model_support.lua: lua/files/file_system.lua lua/linux/gpu_process.lua lua/model_3d/card_drawer.lua lua/model_3d/model_reader.lua
+lua/linux/network.lua: lua/linux/stdio_stream.lua lua/linux/tcp_client.lua lua/net/network.lua lua/net/routes.lua lua/net/tls.lua
+lua/linux/power_supplies.lua: lua/power/kernel_supply.lua
+lua/linux/proc_and_sys.lua: lua/linux/files.lua
+lua/linux/process_daemon.lua: lua/linux/daemon.lua lua/persistent_processes/local_processes.lua lua/persistent_processes/server.lua
+lua/linux/process_listing.lua: lua/linux/files.lua lua/processes/process_rows.lua lua/processes/processes.lua
+lua/linux/resource_availability.lua: lua/linux/files.lua lua/power/kernel_supply.lua
+lua/linux/running_steam_games.lua: lua/games/steam.lua lua/linux/files.lua
+lua/linux/stdio_stream.lua: lua/linux/files.lua
+lua/linux/system.lua: lua/audio_io/pipewire_sound_graph.lua lua/audio_io/pulse_peak_meters.lua lua/audio_io/pulse_sound_output.lua lua/files/file_system.lua lua/folders/disk_folder.lua lua/folders/folder.lua lua/image/thumbnails.lua lua/input/compose_files.lua lua/keys/portal_global_shortcuts.lua lua/linux/app_folders.lua lua/linux/clipboards.lua lua/linux/databases.lua lua/linux/ffmpeg_media.lua lua/linux/files.lua lua/linux/fonts.lua lua/linux/gpu_process.lua lua/linux/libarchive_process.lua lua/linux/local_disks.lua lua/linux/model_support.lua lua/linux/network.lua lua/linux/process_listing.lua lua/linux/resource_availability.lua lua/linux/sandboxed_process.lua lua/linux/trash.lua lua/linux/worker_process.lua lua/object_store/open_store.lua lua/repositories/git_commit.lua lua/search/indexes.lua lua/tray/status_notifier.lua lua/video/video_player.lua lua/wayland/screen_pictures.lua lua/web/server.lua lua/writing/tree_sitter_highlighter.lua
+lua/linux/terminal_daemon.lua: lua/linux/daemon.lua lua/terminals/local_terminals.lua
+lua/linux/terminal_programs.lua: lua/linux/files.lua
+lua/linux/trash.lua: lua/files/file_system.lua lua/folders/folder.lua
+lua/linux/watcher.lua: lua/files/file_system.lua
+lua/linux/worker_images.lua: lua/image/conversion_worker.lua lua/linux/ffmpeg_media.lua lua/linux/files.lua lua/linux/fonts.lua lua/linux/sandboxed_process.lua
+lua/linux/worker_process.lua: lua/folders/disk_folder.lua lua/linux/files.lua
+lua/logs/journal.lua: lua/search/searchable.lua
+lua/logs/syslog_files.lua: lua/folders/folder.lua
+lua/mail/client_side_search.lua: lua/search/searchable.lua
+lua/mail/imap.lua: lua/mail/client_side_search.lua lua/mail/message.lua
+lua/mail/mail.lua: lua/search/searchable.lua
+lua/mail/mail_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/mail/mailpit.lua: lua/mail/client_side_search.lua lua/mail/message.lua
+lua/mail/smtp.lua: lua/mail/message.lua
+lua/media/edge_padding.lua: lua/media/rendering.lua
+lua/media/ffmpeg_analyzer.lua: lua/media/media_tool_sandbox.lua
+lua/media/ffmpeg_cutter.lua: lua/media/file_destinations.lua lua/media/media_tool_sandbox.lua
+lua/media/ffmpeg_live_media.lua: lua/media/audio_mixing.lua lua/media/live_media.lua lua/media/media_tool_sandbox.lua
+lua/media/ffmpeg_mixer.lua: lua/media/audio_mixing.lua lua/media/media_tool_sandbox.lua
+lua/media/ffmpeg_opener.lua: lua/folders/folder.lua lua/media/audio_mixing.lua lua/media/media_tool_sandbox.lua
+lua/media/ffmpeg_recorder.lua: lua/folders/folder.lua lua/media/media_tool_sandbox.lua lua/media/recording.lua
+lua/media/ffmpeg_renderer.lua: lua/media/media_tool_sandbox.lua lua/media/rendering.lua
+lua/media/ffmpeg_saver.lua: lua/media/audio_mixing.lua lua/media/file_destinations.lua lua/media/media_tool_sandbox.lua lua/media/rendering.lua
+lua/media/ffprobe_output.lua: lua/media/media_tool_sandbox.lua
+lua/media/file_destinations.lua: lua/folders/folder.lua
+lua/media/formula_compositing.lua: lua/media/rendering.lua
+lua/media/gm_renderer.lua: lua/media/media_tool_sandbox.lua lua/media/rendering.lua
+lua/media/image_savers.lua: lua/media/media_tool_sandbox.lua
+lua/media/library_composition_player.lua: lua/video/video_player.lua
+lua/media/library_opener.lua: lua/media/audio_mixing.lua lua/media/library_composition_player.lua lua/video/video_player.lua
+lua/media/live_media.lua: lua/media/audio_mixing.lua
+lua/media/lua_analyzer.lua: lua/media/sliced_computation.lua
+lua/media/lua_composition_player.lua: lua/media/audio_mixing.lua lua/media/rendering.lua
+lua/media/lua_mixer.lua: lua/media/audio_mixing.lua lua/media/sliced_computation.lua
+lua/media/lua_renderer.lua: lua/media/rendering.lua lua/media/sliced_computation.lua
+lua/media/magick_analyzer.lua: lua/media/media_tool_sandbox.lua
+lua/media/magick_opener.lua: lua/media/media_tool_sandbox.lua
+lua/media/magick_renderer.lua: lua/media/media_tool_sandbox.lua lua/media/rendering.lua
+lua/media/media_tool_sandbox.lua: lua/folders/folder.lua
+lua/media/recording.lua: lua/folders/folder.lua lua/media/audio_mixing.lua lua/media/live_media.lua
+lua/media/rendered_live_media.lua: lua/media/audio_mixing.lua lua/media/live_media.lua lua/media/rendering.lua
+lua/media/temporary_copies.lua: lua/folders/folder.lua lua/media/file_destinations.lua
+lua/media/vips_renderer.lua: lua/media/rendering.lua
+lua/media/wav.lua: lua/media/audio_mixing.lua lua/media/file_destinations.lua lua/media/recording.lua
+lua/model_3d/model_reader.lua: lua/files/file_system.lua
+lua/model_3d/open_model.lua: lua/model_3d/model_reader.lua
+lua/model_3d/vrm.lua: lua/files/file_search.lua
+lua/model_weights/model_weights.lua: lua/files/file_search.lua
+lua/money/accounts.lua: lua/search/index_source.lua lua/search/searchable.lua
+lua/money/in_files.lua: lua/folders/folder.lua
+lua/money/statements.lua: lua/mail/message.lua
+lua/nearby_devices/bluez.lua: lua/services/results_from_bus_calls.lua
+lua/nearby_devices/kde_connect.lua: lua/services/results_from_bus_calls.lua
+lua/net/butlerd.lua: lua/net/json_rpc_connection.lua
+lua/net/dav.lua: lua/net/routes.lua
+lua/net/discovery.lua: lua/net/routes.lua
+lua/net/downloader.lua: lua/net/url_fetcher.lua
+lua/net/feeds.lua: lua/net/routes.lua
+lua/net/graphql.lua: lua/net/routes.lua
+lua/net/ipp.lua: lua/net/routes.lua
+lua/net/mcp.lua: lua/net/routes.lua
+lua/net/network.lua: lua/net/tls.lua lua/net/url_fetcher.lua
+lua/net/network_http_client.lua: lua/net/network.lua
+lua/net/openapi.lua: lua/net/routes.lua
+lua/net/sigv4.lua: lua/net/routes.lua
+lua/net/smithy.lua: lua/net/routes.lua
+lua/net/smtp.lua: lua/net/tls.lua
+lua/net/yaml.lua: lua/data/syntax_tree.lua
+lua/networks/iwd.lua: lua/services/results_from_bus_calls.lua lua/services/state_subscriptions.lua
+lua/networks/network_manager.lua: lua/services/results_from_bus_calls.lua lua/services/state_subscriptions.lua
+lua/notes/canvases.lua: lua/documents/markdown.lua lua/documents/source_mapped_document.lua lua/notes/markdown.lua
+lua/notes/checkbox_tasks.lua: lua/documents/markdown.lua lua/notes/markdown.lua
+lua/notes/front_matter.lua: lua/data/syntax_tree.lua lua/data/yaml.lua
+lua/notes/id_linked_notes.lua: lua/documents/markdown.lua lua/notes/markdown.lua
+lua/notes/joplin.lua: lua/documents/markdown.lua lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/logseq.lua: lua/documents/markdown.lua lua/documents/source_mapped_document.lua lua/folders/folder.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/markdown.lua: lua/documents/markdown.lua lua/documents/source_mapped_document.lua
+lua/notes/note_folder.lua: lua/folders/folder.lua lua/notes/notebook_implementation.lua
+lua/notes/notebook.lua: lua/search/index_source.lua lua/search/searchable.lua
+lua/notes/notebook_backend.lua: lua/documents/source_mapped_document.lua lua/notes/notebook.lua
+lua/notes/notebook_implementation.lua: lua/documents/source_mapped_document.lua lua/notes/notebook.lua lua/search/index_source.lua
+lua/notes/notebook_migration.lua: lua/notes/notebook.lua
+lua/notes/notion.lua: lua/documents/markdown.lua lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/obsidian.lua: lua/documents/markdown.lua lua/folders/folder.lua lua/notes/canvases.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/org.lua: lua/documents/org.lua lua/documents/source_mapped_document.lua lua/folders/folder.lua lua/notes/markdown.lua lua/notes/note_folder.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua
+lua/notes/store_notebook.lua: lua/documents/markdown.lua lua/notes/id_linked_notes.lua lua/notes/markdown.lua lua/notes/notebook.lua lua/notes/notebook_implementation.lua lua/notes/obsidian.lua
+lua/object_store/content_files.lua: lua/files/file_system.lua
+lua/object_store/open_store.lua: lua/files/file_system.lua
+lua/object_store/replace_database_file.lua: lua/files/file_system.lua
+lua/object_store/store.lua: lua/object_store/query_results.lua
+lua/pages/chromium.lua: lua/pages/engine_control.lua
+lua/pages/document_element.lua: lua/pages/engine_element.lua lua/ui/elements.lua lua/ui/layout_functions.lua
+lua/pages/engine_element.lua: lua/ui/elements.lua lua/ui/layout_functions.lua
+lua/pages/http_page_loader.lua: lua/mail/message.lua lua/net/url_fetcher.lua
+lua/pages/watched_file.lua: lua/folders/folder.lua
+lua/pages/webkit.lua: lua/pages/engine_control.lua
+lua/pdf/libraries.lua: lua/files/file_system.lua lua/net/url_fetcher.lua
+lua/pdf/open_pdf.lua: lua/files/file_system.lua
+lua/pdf/pdf.lua: lua/files/file_system.lua
+lua/pdf/view.lua: lua/ui/elements.lua lua/ui/layout_functions.lua
+lua/pdog/address_references.lua: lua/search/editable_properties.lua lua/search/stored_editable_properties.lua
+lua/pdog/appearance.lua: lua/backdrop/effects.lua lua/pdog/settings.lua
+lua/pdog/appearance_changes.lua: lua/pdog/list_sorting.lua
+lua/pdog/application_source.lua: lua/pdog/palette_sources.lua lua/ui/palette.lua
+lua/pdog/available_actions.lua: lua/ui/chooser.lua
+lua/pdog/backgrounds.lua: lua/folders/folder.lua lua/folders/folder_codec.lua lua/web/codec.lua
+lua/pdog/board_views_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/pdog/bookmark_import.lua: lua/bookmarks/bookmark_import.lua lua/pdog/command_palette.lua lua/pdog/undoable_actions.lua
+lua/pdog/caret_description.lua: lua/ui/text_field.lua
+lua/pdog/changing_extensions.lua: lua/extensions/listed_extensions.lua lua/files/file_system.lua lua/pdog/confirmation_dialog.lua lua/pdog/undoable_actions.lua
+lua/pdog/clipboard_actions.lua: lua/pdog/item_transfer.lua lua/pdog/resource_window.lua lua/pdog/undoable_actions.lua
+lua/pdog/clipboard_history.lua: lua/clipboard/system_clipboard.lua lua/pdog/command_palette.lua lua/pdog/confirmation_dialog.lua lua/pdog/item_transfer.lua lua/pdog/undoable_actions.lua lua/search/indexed_source.lua lua/ui/palette.lua lua/ui/window.lua
+lua/pdog/command_palette.lua: lua/pdog/list_sorting.lua lua/pdog/palette_sources.lua lua/text/editor.lua lua/ui/palette.lua
+lua/pdog/condition_input.lua: lua/pdog/command_palette.lua lua/pdog/list_sorting.lua lua/text/editor.lua
+lua/pdog/confirmation_dialog.lua: lua/ui/elements.lua lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
+lua/pdog/content_detection.lua: lua/files/file_search.lua
+lua/pdog/desktop_palette.lua: lua/backdrop/effects.lua lua/ui/elements.lua lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
+lua/pdog/desktop_presentation.lua: lua/backdrop/effects.lua lua/pdog/desktop_palette.lua lua/pdog/embedded_viewers.lua lua/pdog/side_preview.lua lua/ui/attached_popup.lua lua/ui/buttons.lua lua/ui/chooser.lua lua/ui/elements.lua lua/ui/help_popup.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua lua/ui/tab_strip.lua lua/ui/toolbar.lua lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
+lua/pdog/device_helpers.lua: lua/data/completion.lua lua/data/languages.lua
+lua/pdog/disk_references.lua: lua/files/file_system.lua
+lua/pdog/document_formats.lua: lua/documents/chat_markdown.lua lua/documents/docx.lua lua/documents/epub.lua lua/documents/html.lua lua/documents/markdown.lua lua/documents/odt.lua lua/documents/org.lua lua/files/formats/zip.lua
+lua/pdog/document_previews.lua: lua/pdog/document_formats.lua lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/pdog/download_origin.lua: lua/files/file_system.lua lua/pdog/resource_window.lua
+lua/pdog/downloads.lua: lua/net/downloader.lua lua/pdog/clipboard_actions.lua
+lua/pdog/draft_file.lua: lua/pdog/resource_file.lua lua/ui/text_field.lua
+lua/pdog/drawing_models.lua: lua/image/encoded_image_cache.lua lua/model_3d/open_model.lua
+lua/pdog/drawn_document.lua: lua/files/formats/zip.lua lua/pages/document_element.lua lua/pdog/document_formats.lua lua/pdog/document_previews.lua lua/pdog/viewers/document.lua lua/ui/window_renderer.lua
+lua/pdog/drop_actions.lua: lua/pdog/item_transfer.lua
+lua/pdog/drop_preview.lua: lua/pdog/item_transfer.lua
+lua/pdog/drop_surface.lua: lua/ui/elements.lua lua/ui/window.lua lua/ui/window_border.lua
+lua/pdog/edited_texts.lua: lua/pdog/journal.lua lua/ui/text_field.lua
+lua/pdog/embedded_viewer.lua: lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/pdog/embedded_viewers.lua: lua/pdog/embedded_viewer.lua
+lua/pdog/encoded_file.lua: lua/pdog/resource_file.lua lua/pdog/transcoded_text_file.lua
+lua/pdog/external_questions.lua: lua/pdog/resource_window.lua
+lua/pdog/eyedropper.lua: lua/ui/elements.lua lua/ui/marking_menu.lua lua/ui/window.lua
+lua/pdog/file_name_cache.lua: lua/folders/folder.lua lua/folders/ignore_rules.lua
+lua/pdog/file_properties.lua: lua/executable_files/executable_metadata.lua lua/files/file_search.lua lua/font/properties.lua lua/model_3d/vrm.lua lua/model_weights/model_weights.lua lua/pdog/content_detection.lua lua/video/container_metadata.lua
+lua/pdog/file_search.lua: lua/files/file_search.lua lua/files/read_ahead.lua lua/folders/folder.lua lua/folders/folder_index.lua lua/folders/folder_search.lua lua/folders/ignore_rules.lua
+lua/pdog/file_search_provider.lua: lua/pdog/open_folder_search.lua lua/pdog/palette_sources.lua
+lua/pdog/file_texts.lua: lua/folders/folder.lua lua/ui/text_field.lua
+lua/pdog/finding_in_files.lua: lua/pdog/file_search.lua lua/pdog/open_text.lua lua/ui/edit_review.lua lua/ui/text_field.lua
+lua/pdog/folder_neighbors.lua: lua/pdog/list_sorting.lua
+lua/pdog/folder_size_measurement.lua: lua/disks/disk_usage.lua lua/pdog/list_sorting.lua lua/pdog/treemap.lua
+lua/pdog/folder_watcher.lua: lua/web/codec.lua
+lua/pdog/font_inspector.lua: lua/pdog/confirmation_dialog.lua lua/ui/window.lua
+lua/pdog/font_views_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/pdog/graph_view.lua: lua/ui/list.lua lua/ui/text_field.lua lua/ui/window_renderer.lua
+lua/pdog/grid_actions.lua: lua/ui/grid.lua lua/ui/grid_view.lua
+lua/pdog/grid_choosers.lua: lua/ui/chooser.lua lua/ui/grid.lua
+lua/pdog/history_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/pdog/image_conversion.lua: lua/pdog/resource_window.lua lua/pdog/undoable_actions.lua
+lua/pdog/index_keeping.lua: lua/executable_files/executable_metadata.lua lua/folders/folder_index.lua lua/image/metadata/image_metadata.lua lua/pdog/file_properties.lua lua/search/index_maintenance.lua lua/search/indexed_source.lua
+lua/pdog/index_start.lua: lua/pdog/index_keeping.lua
+lua/pdog/indexed_folders.lua: lua/files/file_search.lua lua/folders/folder_index.lua lua/folders/ignore_rules.lua lua/pdog/file_search.lua lua/pdog/settings.lua lua/search/index_process.lua lua/search/indexed_source.lua
+lua/pdog/indexed_window.lua: lua/ui/elements.lua lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
+lua/pdog/inline_playback.lua: lua/pdog/list_view.lua lua/ui/toolbar.lua
+lua/pdog/installing_fonts.lua: lua/files/file_system.lua
+lua/pdog/joined_sessions.lua: lua/pdog/journal.lua
+lua/pdog/list_neighbors.lua: lua/pdog/list_view.lua
+lua/pdog/list_types.lua: lua/pdog/list_sorting.lua
+lua/pdog/list_view.lua: lua/pdog/folder_size_measurement.lua lua/pdog/list_sorting.lua lua/pdog/treemap.lua lua/text/editor.lua lua/ui/chooser.lua lua/ui/elements.lua lua/ui/list.lua lua/ui/toolbar.lua lua/ui/window_renderer.lua
+lua/pdog/listing_source.lua: lua/pdog/list_sorting.lua lua/pdog/palette_sources.lua lua/ui/palette.lua
+lua/pdog/local_file_operations.lua: lua/files/file_system.lua lua/folders/disk_folder.lua lua/folders/folder.lua lua/pdog/undoable_actions.lua
+lua/pdog/local_folder_snapshot.lua: lua/folders/disk_folder.lua lua/folders/folder.lua lua/folders/folder_codec.lua lua/web/resource_server.lua
+lua/pdog/local_opener.lua: lua/folders/folder.lua
+lua/pdog/model_files.lua: lua/files/file_system.lua lua/model_3d/model_reader.lua lua/model_3d/open_model.lua
+lua/pdog/model_views_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/pdog/navigation.lua: lua/pdog/resource_window.lua
+lua/pdog/neighbor_navigation.lua: lua/ui/toolbar.lua
+lua/pdog/note_files.lua: lua/notes/logseq.lua lua/notes/obsidian.lua lua/notes/org.lua lua/pdog/file_name_cache.lua
+lua/pdog/notes_source.lua: lua/pdog/note_files.lua lua/pdog/open_folder_search.lua lua/pdog/palette_sources.lua
+lua/pdog/notice_window.lua: lua/ui/elements.lua lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
+lua/pdog/open_folder_search.lua: lua/files/file_search.lua lua/folders/folder.lua lua/folders/folder_index.lua lua/folders/folder_search.lua lua/folders/ignore_rules.lua lua/pdog/file_name_cache.lua lua/pdog/file_search.lua lua/search/searchable.lua
+lua/pdog/open_requests.lua: lua/files/file_system.lua
+lua/pdog/open_text.lua: lua/pdog/transcoded_text_file.lua lua/ui/elements.lua lua/ui/text_field.lua
+lua/pdog/open_windows.lua: lua/pdog/command_palette.lua lua/ui/palette.lua
+lua/pdog/opening_boards.lua: lua/boards/canvas.lua lua/boards/excalidraw.lua lua/boards/window_renderer.lua lua/drawings/clipboard.lua lua/pdog/item_transfer.lua lua/pdog/viewers/board.lua
+lua/pdog/opening_fonts.lua: lua/font/view.lua lua/pdog/viewers/font.lua
+lua/pdog/opening_images.lua: lua/image/large_image.lua lua/image/metadata/image_metadata.lua lua/pdog/content_detection.lua lua/pdog/viewers/image.lua lua/ui/window_renderer.lua
+lua/pdog/opening_models.lua: lua/model_3d/open_model.lua lua/pdog/model_files.lua lua/pdog/resource_file.lua lua/pdog/viewers/model.lua lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/pdog/opening_pdf.lua: lua/net/network.lua lua/net/url_fetcher.lua lua/pdf/view.lua lua/pdog/viewers/pdf.lua
+lua/pdog/palette_sources.lua: lua/search/searchable.lua lua/ui/palette.lua
+lua/pdog/permanent_deletion.lua: lua/folders/folder.lua lua/pdog/confirmation_dialog.lua
+lua/pdog/player_spectrum.lua: lua/video/video_player.lua
+lua/pdog/presentation.lua: lua/ui/buttons.lua lua/ui/chooser.lua lua/ui/elements.lua lua/ui/marking_menu.lua lua/ui/text_field.lua lua/ui/toolbar.lua
+lua/pdog/program.lua: lua/folders/disk_folder.lua lua/folders/folder.lua lua/pdog/address_references.lua lua/pdog/appearance.lua lua/pdog/clipboard_actions.lua lua/pdog/clipboard_history.lua lua/pdog/command_palette.lua lua/pdog/confirmation_dialog.lua lua/pdog/drop_preview.lua lua/pdog/external_questions.lua lua/pdog/folder_neighbors.lua lua/pdog/history.lua lua/pdog/item_transfer.lua lua/pdog/journal.lua lua/pdog/large_selection.lua lua/pdog/list_sorting.lua lua/pdog/local_file_operations.lua lua/pdog/navigation.lua lua/pdog/notice_window.lua lua/pdog/open_folder_search.lua lua/pdog/open_windows.lua lua/pdog/palette_sources.lua lua/pdog/remote_file_transfer.lua lua/pdog/resource_window.lua lua/pdog/saved_searches.lua lua/pdog/set_properties.lua lua/pdog/settings.lua lua/pdog/shelf.lua lua/pdog/startup/extensions.lua lua/pdog/symbols.lua lua/pdog/tabs.lua lua/pdog/undoable_actions.lua lua/ui/elements.lua lua/ui/marking_menu.lua lua/ui/palette.lua lua/ui/window.lua
+lua/pdog/property_columns.lua: lua/pdog/list_sorting.lua lua/search/editable_properties.lua
+lua/pdog/property_kinds.lua: lua/pdog/undoable_actions.lua
+lua/pdog/reading_boards.lua: lua/pdog/opening_boards.lua lua/web/codec.lua
+lua/pdog/remote_file_operations.lua: lua/pdog/undoable_actions.lua
+lua/pdog/remote_file_transfer.lua: lua/folders/folder.lua lua/pdog/undoable_actions.lua
+lua/pdog/remote_files.lua: lua/folders/folder.lua
+lua/pdog/remote_files_codec.lua: lua/folders/folder_codec.lua lua/web/codec.lua
+lua/pdog/remote_image_edits.lua: lua/folders/folder.lua
+lua/pdog/remote_image_edits_codec.lua: lua/files/file_codec.lua lua/folders/folder_codec.lua lua/web/codec.lua
+lua/pdog/remote_images.lua: lua/files/file_system.lua lua/net/url_fetcher.lua
+lua/pdog/remote_locations.lua: lua/folders/folder.lua lua/folders/remote_folders.lua
+lua/pdog/remote_source.lua: lua/pdog/command_palette.lua lua/pdog/palette_sources.lua lua/ui/palette.lua
+lua/pdog/rendered_texts_codec.lua: lua/files/file_codec.lua lua/web/codec.lua
+lua/pdog/rendering_texts.lua: lua/files/formats/zip.lua lua/files/memory_file.lua lua/pdog/content_detection.lua lua/pdog/document_formats.lua lua/pdog/remote_images.lua
+lua/pdog/repository_signs.lua: lua/pdog/list_sorting.lua
+lua/pdog/resource_client.lua: lua/web/codec.lua lua/web/resource_server.lua
+lua/pdog/resource_opener.lua: lua/folders/folder.lua
+lua/pdog/resource_opener_codec.lua: lua/folders/folder_codec.lua lua/web/codec.lua
+lua/pdog/resource_window.lua: lua/pdog/appearance.lua lua/pdog/command_palette.lua lua/pdog/confirmation_dialog.lua lua/pdog/drop_preview.lua lua/pdog/history.lua lua/pdog/item_transfer.lua lua/pdog/list_sorting.lua lua/pdog/undoable_actions.lua lua/pdog/value_picker.lua lua/pdog/window_history.lua lua/ui/buttons.lua lua/ui/chooser.lua lua/ui/elements.lua lua/ui/marking_menu.lua lua/ui/palette.lua lua/ui/text_field.lua lua/ui/toolbar.lua
+lua/pdog/saved_searches.lua: lua/folders/folder.lua lua/pdog/open_folder_search.lua lua/pdog/palette_sources.lua lua/pdog/set_properties.lua lua/pdog/undoable_actions.lua lua/ui/palette.lua
+lua/pdog/search_codec.lua: lua/web/codec.lua
+lua/pdog/search_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/pdog/serving_spectrograms.lua: lua/image/encoded_image_cache.lua
+lua/pdog/set_properties.lua: lua/folders/folder.lua lua/pdog/command_palette.lua lua/pdog/condition_input.lua lua/pdog/palette_sources.lua lua/pdog/property_kinds.lua lua/pdog/undoable_actions.lua lua/search/editable_properties.lua lua/search/stored_editable_properties.lua lua/search/text_editable_properties.lua lua/ui/palette.lua
+lua/pdog/settings.lua: lua/data/languages.lua
+lua/pdog/settings_schema.lua: lua/backdrop/effects.lua lua/pdog/list_sorting.lua
+lua/pdog/shared_folder.lua: lua/folders/folder.lua lua/pdog/image_editing.lua
+lua/pdog/shared_notebooks.lua: lua/folders/folder.lua lua/notes/note_folder.lua lua/pdog/note_files.lua lua/pdog/notes_source.lua lua/pdog/open_folder_search.lua
+lua/pdog/sharing.lua: lua/pdog/settings.lua lua/web/server.lua
+lua/pdog/sharing_window.lua: lua/ui/elements.lua lua/ui/window.lua lua/ui/window_border.lua lua/ui/window_renderer.lua
+lua/pdog/shelf.lua: lua/pdog/item_transfer.lua lua/pdog/large_selection.lua lua/pdog/shelf_folder.lua lua/pdog/undoable_actions.lua lua/search/indexed_source.lua
+lua/pdog/shelf_folder.lua: lua/clipboard/history_folder.lua lua/folders/folder.lua lua/pdog/item_transfer.lua
+lua/pdog/side_preview.lua: lua/pdog/embedded_viewer.lua lua/pdog/large_selection.lua lua/pdog/list_sorting.lua lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/pdog/sound_peaks.lua: lua/files/file_system.lua lua/search/indexed_source.lua lua/ui/toolbar.lua
+lua/pdog/sound_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/pdog/sound_spectrograms.lua: lua/image/large_image.lua
+lua/pdog/sound_voices.lua: lua/pdog/inline_playback.lua lua/ui/toolbar.lua lua/video/container_metadata.lua lua/video/video_player.lua
+lua/pdog/start.lua: lua/pdog/startup/main.lua
+lua/pdog/symbols.lua: lua/pdog/command_palette.lua lua/ui/palette.lua lua/ui/text_field.lua
+lua/pdog/tabs.lua: lua/pdog/item_transfer.lua lua/pdog/resource_window.lua
+lua/pdog/task_source.lua: lua/pdog/note_files.lua lua/pdog/notes_source.lua lua/pdog/open_folder_search.lua lua/pdog/palette_sources.lua
+lua/pdog/text_colors_codec.lua: lua/web/codec.lua
+lua/pdog/text_help.lua: lua/ui/text_field.lua
+lua/pdog/text_helping_codec.lua: lua/web/codec.lua
+lua/pdog/text_navigation.lua: lua/ui/palette.lua lua/ui/text_field.lua
+lua/pdog/theme.lua: lua/backdrop/effects.lua lua/ui/grid_view.lua lua/ui/marking_menu.lua
+lua/pdog/transcoded_text_file.lua: lua/ui/text_field.lua
+lua/pdog/trash_actions.lua: lua/pdog/confirmation_dialog.lua lua/pdog/undoable_actions.lua
+lua/pdog/treemap.lua: lua/ui/list.lua
+lua/pdog/undoable_actions.lua: lua/folders/folder.lua
+lua/pdog/value_picker.lua: lua/pdog/command_palette.lua lua/ui/palette.lua
+lua/pdog/viewer.lua: lua/pdog/confirmation_dialog.lua lua/pdog/list_sorting.lua lua/ui/chooser.lua lua/ui/elements.lua lua/ui/palette.lua lua/ui/text_field.lua lua/ui/toolbar.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/archive.lua: lua/pdog/viewers/alternative_views.lua
+lua/pdog/viewers/board.lua: lua/boards/window_renderer.lua lua/drawings/clipboard.lua lua/drawings/drawing.lua lua/drawings/drawing_tools.lua lua/web/codec.lua
+lua/pdog/viewers/character_card.lua: lua/pdog/content_detection.lua lua/pdog/viewers/alternative_views.lua
+lua/pdog/viewers/chat.lua: lua/pdog/content_detection.lua lua/pdog/viewers/alternative_views.lua
+lua/pdog/viewers/data.lua: lua/data/completion.lua lua/data/data_outline.lua lua/data/languages.lua lua/data/records.lua lua/pdog/graph_view.lua lua/pdog/open_text.lua lua/pdog/viewers/document.lua lua/ui/chooser.lua lua/ui/grid.lua lua/ui/grid_view.lua lua/ui/text_field.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/document.lua: lua/ui/text_field.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/extension.lua: lua/extensions/listed_extensions.lua lua/folders/folder.lua lua/pdog/changing_extensions.lua lua/pdog/undoable_actions.lua
+lua/pdog/viewers/file_header.lua: lua/pdog/resource_file.lua
+lua/pdog/viewers/folder.lua: lua/disks/disk_usage.lua lua/pdog/folder_size_measurement.lua lua/pdog/inline_playback.lua lua/pdog/list_sorting.lua lua/pdog/list_view.lua lua/pdog/repository_signs.lua
+lua/pdog/viewers/font.lua: lua/ui/chooser.lua lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/image.lua: lua/boards/window_renderer.lua lua/drawings/drawing.lua lua/drawings/image_drawing.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/list.lua: lua/pdog/list_neighbors.lua lua/pdog/list_sorting.lua lua/pdog/list_view.lua
+lua/pdog/viewers/list_row.lua: lua/pdog/list_sorting.lua
+lua/pdog/viewers/metadata.lua: lua/image/metadata/image_metadata.lua lua/pdog/content_detection.lua lua/search/editable_properties.lua
+lua/pdog/viewers/model.lua: lua/ui/chooser.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/pdf.lua: lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/script.lua: lua/terminals/terminal_element.lua lua/ui/window_renderer.lua lua/writing/shebang.lua
+lua/pdog/viewers/software.lua: lua/pdog/list_sorting.lua
+lua/pdog/viewers/sound_connections.lua: lua/ui/list.lua lua/web/codec.lua
+lua/pdog/viewers/sound_pack.lua: lua/key_sounds/typed_sounds.lua lua/pdog/viewers/alternative_views.lua
+lua/pdog/viewers/spectrogram.lua: lua/image/large_image.lua lua/pdog/viewers/alternative_views.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/table.lua: lua/files/formats/zip.lua lua/pdog/draft_file.lua lua/pdog/encoded_file.lua lua/pdog/open_text.lua lua/pdog/resource_file.lua lua/pdog/transcoded_text_file.lua lua/tables/csv.lua lua/tables/sqlite.lua lua/tables/table_edits.lua lua/tables/table_names.lua lua/tables/table_preview.lua lua/tables/xlsx.lua lua/ui/chooser.lua lua/ui/grid.lua lua/ui/grid_view.lua lua/ui/window_renderer.lua
+lua/pdog/viewers/text.lua: lua/pdog/open_text.lua lua/ui/text_field.lua
+lua/pdog/viewers/text_alternative.lua: lua/pdog/viewers/alternative_views.lua
+lua/pdog/viewers/trash.lua: lua/pdog/list_neighbors.lua lua/pdog/list_sorting.lua lua/pdog/list_view.lua
+lua/pdog/viewers/video.lua: lua/pdog/content_detection.lua lua/pdog/viewers/spectrogram.lua lua/ui/chooser.lua lua/ui/toolbar.lua lua/ui/window_renderer.lua lua/video/container_metadata.lua lua/video/video_player.lua
+lua/pdog/web_access.lua: lua/files/file_system.lua
+lua/pdog/web_loading.lua: lua/files/file_system.lua lua/net/network.lua lua/pdog/drawn_document.lua lua/pdog/remote_images.lua lua/pdog/viewers/document.lua lua/search/indexed_source.lua
+lua/pdog/web_page.lua: lua/audio_analysis/spectrogram_images_codec.lua lua/audio_analysis/waveforms_codec.lua lua/folders/folder.lua lua/folders/folder_codec.lua lua/image/tiles_codec.lua lua/pdog/board_views_codec.lua lua/pdog/font_views_codec.lua lua/pdog/model_views_codec.lua lua/pdog/open_folder_search.lua lua/pdog/remote_files_codec.lua lua/pdog/remote_image_edits_codec.lua lua/pdog/rendered_texts_codec.lua lua/pdog/search_codec.lua lua/pdog/shared_notebooks.lua lua/pdog/text_colors_codec.lua lua/pdog/text_helping_codec.lua lua/web/codec.lua lua/web/resource_server.lua lua/web/server.lua
+lua/pdog/window_history.lua: lua/pdog/history.lua
+lua/pdog/window_layout.lua: lua/ui/palette.lua
+lua/people/people.lua: lua/search/index_source.lua lua/search/searchable.lua
+lua/people/vcard_address_book.lua: lua/icalendar_vcard/card.lua
+lua/players/mpris.lua: lua/services/results_from_bus_calls.lua
+lua/power/kernel_supply.lua: lua/services/state_subscriptions.lua
+lua/power/logind.lua: lua/services/results_from_bus_calls.lua
+lua/power/upower.lua: lua/services/results_from_bus_calls.lua lua/services/state_subscriptions.lua
+lua/power/virtual.lua: lua/processes/qmp.lua
+lua/printers/pdf_files.lua: lua/folders/folder.lua
+lua/processes/podman.lua: lua/repositories/command_queue.lua
+lua/processes/program_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/processes/systemd.lua: lua/processes/systemd_units.lua
+lua/processes/systemd_units.lua: lua/services/results_from_bus_calls.lua
+lua/processes/virtual_machine.lua: lua/processes/qmp.lua
+lua/programs/apk.lua: lua/folders/folder.lua lua/programs/run_to_completion.lua lua/repositories/command_queue.lua
+lua/programs/nix_profile.lua: lua/repositories/command_queue.lua
+lua/programs/run_to_completion.lua: lua/repositories/command_queue.lua
+lua/query_answers/units.lua: lua/query_answers/calculation.lua
+lua/repositories/command_queue.lua: lua/folders/folder.lua
+lua/repositories/files.lua: lua/folders/folder.lua
+lua/repositories/git.lua: lua/folders/folder.lua lua/repositories/command_queue.lua lua/repositories/repository_implementation.lua
+lua/repositories/git_commit.lua: lua/files/file_system.lua lua/folders/folder.lua
+lua/repositories/git_folder_state.lua: lua/files/file_system.lua
+lua/repositories/git_login.lua: lua/repositories/command_queue.lua
+lua/repositories/jj.lua: lua/folders/folder.lua lua/repositories/command_queue.lua lua/repositories/repository_implementation.lua
+lua/repositories/pijul.lua: lua/folders/folder.lua lua/repositories/command_queue.lua lua/repositories/repository_implementation.lua
+lua/repositories/repository_codec.lua: lua/web/codec.lua
+lua/repositories/repository_implementation.lua: lua/folders/folder.lua lua/repositories/command_queue.lua
+lua/repositories/svn.lua: lua/folders/folder.lua lua/repositories/command_queue.lua lua/repositories/repository_implementation.lua
+lua/resource_annotations/combined_shelf.lua: lua/folders/folder.lua
+lua/resource_annotations/file_shelf.lua: lua/folders/folder.lua
+lua/resource_annotations/item_types.lua: lua/folders/folder.lua
+lua/resource_annotations/mark.lua: lua/search/searchable.lua
+lua/sandboxed_process/child_start.lua: lua/linux/sandboxed_process_child.lua lua/windows/sandboxed_process_child.lua
+lua/sandboxed_process/process.lua: lua/files/file_system.lua
+lua/schedules/cron_tasks.lua: lua/folders/folder.lua
+lua/schedules/listed_services.lua: lua/schedules/service_sources.lua
+lua/schedules/runit_services.lua: lua/folders/folder.lua
+lua/schedules/service_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/schedules/systemd_service.lua: lua/processes/systemd_units.lua
+lua/schedules/systemd_service_source.lua: lua/processes/systemd_units.lua lua/schedules/service_sources.lua lua/schedules/systemd_service.lua lua/services/results_from_bus_calls.lua
+lua/schedules/systemd_services.lua: lua/schedules/systemd_service.lua
+lua/schedules/systemd_tasks.lua: lua/logs/journal.lua lua/processes/systemd_units.lua lua/repositories/command_queue.lua
+lua/screens/backlight_brightness_controls.lua: lua/services/results_from_bus_calls.lua lua/services/state_subscriptions.lua
+lua/screens/ddc_brightness_controls.lua: lua/repositories/command_queue.lua
+lua/screens/desktop_color_picker.lua: lua/services/results_from_bus_calls.lua
+lua/screens/mutter_screens.lua: lua/services/results_from_bus_calls.lua
+lua/screens/web_address_opener.lua: lua/services/results_from_bus_calls.lua
+lua/search/index_maintenance.lua: lua/search/index_process.lua lua/search/indexed_source.lua
+lua/search/index_process.lua: lua/search/index_file.lua
+lua/search/index_source.lua: lua/search/searchable.lua
+lua/search/index_worker.lua: lua/search/index_process.lua
+lua/search/indexed_source.lua: lua/search/index_file.lua lua/search/index_process.lua lua/search/index_source.lua lua/search/searchable.lua
+lua/search/indexes.lua: lua/search/index_process.lua
+lua/search/item_list_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/search/property_codec.lua: lua/web/codec.lua
+lua/search/stored_editable_properties.lua: lua/resource_annotations/json_lines.lua lua/search/editable_properties.lua
+lua/search/text_editable_properties.lua: lua/search/editable_properties.lua
+lua/secrets/keepass.lua: lua/repositories/command_queue.lua
+lua/secrets/secret_service.lua: lua/services/results_from_bus_calls.lua
+lua/services/bus_objects.lua: lua/services/results_from_bus_calls.lua
+lua/settings/git.lua: lua/repositories/command_queue.lua
+lua/settings/gsettings.lua: lua/repositories/command_queue.lua lua/services/results_from_bus_calls.lua
+lua/settings/sysctl.lua: lua/folders/folder.lua lua/repositories/command_queue.lua
+lua/settings/sysfs_values.lua: lua/linux/files.lua
+lua/software/nix.lua: lua/tables/sqlite.lua
+lua/software/software_rows_codec.lua: lua/search/property_codec.lua lua/web/codec.lua
+lua/tables/csv.lua: lua/folders/folder.lua
+lua/tables/sqlite_apart.lua: lua/tables/sqlite.lua
+lua/tables/xlsx.lua: lua/documents/archive.lua lua/files/formats/zip.lua
+lua/tasks/task.lua: lua/search/index_source.lua lua/search/searchable.lua
+lua/tasks/todo_txt.lua: lua/folders/folder.lua
+lua/tasks/vtodo_task_list.lua: lua/icalendar_vcard/card.lua
+lua/terminals/local_terminals.lua: lua/terminals/terminal_session.lua
+lua/terminals/terminal_element.lua: lua/ui/elements.lua lua/ui/layout_functions.lua
+lua/terminals/tmux.lua: lua/terminals/terminal_session.lua
+lua/text/source_edits.lua: lua/files/file_system.lua
+lua/ui/accessibility_tree.lua: lua/ui/element_tree.lua lua/ui/elements.lua
+lua/ui/adjacent_controls.lua: lua/ui/attached_popup.lua lua/ui/elements.lua
+lua/ui/atspi.lua: lua/text/editor.lua lua/ui/element_tree.lua lua/ui/text_field.lua
+lua/ui/attached_popup.lua: lua/backdrop/effects.lua lua/ui/element_tree.lua lua/ui/elements.lua lua/ui/text_field.lua
+lua/ui/buttons.lua: lua/ui/elements.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua
+lua/ui/chooser.lua: lua/ui/elements.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua lua/ui/text_field.lua
+lua/ui/color_chooser.lua: lua/ui/chooser.lua
+lua/ui/control.lua: lua/ui/text_field.lua
+lua/ui/desktop_color_scheme.lua: lua/services/results_from_bus_calls.lua
+lua/ui/desktop_reduced_motion.lua: lua/services/results_from_bus_calls.lua
+lua/ui/edit_review.lua: lua/ui/list.lua lua/ui/text_field.lua
+lua/ui/element_tree.lua: lua/text/editor.lua lua/ui/elements.lua
+lua/ui/elements.lua: lua/text/editor.lua
+lua/ui/field_accessibility.lua: lua/text/editor.lua
+lua/ui/field_comparison.lua: lua/ui/text_field.lua
+lua/ui/field_search.lua: lua/text/editor.lua lua/ui/text_field.lua
+lua/ui/grid_view.lua: lua/ui/elements.lua lua/ui/grid.lua lua/ui/layout_functions.lua lua/ui/text_field.lua lua/ui/window_styles.lua
+lua/ui/help_popup.lua: lua/ui/attached_popup.lua lua/ui/elements.lua lua/ui/layout_functions.lua lua/ui/markdown_elements.lua lua/ui/marking_menu.lua lua/ui/text_field.lua
+lua/ui/icons.lua: lua/ui/elements.lua
+lua/ui/input.lua: lua/ui/element_tree.lua lua/ui/text_field.lua
+lua/ui/layout_functions.lua: lua/ui/elements.lua
+lua/ui/layout_styles.lua: lua/ui/layouts/column.lua lua/ui/layouts/grid_areas.lua lua/ui/layouts/tile_grid.lua lua/ui/layouts/wrapping_row.lua
+lua/ui/markdown_elements.lua: lua/ui/elements.lua lua/ui/layout_functions.lua
+lua/ui/marking_menu.lua: lua/ui/attached_popup.lua lua/ui/elements.lua
+lua/ui/markup.lua: lua/ui/toolbar.lua
+lua/ui/menu_popup.lua: lua/ui/element_tree.lua lua/ui/elements.lua lua/ui/window_renderer.lua
+lua/ui/page_description.lua: lua/ui/elements.lua lua/ui/list.lua lua/ui/text_field.lua lua/ui/toolbar.lua
+lua/ui/palette.lua: lua/text/editor.lua lua/ui/list.lua lua/ui/text_field.lua
+lua/ui/persistent_state.lua: lua/ui/elements.lua lua/ui/text_field.lua
+lua/ui/persistent_state_json.lua: lua/ui/text_field.lua
+lua/ui/search.lua: lua/ui/text_field.lua
+lua/ui/tab_strip.lua: lua/ui/elements.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua
+lua/ui/test_window.lua: lua/ui/element_tree.lua lua/ui/elements.lua
+lua/ui/text_commands.lua: lua/text/editor.lua lua/ui/text_field.lua
+lua/ui/text_field.lua: lua/text/editor.lua
+lua/ui/text_field_renderer.lua: lua/text/editor.lua lua/ui/text_field.lua
+lua/ui/title_bar.lua: lua/ui/elements.lua lua/ui/layout_functions.lua
+lua/ui/toolbar.lua: lua/ui/elements.lua lua/ui/layout_functions.lua lua/ui/marking_menu.lua
+lua/ui/user_preferences.lua: lua/ui/elements.lua
+lua/ui/window.lua: lua/text/editor.lua lua/ui/element_tree.lua lua/ui/elements.lua lua/ui/menu_popup.lua lua/ui/text_field.lua lua/ui/window_border.lua
+lua/ui/window_border.lua: lua/ui/elements.lua
+lua/ui/window_renderer.lua: lua/ui/element_tree.lua lua/ui/elements.lua lua/ui/field_search.lua lua/ui/layout_functions.lua lua/ui/menu.lua lua/ui/select.lua lua/ui/text_field.lua lua/ui/toolbar.lua lua/ui/window_styles.lua
+lua/ui/window_styles.lua: lua/ui/elements.lua
+lua/ui/zoomable_plane.lua: lua/ui/elements.lua lua/ui/list.lua
+lua/video/container_metadata.lua: lua/files/file_search.lua
+lua/video/ffmpeg_libraries.lua: lua/files/file_system.lua
+lua/video/media_source.lua: lua/files/file_system.lua
+lua/video/video_reader.lua: lua/files/file_system.lua
+lua/wayland/buffer_pool.lua: lua/linux/gpu_process.lua
+lua/wayland/data_exchange.lua: lua/clipboard/system_clipboard.lua
+lua/wayland/desktop_script_positions.lua: lua/wayland/window_positions.lua
+lua/wayland/dmabuf.lua: lua/linux/gpu_process.lua
+lua/wayland/surface.lua: lua/linux/gpu_process.lua
+lua/wayland/sway.lua: lua/wayland/window_positions.lua
+lua/wayland/window.lua: lua/linux/gpu_process.lua lua/wayland/data_exchange.lua lua/wayland/hyprland_ipc.lua lua/wayland/window_positions.lua
+lua/web/call_registry.lua: lua/web/codec.lua lua/web/resource_server.lua
+lua/web/device_connection_view.lua: lua/web/server.lua
+lua/web/event_stream.lua: lua/web/codec.lua
+lua/web/page_files.lua: lua/web/server.lua
+lua/web/resource_server.lua: lua/web/codec.lua
+lua/web/server.lua: lua/web/event_stream.lua lua/web/resource_server.lua
+lua/web/shared_object_server.lua: lua/web/event_stream.lua
+lua/web/type_descriptions.lua: lua/web/codec.lua
+lua/windows.lua: lua/windows/system.lua lua/windows/worker_process.lua
+lua/windows/commands.lua: lua/files/file_system.lua
+lua/windows/file_handles.lua: lua/files/file_system.lua
+lua/windows/file_watcher.lua: lua/files/file_system.lua
+lua/windows/files.lua: lua/files/file_system.lua
+lua/windows/native_window.lua: lua/windows/data_exchange.lua
+lua/windows/network.lua: lua/net/network.lua lua/net/routes.lua lua/net/tls.lua lua/web/server.lua
+lua/windows/system.lua: lua/files/file_system.lua lua/folders/disk_folder.lua lua/folders/folder.lua lua/image/flattened_reading.lua lua/image/thumbnails.lua lua/object_store/open_store.lua lua/repositories/git_commit.lua lua/search/indexed_source.lua lua/search/indexes.lua lua/svg/svg_image_renderer.lua lua/text/system_fonts.lua lua/video/video_player.lua lua/web/server.lua lua/windows/data_exchange.lua lua/windows/files.lua lua/windows/network.lua lua/windows/sandboxed_process.lua lua/windows/sound_lines.lua lua/windows/standing.lua lua/windows/trash.lua lua/windows/worker_process.lua lua/writing/tree_sitter_highlighter.lua
+lua/windows/trash.lua: lua/files/file_system.lua lua/folders/folder.lua
+lua/windows/window.lua: lua/windows/data_exchange.lua
+lua/windows/worker_process.lua: lua/folders/disk_folder.lua lua/windows/files.lua
+lua/worker_process.lua: lua/files/file_system.lua lua/folders/folder.lua
+lua/writing/checkers/shellcheck.lua: lua/writing/external_checker.lua
+lua/writing/grammar_unpacker.lua: lua/files/file_system.lua
+lua/writing/hunspell.lua: lua/repositories/command_queue.lua
+lua/writing/language_client.lua: lua/folders/folder.lua
+lua/writing/tree_sitter_highlighter.lua: lua/files/file_system.lua
+lua/x11/clipboard.lua: lua/clipboard/system_clipboard.lua

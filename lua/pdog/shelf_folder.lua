@@ -25,6 +25,7 @@ local M = {}
 
 --: Item = { copy = shelves.Copy, name = String, path = Optional(String), at = Optional(String), written = Optional(String) }
 --: Options = { history = histories.History, folder_at = Function({ String }, { folders.Folder }), path_of = Function({ String }, { Optional(String) }), now = Optional(Function({ String }, { Optional(String) })), find = Function({ String, Function({ things_at.Found }, {}) }, {}), tools = results.EventLoop }
+--: is_data_type(Options)
 --: ShelfFolder = { folder = folders.Folder, items = Function({}, { List(Item) }), item = Function({ String }, { Optional(Item) }), read = Function({ Function({ List(Item) }, {}) }, {}), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 
 function M.new(o)

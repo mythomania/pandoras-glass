@@ -21,6 +21,7 @@ local M = {}
 -- argument_name: The argument that is the body. nil: The body is a record of all arguments without a location.
 -- encode_body(value): Writes the body, if no encoder for the media type is suitable.
 --: RequestBody = { argument_name = Optional(String), media_type = String, data_type = types.DataType, xml_name = Optional(XmlName), encode_body = Optional(Function({ Json }, { String })) }
+--: is_data_type(RequestBody)
 -- status: Such as "200", "2XX" or "default".
 -- body_field_name, header_locations: If the result is more than the body, the field that gets the body, and the fields that get headers.
 -- wrapper_element_name: The XML element that contains the result, if it isn't the root element.
@@ -33,7 +34,9 @@ local M = {}
 --: Routes = Map(String, Route)
 --: SignRequest = Function({ http.ClientRequest, List(List(String)) }, { Optional(http.ClientRequest), Optional(String) })
 --: HttpServiceOptions = { base_path = String, sign_request = Optional(SignRequest), headers = List(http.HeaderField), outcome_from_error_response = Optional(Function({ http.ResponseHead, String }, { Optional(services.CallOutcome) })), idle_timeout_ms = Optional(Number) }
+--: is_data_type(HttpServiceOptions)
 --: HttpServiceDependencies = { now_ms = Function({}, { Number }), now_unix_seconds = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.ContentDecoder }) }
+--: is_data_type(HttpServiceDependencies)
 --: extends(HttpServiceDependencies, http.HttpClientDependencies)
 
 -- Maximum size of a response that is kept in memory. Doesn't apply if on_partial_result receives the parts.

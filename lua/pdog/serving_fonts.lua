@@ -16,6 +16,7 @@ local M = {}
 -- running: how many files are read now. waits: what begins when one of them is done.
 --: Line = { running = Number, waits = List(Function({}, {})) }
 --: Options = { line = Line, tools = results.EventLoop, reader = readings.FontReader, path_of = Function({ files.File }, { Optional(String) }), names = Function({}, { names.CharacterNames }) }
+--: is_data_type(Options)
 
 local FAR = "This font can't be read here."
 

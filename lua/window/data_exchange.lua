@@ -10,11 +10,15 @@ local latin1 = require("window.latin1")
 -- on_offer_ended(end_reason): The drag has ended, or the data in the clipboard was replaced.
 -- allows_move: For dragged files: other programs may move them if the user asks for it. nil: they may only copy them.
 -- media_types_to_store: The types from which a clipboard history can restore the others; nil: all types.
---: DataSource = {
---:   media_types = List(String), provide_data = Function({ String, Function({ Optional(String) }, {}) }, {}),
---:   on_offer_ended = Optional(Function({ OfferEndReason }, {})), allows_move = Optional(Boolean),
---:   media_types_to_store = Optional(List(String)),
---: }
+local DataSource = {} --: is_interface(DataSource)
+DataSource.media_types = {} --: is_interface_field(DataSource.media_types, List(String))
+function DataSource.provide_data(media_type, on_data)
+	--: is(media_type, String); is(on_data, Function({ Optional(String) }, {}))
+	--: returns()
+end
+DataSource.on_offer_ended = {} --: is_interface_field(DataSource.on_offer_ended, Optional(Function({ OfferEndReason }, {})))
+DataSource.allows_move = {} --: is_interface_field(DataSource.allows_move, Optional(Boolean))
+DataSource.media_types_to_store = {} --: is_interface_field(DataSource.media_types_to_store, Optional(List(String)))
 -- "accepted": A window, of any program, has taken the dragged data.
 -- "dropped outside": It was dropped where there is no window. Only some desktops report this; on others, the reason is "canceled".
 --: OfferEndReason = OneOf("accepted", "canceled", "dropped outside", "replaced")
@@ -32,13 +36,23 @@ local latin1 = require("window.latin1")
 --   doesn't provide them. nil if not supported.
 -- is_move_allowed(): Returns whether the source allows moving the files.
 -- set_drop_effect(effect): Sets the effect that the pointer shows, on systems where the program under the pointer determines it.
---: DataOffer = {
---:   media_types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}),
---:   read_with_limit = Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })),
---:   set_accepted_type = Function({ Optional(String) }, {}), finish_reading = Function({}, {}),
---:   get_pressed_modifiers = Optional(Function({}, { Optional(PressedModifiers) })), is_move_allowed = Optional(Function({}, { Boolean })),
---:   set_drop_effect = Optional(Function({ DropEffect }, {})),
---: }
+local DataOffer = {} --: is_interface(DataOffer)
+DataOffer.media_types = {} --: is_interface_field(DataOffer.media_types, Map(String, Boolean))
+function DataOffer.read(media_type, on_data)
+	--: is(media_type, String); is(on_data, Function({ Optional(String) }, {}))
+	--: returns()
+end
+DataOffer.read_with_limit = {} --: is_interface_field(DataOffer.read_with_limit, Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })))
+function DataOffer.set_accepted_type(media_type)
+	--: is(media_type, Optional(String))
+	--: returns()
+end
+function DataOffer.finish_reading()
+	--: returns()
+end
+DataOffer.get_pressed_modifiers = {} --: is_interface_field(DataOffer.get_pressed_modifiers, Optional(Function({}, { Optional(PressedModifiers) })))
+DataOffer.is_move_allowed = {} --: is_interface_field(DataOffer.is_move_allowed, Optional(Function({}, { Boolean })))
+DataOffer.set_drop_effect = {} --: is_interface_field(DataOffer.set_drop_effect, Optional(Function({ DropEffect }, {})))
 --: DropEffect = OneOf("copy", "move", "link")
 --: DataOfferCallback = Function({ Optional(DataOffer) }, {})
 
@@ -91,5 +105,8 @@ function M.create_local_offer(data_source, schedule)
 end
 
 M.create_text_source, M.find_text_type, M.read_text = create_text_source, find_text_type, read_text
+
+M.DataSource = DataSource
+M.DataOffer = DataOffer
 
 return M

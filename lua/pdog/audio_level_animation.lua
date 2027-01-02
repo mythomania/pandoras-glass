@@ -37,6 +37,7 @@ local floor, max = math.floor, math.max
 --:   sounds = Function({}, { Boolean }),
 --:   on_values_changed = Function({}, {}),
 --: }
+--: is_data_type(Options)
 --: Moving = {
 --:   values = Function({}, { List(Number) }),
 --: }

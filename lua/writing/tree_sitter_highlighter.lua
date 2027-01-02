@@ -28,6 +28,7 @@ local MAX_RANGE_COUNT, MAX_MISSING_NAMES_BYTES = 60000, 1024
 -- list_languages(): Returns the languages that are known now. unpack_grammars: Of writing.grammar_unpacker, if the system can't load
 -- compressed libraries.
 --: TreeSitterHighlighterOptions = { unpack_grammars = Optional(grammar_unpacker.UnpackGrammars), files = file_system.FileSystem, memory = memories.Memory, root = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), start = Function({ sandboxed_process.SandboxedProcessOptions }, { Optional(sandboxed_process.SandboxedProcess), Optional(String) }), list_languages = Function({}, { List(languages.Language) }), log = Function({ String }, {}) }
+--: is_data_type(TreeSitterHighlighterOptions)
 -- MAX_PATCH_ROUNDS: The maximum number of unclosed strings that are searched for after each change.
 -- FIRST_EXTRA_BYTES, EXTRA_BYTES_FACTOR, MAX_EXTRA_BYTES: How far (bytes) before the requested part the search for the start of such a
 -- string begins, the factor for each further attempt, and the maximum.

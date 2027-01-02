@@ -24,7 +24,12 @@ local huge, max, min = math.huge, math.max, math.min
 -- Lists those of the given keys that exist, in the order of the items.
 --: ListExistingKeys = Function({ List(String), Function({ List(String) }, {}) }, {})
 -- The implementation of the queries by the owner of the items. The functions call the callback immediately or later.
---: ItemQueryFunctions = { find_key_at_delta = FindKeyAtDelta, list_keys_between = ListKeysBetween, list_all_keys = ListAllKeys, find_next_by_name_prefix = FindNextByNamePrefix, list_existing_keys = ListExistingKeys }
+local ItemQueryFunctions = {} --: is_interface(ItemQueryFunctions)
+ItemQueryFunctions.find_key_at_delta = {} --: is_interface_field(ItemQueryFunctions.find_key_at_delta, FindKeyAtDelta)
+ItemQueryFunctions.list_keys_between = {} --: is_interface_field(ItemQueryFunctions.list_keys_between, ListKeysBetween)
+ItemQueryFunctions.list_all_keys = {} --: is_interface_field(ItemQueryFunctions.list_all_keys, ListAllKeys)
+ItemQueryFunctions.find_next_by_name_prefix = {} --: is_interface_field(ItemQueryFunctions.find_next_by_name_prefix, FindNextByNamePrefix)
+ItemQueryFunctions.list_existing_keys = {} --: is_interface_field(ItemQueryFunctions.list_existing_keys, ListExistingKeys)
 -- The queries for the items of one list.
 -- run_after_pending_queries: runs a function after all previous queries have been answered, or immediately if there are none. Everything
 -- that uses the active item or the selection has to be run this way.
@@ -283,5 +288,7 @@ function ItemQueryQueue:create_queries_for_source(source)
 end
 
 M.ItemQueryQueue = ItemQueryQueue
+
+M.ItemQueryFunctions = ItemQueryFunctions
 
 return M

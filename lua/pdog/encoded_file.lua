@@ -11,6 +11,7 @@ local results = require("results")
 local M = {}
 
 --: Options = { tools = results.EventLoop, look = file_at.Look, encoding = encoded.Encoded, begins = String }
+--: is_data_type(Options)
 --: Encoded_file = { look = file_at.Look, again = Function({}, {}) }
 
 function M.new(o)

@@ -11,6 +11,7 @@ local M = {}
 --: local Json = json.Json
 --: Kept = { out = Json, texts = Map(String, String) }
 --: Options = { storage = browsers.Storage, share = String, log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Unsaved = { keep = Function({ String, Json, Map(String, String) }, { Boolean }), drop = Function({ String }, {}), move = Function({ String, String }, {}), find = Function({ String }, { Optional(Kept) }) }
 
 function M.new(o)

@@ -32,11 +32,25 @@ local PIECE = 4 * 1024 * 1024
 
 --: local Model = reading.Model
 --: From = { path = Optional(String), bytes = Optional(String) }
---: File = { read = Function({ reading.ModelReadCallback }, {}),
---:     read_referenced_file = Function({ List(String), memories.Bytes, Function({ Optional(String) }, {}) }, {}),
---:     picture_beside = Function({ List(String), Function({ Optional(From) }, {}) }, {}) }
+local File = {} --: is_interface(File)
+function File.read(on_model_read)
+	--: is(on_model_read, reading.ModelReadCallback)
+	--: returns()
+end
+function File.read_referenced_file(file_path_parts, destination_bytes, on_referenced_file_read)
+	--: is(file_path_parts, List(String))
+	--: is(destination_bytes, memories.Bytes)
+	--: is(on_referenced_file_read, Function({ Optional(String) }, {}))
+	--: returns()
+end
+function File.picture_beside(file_path_parts, on_picture_found)
+	--: is(file_path_parts, List(String))
+	--: is(on_picture_found, Function({ Optional(From) }, {}))
+	--: returns()
+end
 --: Options = { memory = memories.Memory, schedule = Function({ Function({}, {}), Optional(Number) }, {}),
 --:     picture = Function({ From, Function({ Optional(pixel_images.PixelImage), Optional(Number), Optional(Number) }, {}) }, {}), drawer = drawing.Drawer }
+--: is_data_type(Options)
 --: OpenedModel = { scene = scenes.Scene, source = drawing.Source, cameras = List(cameras.FileCamera), warnings = List(scenes.SceneWarning), prepare_rendering = Function({ Function({ Optional(drawing.Shown), Optional(String) }, {}) }, {}), close = Function({}, {}) }
 
 --: Opening = { open = Function({ File, Boolean, Function({ Optional(OpenedModel), Optional(String) }, {}) }, {}), create_thumbnail = Function({ File, Number, Boolean, cameras.InitialViewOptions, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}) }

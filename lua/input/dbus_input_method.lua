@@ -22,6 +22,7 @@ local number, text_value, items = value.number, value.text, value.items
 -- program_name: The name that input methods know this program by.
 -- connect_session_bus, connect_ibus: Return nil if there is no connection.
 --: InputMethodDependencies = { program_name = String, now_ms = Function({}, { Number }), connect_session_bus = Function({}, { Optional(Bus) }), connect_ibus = Function({}, { Optional(Bus) }) }
+--: is_data_type(InputMethodDependencies)
 
 --: local PreeditSegment = input_methods.PreeditSegment
 --: local InputMethodPreedit = input_methods.InputMethodPreedit
@@ -29,6 +30,7 @@ local number, text_value, items = value.number, value.text, value.items
 -- on_update: Updates that arrive together are reported as one. All updates are ignored while no text field has the focus.
 -- on_key_forwarded(keysym, real_modifier_mask, is_release): A key that the input method sends back, which the window must process as typed.
 --: InputMethodCallbacks = { on_update = Function({ InputMethodUpdate }, {}), on_key_forwarded = Function({ Number, Number, Boolean }, {}) }
+--: is_data_type(InputMethodCallbacks)
 
 -- caret_rect: In logical pixels, relative to the surface.
 -- scale: Device pixels per logical pixel.

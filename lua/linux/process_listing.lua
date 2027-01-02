@@ -19,6 +19,7 @@ local watcher = require("linux.watcher")
 --:   now_ms = Function({}, { Number }),
 --:   root = String,
 --: }
+--: is_data_type(ProcessListingDependencies)
 
 local READ_BUFFER_BYTES = 4096
 

@@ -246,7 +246,7 @@ local function compile_all(command, most, all, at)
 	if not programs.run_all(list, tonumber(jobs)) then programs.fail(command[1] .. " failed") end
 end
 
--- libwebp, libavif and libaom behind write.c, whose functions are all that is exported: it writes WebP, AVIF and GIF (docs/converting.md, section 7). It isn't
+-- libwebp, libavif and libaom behind write.c, whose functions are all that is exported: it writes WebP, AVIF and GIF (docs/converting.md, "Image, audio and video encoders"). It isn't
 -- built unless it's asked for by name, as it's too large to come with the program: lua/built_from_source/image_encoder_build.lua builds it on the person's computer. Of libaom there is
 -- only the encoder, for 8 bits. Nothing in it starts a thread. Needs cmake, nasm and perl, too.
 --

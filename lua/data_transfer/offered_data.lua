@@ -13,8 +13,10 @@ local M = {}
 M.text = selections.create_text_source
 
 --: Other = { type = String, bytes = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}) }
+--: is_data_type(Other)
 -- type: of the file. read: the bytes of a file. log: told why something can't be handed out.
 --: File = { type = Optional(String), path = Function({ Function({ Optional(String), Optional(String) }, {}) }, {}), read = Function({ String }, { Optional(String), Optional(String) }), more = List(Other), log = Function({ String }, {}) }
+--: is_data_type(File)
 
 function M.file(o)
 	--: is(o, File)

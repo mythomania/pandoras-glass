@@ -20,6 +20,7 @@ local ui_windows = require("ui.window")
 local M = {}
 
 --: Options = { sharing = sharings.Sharing, shown = Function({ String }, { String }), is_folder = Function({ String }, { Boolean }), has_home = Function({ String }, { Boolean }), open_settings = Function({}, {}), memory = memories.Memory, seen = Function({}, { seens.Theme }), bindings = bindings.BindingIndex, windows = ui_windows.Windows, person = elements.UserPreferences, log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 local WIDE, HIGH = 520, 680
 local OTHER = "other"

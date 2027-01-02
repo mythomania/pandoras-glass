@@ -21,8 +21,18 @@ local M = {}
 --: Why = OneOf("finished", "too long", "refused")
 --: End = { discriminator = "end", why = Why }
 --: Piece = OneOf(Text, End)
---: Model = { name = results.Key(String), ask = Function({ Question, results.ResultCallback(results.ListPage(Piece)) }, { Running }) }
---: Models = { list_models = results.ReadOnly(Function({ results.ResultCallback(List(Model)) }, { Running })) }
+local Model = {} --: is_interface(Model)
+Model.name = {} --: is_interface_field(Model.name, results.Key(String))
+function Model.ask(model_question, on_model_ask_result)
+	--: is(model_question, Question)
+	--: is(on_model_ask_result, results.ResultCallback(results.ListPage(Piece)))
+	--: returns(Running)
+end
+local Models = {} --: is_interface(Models)
+function Models.list_models(on_models_list_models_result)
+	--: is(on_models_list_models_result, results.ResultCallback(List(Model)))
+	--: returns(Running)
+end
 --: Answer = { text = String, why = Why }
 
 function M.collect_answer(ask, told)
@@ -39,5 +49,11 @@ function M.collect_answer(ask, told)
 		told(results.success(answer))
 	end)
 end
+
+M.Model, M.Models = Model, Models
+M.model_interface_function_effects = {
+	[Models.list_models] = { changes_nothing_observable = true },
+}
+--: is(M.model_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

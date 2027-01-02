@@ -45,6 +45,7 @@ local M = {}
 --:     open_index = Function({ String }, { filing.IndexFileClient }), place_of = Function({ String, String }, { finding_indexed.StorageProperties }), prepare = Function({}, { Optional(String) }), directory = String, list_files = Function({}, { List(String) }),
 --:     remove_file = Function({ String }, {}), size_of = Function({ String }, { Number }), power = Optional(supplies.PowerSupply), room = Function({}, { Optional(Number) }), most_followed = Number,
 --:     read_text = Function({ String }, { Optional(String), String }), most_searched = Number, read_properties = Optional(file_finding.PropertyReader), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: IndexedFolders = { place = Function({ String }, { Optional(file_search.Place) }), offer = Function({ String }, { Optional(Offer) }), can_add = Function({ String }, { Boolean }), add = Function({ String, Boolean }, { Optional(String) }), remove = Function({ String }, {}), deleted = Function({ String }, {}), pause = Function({ String, Boolean }, {}),
 --:     list = Function({}, { List(Info) }), info = Function({ String }, { Optional(Info) }), is_automatic = Function({}, { Boolean }), set_automatic = Function({ Boolean }, {}), problem = Function({}, { Optional(String) }), close = Function({}, {}), changes = changes.ChangeLog }
 

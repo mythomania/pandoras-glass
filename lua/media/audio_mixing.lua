@@ -33,7 +33,18 @@ local M = {}
 -- name: for display.
 -- max_error: the largest deviation from the definition for samples up to 1. Doesn't apply to noise, resampling and time stretching.
 -- find_unsupported_reason(step): returns why the mixer can't carry out the step, or nil if it can.
---: StepMixer = { name = String, max_error = Number, find_unsupported_reason = Function({ MixingStep }, { Optional(String) }), mix_step = results.ReadOnly(Function({ MixingStep, results.ResultCallback(SoundSamples) }, { results.Operation })) }
+local StepMixer = {} --: is_interface(StepMixer)
+StepMixer.name = {} --: is_interface_field(StepMixer.name, String)
+StepMixer.max_error = {} --: is_interface_field(StepMixer.max_error, Number)
+function StepMixer.find_unsupported_reason(audio_mixing_step)
+	--: is(audio_mixing_step, MixingStep)
+	--: returns(Optional(String))
+end
+function StepMixer.mix_step(audio_mixing_step, on_step_mixer_mix_step_result)
+	--: is(audio_mixing_step, MixingStep)
+	--: is(on_step_mixer_mix_step_result, results.ResultCallback(SoundSamples))
+	--: returns(results.Operation)
+end
 -- Sample n of the result is at (first_sample + n) / samples_per_second seconds. The result doesn't depend on how a sound is divided into
 -- requests.
 --: local MixingRequest = { sound = SoundComposition, samples_per_second = Number, channels = Number, first_sample = Number, sample_count = Number }
@@ -399,5 +410,11 @@ function M.create_combined_mixer(event_loop, mixers)
 		return results.deliver_later(event_loop, callback, results.failed(find_unsupported_reason(step) or "nobody can do it"))
 	end }
 end
+
+M.StepMixer = StepMixer
+M.audio_mixing_interface_function_effects = {
+	[StepMixer.mix_step] = { changes_nothing_observable = true },
+}
+--: is(M.audio_mixing_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

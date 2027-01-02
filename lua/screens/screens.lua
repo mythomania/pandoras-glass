@@ -32,17 +32,28 @@ local M = {}
 -- check_arrangement: finds out whether arrange would succeed, without changing anything. nil if only arranging tells.
 -- subscribe_to_changes: reports all screens after each change. nil if they have to be listed again.
 -- set_asleep: for all screens at once. They stay dark until there is input or until this is called with false. nil if it isn't supported.
---: ScreenManager = {
---:   list = results.ReadOnly(Function({ results.ResultCallback(List(Screen)) }, { Operation })),
---:   arrange = results.Idempotent(Function({ List(ScreenPlacement), results.ResultCallback(NoValue) }, { Operation })),
---:   check_arrangement = Optional(results.ReadOnly(Function({ List(ScreenPlacement), results.ResultCallback(NoValue) }, { Operation }))),
---:   subscribe_to_changes = Optional(results.ReadOnly(Function({ results.EventListener(List(Screen)) }, { Operation }))),
---:   set_asleep = Optional(results.Idempotent(Function({ Boolean, results.ResultCallback(NoValue) }, { Operation }))),
---: }
---: TemporaryArrangement = {
---:   keep = results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation })),
---:   restore = results.Idempotent(Function({ results.ResultCallback(NoValue) }, { Operation })),
---: }
+local ScreenManager = {} --: is_interface(ScreenManager)
+function ScreenManager.list(on_screen_manager_list_result)
+	--: is(on_screen_manager_list_result, results.ResultCallback(List(Screen)))
+	--: returns(Operation)
+end
+function ScreenManager.arrange(screen_placements, on_screen_manager_arrange_result)
+	--: is(screen_placements, List(ScreenPlacement))
+	--: is(on_screen_manager_arrange_result, results.ResultCallback(NoValue))
+	--: returns(Operation)
+end
+ScreenManager.check_arrangement = {} --: is_interface_field(ScreenManager.check_arrangement, Optional(Function({ List(ScreenPlacement), results.ResultCallback(NoValue) }, { Operation })))
+ScreenManager.subscribe_to_changes = {} --: is_interface_field(ScreenManager.subscribe_to_changes, Optional(Function({ results.EventListener(List(Screen)) }, { Operation })))
+ScreenManager.set_asleep = {} --: is_interface_field(ScreenManager.set_asleep, Optional(Function({ Boolean, results.ResultCallback(NoValue) }, { Operation })))
+local TemporaryArrangement = {} --: is_interface(TemporaryArrangement)
+function TemporaryArrangement.keep(on_temporary_arrangement_keep_result)
+	--: is(on_temporary_arrangement_keep_result, results.ResultCallback(NoValue))
+	--: returns(Operation)
+end
+function TemporaryArrangement.restore(on_temporary_arrangement_restore_result)
+	--: is(on_temporary_arrangement_restore_result, results.ResultCallback(NoValue))
+	--: returns(Operation)
+end
 
 -- Restores the previous arrangement after timeout_ms, unless `keep` or `restore` of the TemporaryArrangement is called before, because
 -- whoever arranges screens may not see anything afterwards.
@@ -101,5 +112,17 @@ function M.restore_arrangement(screen_manager, previous_screens, callback)
 	end))
 	return steps.operation
 end
+
+M.ScreenManager, M.TemporaryArrangement = ScreenManager, TemporaryArrangement
+M.screens_interface_function_effects = {
+	[ScreenManager.list] = { changes_nothing_observable = true },
+	[ScreenManager.arrange] = { is_safe_to_repeat = true },
+	[ScreenManager.check_arrangement] = { changes_nothing_observable = true },
+	[ScreenManager.subscribe_to_changes] = { changes_nothing_observable = true },
+	[ScreenManager.set_asleep] = { is_safe_to_repeat = true },
+	[TemporaryArrangement.keep] = { is_safe_to_repeat = true },
+	[TemporaryArrangement.restore] = { is_safe_to_repeat = true },
+}
+--: is(M.screens_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

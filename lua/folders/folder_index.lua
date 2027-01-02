@@ -30,6 +30,7 @@ local M = {}
 -- max_searched_bytes: The texts of larger files aren't searched at all.
 --: FolderIndexOptions = { indexer_private_rules_text = Optional(String), dependencies = indexed_source.EventLoopWithUnixTime, folder_path = String, get_folder = ignore_rules.GetFolder, private_file_rules = gitignore.Rules, index_file = index_process.IndexFileClient, storage_properties = indexed_source.StorageProperties, is_indexing_private_storage_allowed = Boolean, log = Function({ String }, {}), on_index_state_changed = Function({}, {}),
 --:     max_watched_folders = Number, read_text = Function({ String }, { Optional(String), String }), max_indexed_bytes = Number, max_searched_bytes = Number, read_properties = Optional(file_search.PropertyReader) }
+--: is_data_type(FolderIndexOptions)
 -- find_indexed_entries: Returns what matches according to the index, without hidden and ignored entries. Together with the matches among
 --   list_files_not_indexed, these are all matches.
 -- list_files_not_indexed: Returns the files that have to be read to find out whether they match: new and changed ones, private ones, and
@@ -283,6 +284,7 @@ function M.open(options)
 end
 
 --: IndexMaintainerDependencies = { dependencies = indexed_source.EventLoopWithUnixTime, get_folder = ignore_rules.GetFolder, read_text = Function({ String }, { Optional(String), String }), read_properties = Optional(file_search.PropertyReader) }
+--: is_data_type(IndexMaintainerDependencies)
 -- create_index_maintainer(dependencies): Returns the function that creates an indexing FolderIndex in the process that writes the index,
 --   for a FolderIndex with indexer_private_rules_text.
 function M.create_index_maintainer(dependencies)
@@ -302,6 +304,7 @@ function M.create_index_maintainer(dependencies)
 end
 
 --: SearchableFolderOptions = { event_loop = results.EventLoop, index = FolderIndex, path_prefix = String, unindexed_source = searchable.SearchableSource(Found), read_text = file_search.ReadText, read_properties = Optional(file_search.PropertyReader) }
+--: is_data_type(SearchableFolderOptions)
 -- create_searchable_source(options): Combines find_indexed_entries and list_files_not_indexed.
 -- unindexed_source: Searches by reading all files. Used while the index can't be.
 function M.create_searchable_source(options)

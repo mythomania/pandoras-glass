@@ -13,7 +13,17 @@ local M = {}
 
 --: WebpChunk = { chunk_type = String, start_position = Number, byte_count = Number }
 --: ReadPngChunks = Function({ metadata_blocks.FoundMetadata, String, List(in_png.PngChunkPosition) }, {})
---: WebpContainer = { read_metadata = Function({ String, metadata_blocks.FoundMetadata }, {}), remove_metadata = Function({ String, Number }, { String }) }
+local WebpContainer = {} --: is_interface(WebpContainer)
+function WebpContainer.read_metadata(webp_file_bytes, found_metadata)
+	--: is(webp_file_bytes, String)
+	--: is(found_metadata, metadata_blocks.FoundMetadata)
+	--: returns()
+end
+function WebpContainer.remove_metadata(webp_file_bytes, exif_orientation)
+	--: is(webp_file_bytes, String)
+	--: is(exif_orientation, Number)
+	--: returns(String)
+end
 
 local function list_chunks(s, on_error)
 	--: is(s, String); is(on_error, Optional(Function({ String }, {})))
@@ -85,5 +95,7 @@ function M.create_webp_container(read_png_chunks)
 		return "RIFF" .. byte_functions.bytes_from_unsigned_integer(#chunk_bytes + 4, 4, true) .. "WEBP" .. chunk_bytes
 	end }
 end
+
+M.WebpContainer = WebpContainer
 
 return M

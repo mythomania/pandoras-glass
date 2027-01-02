@@ -14,8 +14,18 @@ local function quoted(text)
 	return "'" .. text:gsub("'", "'\\''") .. "'"
 end
 
---: Files = { realpath = Function({ String }, { Optional(String), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }) }
+local Files = {} --: is_interface(Files)
+function Files.realpath(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function Files.read_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+
 --: Options = { source = String, root = String, id_path = String, own_state = Optional(String), files = Files, execute = Function({ String }, {}), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: is_data_type(Options)
 --: Versions = { check = Function({ Function({}, {}) }, {}), restart = Function({}, {}), finish = Function({}, {}) }
 
 function M.new(o)

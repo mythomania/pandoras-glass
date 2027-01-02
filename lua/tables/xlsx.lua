@@ -22,6 +22,7 @@ local M = {}
 --: local Value = tables.Value
 --: local Element = tags.SourceElement
 --: Options = { dependencies = zips.ZipFormatDependencies, get_current_file = Function({ results.ResultCallback(files.File) }, { results.Operation }), has_names = Optional(Boolean) }
+--: is_data_type(Options)
 -- number: which of the workbook's sheets it is, also counting those that have no rows
 --: Sheet = { name = String, path = String, is_hidden = Boolean, number = Number }
 -- code: how its number is written. seen: what of that is the same for all its values

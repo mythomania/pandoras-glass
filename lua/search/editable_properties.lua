@@ -15,12 +15,11 @@ local M = {}
 --   allows one property for each name.
 -- remove(property, callback): Removes exactly this property. Succeeds if it doesn't exist.
 -- All three fail without changing anything if the property can't be stored.
---: EditableProperties = {
---:   list_properties = ListProperties,
---:   set_property = ChangeProperty,
---:   add_another_property = ChangeProperty,
---:   remove_property = ChangeProperty,
---: }
+local EditableProperties = {} --: is_interface(EditableProperties)
+EditableProperties.list_properties = {} --: is_interface_field(EditableProperties.list_properties, ListProperties)
+EditableProperties.set_property = {} --: is_interface_field(EditableProperties.set_property, ChangeProperty)
+EditableProperties.add_another_property = {} --: is_interface_field(EditableProperties.add_another_property, ChangeProperty)
+EditableProperties.remove_property = {} --: is_interface_field(EditableProperties.remove_property, ChangeProperty)
 
 local function is_same(this_property, other_property)
 	--: is(this_property, property.Property); is(other_property, property.Property)
@@ -121,4 +120,5 @@ function M.combine_with_fallback(primary, fallback)
 	return combined
 end
 
+M.EditableProperties = EditableProperties
 return M

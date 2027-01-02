@@ -7,6 +7,7 @@ local MAX_FOLDERS, MAX_AGE_SECONDS = 64, 86400
 
 -- directory: Must not be used by anything else.
 --: TemporaryFilesOptions = { files = file_system.FileSystem, now_unix_seconds = Function({}, { Number }), directory = String }
+--: is_data_type(TemporaryFilesOptions)
 
 local M = {}
 

@@ -22,8 +22,13 @@ local M = {}
 
 --: Item = { path = String, entity_tag = Optional(String), through = Optional(String) }
 -- The window that asked.
---: From = { show_message = Function({ String }, {}) }
+local From = {} --: is_interface(From)
+function From.show_message(message_text)
+	--: is(message_text, String)
+	--: returns()
+end
 --: Options = { folder = Function({ String }, { folders.Folder }), trash = trashes.Trash, file_system_of = Function({ String }, { Optional(Number) }), confirm = Function({ confirms.Asked }, {}), shown = Function({ String }, { String }), count_unsaved = Function({ String }, { Number }), deleted = Function({ List(String) }, {}), busy = Function({ Number }, {}), cancel_key = Function({}, { Optional(String) }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: is_data_type(Options)
 --: As = {
 --:   question = String,
 --:   yes = String,
@@ -254,4 +259,5 @@ function M.new(o)
 	end }
 end
 
+M.From = From
 return M

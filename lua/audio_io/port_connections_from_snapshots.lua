@@ -18,6 +18,7 @@ local results = require("results")
 --:   disconnect_ports = ConnectionChange,
 --:   subscribe_to_changes = Function({ results.EventListener(port_connections.PortsChanged) }, { results.Operation }),
 --: }
+--: is_data_type(PortConnectionsOptions)
 
 local function find_port_by_key(snapshot, key)
 	--: is(snapshot, ServerSnapshot); is(key, String)

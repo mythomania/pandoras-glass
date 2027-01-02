@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local sound_graph_codec = require("audio_io.sound_graph_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "4dc166da"
+local TYPES_HASH = "54f867d6"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local ConnectionStore_by_registered_object = weak_maps.create() --: is(ConnectionStore_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, connection_store.ConnectionStore))

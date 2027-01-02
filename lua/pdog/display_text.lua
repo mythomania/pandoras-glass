@@ -13,6 +13,7 @@ local M = {}
 
 --: local Json = json.Json
 --: Options = { zone = zones.TimeZone, now_unix_seconds = Function({}, { Number }) }
+--: is_data_type(Options)
 --: Words = { of = Function({ String, Optional(Json) }, { Optional(String) }) }
 
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }

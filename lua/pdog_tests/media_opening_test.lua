@@ -246,7 +246,6 @@ local function each(impls, checks)
 	return neighbors.each(support, made, wrapped)
 end
 
-local open_media_observer = require("media.open_media_observer")
-local tests = each(neighbors.watched(PICTURES, open_media_observer.ImageOpener), OF_PICTURES)
-for name, test in pairs(each(neighbors.watched(FILMS, open_media_observer.VideoOpener), OF_FILMS)) do tests["film_" .. name] = test end
+local tests = each(PICTURES, OF_PICTURES)
+for name, test in pairs(each(FILMS, OF_FILMS)) do tests["film_" .. name] = test end
 return tests

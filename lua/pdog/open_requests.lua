@@ -24,7 +24,9 @@ local taking = require("data_transfer.received_data")
 --: Action = { id = String, args = String, ticket = Optional(String) }
 --: Asked = { paths = List(String), action = Optional(Action), given = Optional(String), token = Optional(String) }
 --: Options = { files = on_disk.FileSystem, directory = String, now_unix_seconds = Function({}, { Number }), random_bytes = Function({ Number }, { String }) }
+--: is_data_type(Options)
 --: Tools = { path_from_native_path = Function({ String }, { Optional(String) }), find_file_type = Function({ String }, { Optional(String) }) }
+--: is_data_type(Tools)
 --: Asking = { put_action = Function({ String, String, Optional(String), String }, { Optional(Boolean), Optional(String), Optional(String) }), put_given = Function({ String, Optional(String) }, { Optional(Boolean), Optional(String) }), put = Function({ List(String), Optional(String) }, { Optional(Boolean), Optional(String) }), take = Function({ Optional(String) }, { List(Asked) }), has_ticket = Function({ String }, { Boolean }) }
 
 local M = {}

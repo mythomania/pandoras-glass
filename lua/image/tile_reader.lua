@@ -24,6 +24,7 @@ local MAX_UNRECOGNIZED_BYTES = 2 ^ 24
 local UNUSED_IMAGE_LIFETIME_MS, MAX_OPEN_IMAGES = 10000, 2
 
 --: ImageTileReaderOptions = { event_loop = results.EventLoop, open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }), encoded_image_cache = encoded_image_cache.EncodedImageCache }
+--: is_data_type(ImageTileReaderOptions)
 -- user_count: The number of current users. request_count: The number of requests so far.
 --: CachedOpenImage = { file = files.File, open_image = Optional(image_reader.OpenImage), file_bytes = String, user_count = Number, request_count = Number, is_evicted = Boolean, waiting_callbacks = List(Function({ results.Result(CachedOpenImage) }, {})) }
 

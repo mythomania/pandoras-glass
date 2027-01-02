@@ -27,6 +27,7 @@ local way = require("pdog.viewer")
 --:   at_of_path = Function({ String }, { String }),
 --:   read_icon = Function({ String, Number, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}),
 --: }
+--: is_data_type(Of)
 
 local PATH, ROW = "?path=", "?row="
 local GONE = "no longer installed"

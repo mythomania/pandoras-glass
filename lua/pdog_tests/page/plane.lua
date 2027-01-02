@@ -77,6 +77,7 @@ end
 -- turned: how often somebody went on to the next one. w, h: of the plane.
 -- areas: what was given last, or what is drawn; give(is_new): asks for one.
 --: Model = { area = Function({}, { String }), give = Function({ Boolean }, {}), list = lists.ListBox, plane = planes.PlaneView, turned = Function({}, { Number }), turn = Function({ Number }, {}), w = Number, h = Number }
+--: is_data_type(Model)
 
 function M.page(model)
 	--: is(model, Model)

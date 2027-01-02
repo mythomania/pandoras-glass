@@ -23,10 +23,22 @@ local M = {}
 -- them.
 --: ImageToSave = { image = pixel_buffer.RgbaImage, format = ImageFormat, quality = ImageQuality, metadata_tags = videos.MetadataTags, exif = Optional(results.Content(String)), icc_profile = Optional(results.Content(String)) }
 -- save_image(image_to_save, callback): returns the content of the file. Fails if the format isn't one of `formats`.
---: ImageSaver = { name = String, formats = List(ImageFormat), save_image = results.ReadOnly(Function({ ImageToSave, results.ResultCallback(results.WithDataLosses(results.Content(String))) }, { results.Operation })) }
+local ImageSaver = {} --: is_interface(ImageSaver)
+ImageSaver.name = {} --: is_interface_field(ImageSaver.name, String)
+ImageSaver.formats = {} --: is_interface_field(ImageSaver.formats, List(ImageFormat))
+function ImageSaver.save_image(image_to_save, on_image_saver_save_image_result)
+	--: is(image_to_save, ImageToSave)
+	--: is(on_image_saver_save_image_result, results.ResultCallback(results.WithDataLosses(results.Content(String))))
+	--: returns(results.Operation)
+end
 -- Where a new file is written, for example { begin_writing = file.replace_in_chunks }, or one of media.file_destinations. The size is
 -- passed if it is known.
---: NewFileDestination = { begin_writing = Function({ files.ExpectedContentSize, results.ResultCallback(files.FileContentWriter) }, { results.Operation }) }
+local NewFileDestination = {} --: is_interface(NewFileDestination)
+function NewFileDestination.begin_writing(expected_content_size, on_new_file_destination_begin_writing_result)
+	--: is(expected_content_size, files.ExpectedContentSize)
+	--: is(on_new_file_destination_begin_writing_result, results.ResultCallback(files.FileContentWriter))
+	--: returns(results.Operation)
+end
 
 -- bits_per_channel, bits_per_sample: the precision of lossless files. 0 if the format doesn't store them as integers of a fixed size or
 -- doesn't have them.
@@ -38,7 +50,14 @@ local M = {}
 -- samples_per_second: 48000 if nil. channels: those of each sound if nil.
 --: VideoToSave = { video = videos.VideoComposition, destination = NewFileDestination, format = VideoFormat, quality = VideoQuality, frames_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
 -- save_video(video_to_save, callback): the progress is in frames, or in seconds if there is no image.
---: VideoSaver = { name = String, formats = List(VideoFormat), save_video = Function({ VideoToSave, results.ResultCallback(results.WithDataLosses(files.File)) }, { results.Operation }) }
+local VideoSaver = {} --: is_interface(VideoSaver)
+VideoSaver.name = {} --: is_interface_field(VideoSaver.name, String)
+VideoSaver.formats = {} --: is_interface_field(VideoSaver.formats, List(VideoFormat))
+function VideoSaver.save_video(video_to_save, on_video_saver_save_video_result)
+	--: is(video_to_save, VideoToSave)
+	--: is(on_video_saver_save_video_result, results.ResultCallback(results.WithDataLosses(files.File)))
+	--: returns(results.Operation)
+end
 --: VideoCut = { file = files.File, destination = NewFileDestination, start_seconds = Number, end_seconds = Number }
 -- start_seconds, end_seconds: the actual times.
 --: CutVideoFile = { file = files.File, start_seconds = Number, end_seconds = Number }
@@ -47,7 +66,19 @@ local M = {}
 -- format_names: for display. The format is detected from the content.
 -- cut(video_cut, callback): cuts are only possible at certain frames, so the result begins at or before start_seconds.
 -- join(video_files_to_join, callback): fails if the files aren't encoded in the same way.
---: VideoCutter = { name = String, format_names = List(String), cut = Function({ VideoCut, results.ResultCallback(results.WithDataLosses(CutVideoFile)) }, { results.Operation }), join = Function({ VideoFilesToJoin, results.ResultCallback(results.WithDataLosses(files.File)) }, { results.Operation }) }
+local VideoCutter = {} --: is_interface(VideoCutter)
+VideoCutter.name = {} --: is_interface_field(VideoCutter.name, String)
+VideoCutter.format_names = {} --: is_interface_field(VideoCutter.format_names, List(String))
+function VideoCutter.cut(video_cut, on_video_cutter_cut_result)
+	--: is(video_cut, VideoCut)
+	--: is(on_video_cutter_cut_result, results.ResultCallback(results.WithDataLosses(CutVideoFile)))
+	--: returns(results.Operation)
+end
+function VideoCutter.join(video_files_to_join, on_video_cutter_join_result)
+	--: is(video_files_to_join, VideoFilesToJoin)
+	--: is(on_video_cutter_join_result, results.ResultCallback(results.WithDataLosses(files.File)))
+	--: returns(results.Operation)
+end
 
 -- Returns what the format can't store. supported_metadata: the names of the metadata tags that can be written, and "EXIF" and "ICC
 -- profile". For implementations.
@@ -145,5 +176,11 @@ function M.search_encoder_quality(quality, encode, measure_similarity, callback)
 	try_next()
 	return operation_sequence.operation
 end
+
+M.ImageSaver, M.NewFileDestination, M.VideoSaver, M.VideoCutter = ImageSaver, NewFileDestination, VideoSaver, VideoCutter
+M.saving_interface_function_effects = {
+	[ImageSaver.save_image] = { changes_nothing_observable = true },
+}
+--: is(M.saving_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -8,10 +8,18 @@ local M = {}
 
 --: local Operation = results.Operation
 --: InflateDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
+--: is_data_type(InflateDependencies)
 --: extends(InflateDependencies, results.EventLoop)
 -- read_next_chunk(callback): Returns a chunk of any size, and "" only at the end. Must not be called again before it has called back.
 -- close_chunk_stream(): Stops reading.
---: ChunkStream = { read_next_chunk = Function({ results.ResultCallback(String) }, { Operation }), close_chunk_stream = Function({}, {}) }
+local ChunkStream = {} --: is_interface(ChunkStream)
+function ChunkStream.read_next_chunk(on_chunk_read)
+	--: is(on_chunk_read, results.ResultCallback(String))
+	--: returns(Operation)
+end
+function ChunkStream.close_chunk_stream()
+	--: returns()
+end
 
 -- How many bytes are processed before other tasks run. Compressed data can expand to a thousand times its size.
 M.BYTES_PER_STEP, M.COMPRESSED_BYTES_PER_STEP = 131072, 16384
@@ -176,4 +184,5 @@ function M.create_range_reader(event_loop, open_stream, expected_size_bytes)
 	end
 end
 
+M.ChunkStream = ChunkStream
 return M

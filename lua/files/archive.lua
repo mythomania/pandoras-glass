@@ -16,7 +16,12 @@ local M = {}
 -- items: In the order in which they are unpacked.
 --: ArchiveListing = { items = List(ArchiveItem), problems = List(String), data_losses_on_archive_change = List(results.DataLoss) }
 -- unpacked_bytes_before_item: As File.unpacked_bytes_before_start.
---: ArchiveItemContent = { read_part = Function({ files.Range, results.ResultCallback(String) }, { Operation }), unpacked_bytes_before_item = Optional(Number) }
+local ArchiveItemContent = {} --: is_interface(ArchiveItemContent)
+function ArchiveItemContent.read_part(byte_range, on_part_read)
+	--: is(byte_range, files.Range); is(on_part_read, results.ResultCallback(String))
+	--: returns(Operation)
+end
+ArchiveItemContent.unpacked_bytes_before_item = {} --: is_interface_field(ArchiveItemContent.unpacked_bytes_before_item, Optional(Number))
 -- new_path, new_is_program: nil if they stay as they are.
 --: KeptItem = { item = ArchiveItem, new_path = Optional(String), new_is_program = Optional(Boolean) }
 -- hard_link_target: The item that the added one is a hard link to, or nil.
@@ -28,13 +33,41 @@ local M = {}
 -- encode_content_chunk(chunk): Returns what to write for this chunk of the added content.
 -- get_segments_after_content(): Must only be called after all chunks were encoded.
 -- archive_size_bytes: nil if unknown.
---: ArchiveChangeWriter = { segments_before_content = List(ArchiveSegment), encode_content_chunk = Function({ String }, { String }), get_segments_after_content = Function({}, { List(ArchiveSegment) }), archive_size_bytes = Optional(Number) }
+local ArchiveChangeWriter = {} --: is_interface(ArchiveChangeWriter)
+ArchiveChangeWriter.segments_before_content = {} --: is_interface_field(ArchiveChangeWriter.segments_before_content, List(ArchiveSegment))
+function ArchiveChangeWriter.encode_content_chunk(content_chunk)
+	--: is(content_chunk, String)
+	--: returns(String)
+end
+function ArchiveChangeWriter.get_segments_after_content()
+	--: returns(List(ArchiveSegment))
+end
+ArchiveChangeWriter.archive_size_bytes = {} --: is_interface_field(ArchiveChangeWriter.archive_size_bytes, Optional(Number))
 -- Implements one format.
 -- needs_size_in_advance: Whether the size of added content must be known before it's written.
 -- can_write_in_chunks: Whether added content can be written in chunks. If not, all of it must be known first.
 -- list_items(operation_sequence, file, on_failed, continuation)
 -- encode_change(operation_sequence, change, on_failed, continuation): nil if the format can't be written.
---: ArchiveCodec = { name = String, needs_size_in_advance = Boolean, can_write_in_chunks = Boolean, can_store_links = Boolean, can_store_is_program = Boolean, can_store_hard_links = Boolean, is_recognized = Function({ files.File, results.ResultCallback(Boolean) }, { Operation }), list_items = Function({ results.OperationSequence, files.File, Function({ results.ErrorResult }, {}), Function({ ArchiveListing }, {}) }, {}), open_item_content = Function({ files.File, ArchiveItem }, { ArchiveItemContent }), encode_change = Optional(Function({ results.OperationSequenceWithProgress, ArchiveChange, Function({ results.ErrorResult }, {}), Function({ ArchiveChangeWriter }, {}) }, {})) }
+local ArchiveCodec = {} --: is_interface(ArchiveCodec)
+ArchiveCodec.name = {} --: is_interface_field(ArchiveCodec.name, String)
+ArchiveCodec.needs_size_in_advance = {} --: is_interface_field(ArchiveCodec.needs_size_in_advance, Boolean)
+ArchiveCodec.can_write_in_chunks = {} --: is_interface_field(ArchiveCodec.can_write_in_chunks, Boolean)
+ArchiveCodec.can_store_links = {} --: is_interface_field(ArchiveCodec.can_store_links, Boolean)
+ArchiveCodec.can_store_is_program = {} --: is_interface_field(ArchiveCodec.can_store_is_program, Boolean)
+ArchiveCodec.can_store_hard_links = {} --: is_interface_field(ArchiveCodec.can_store_hard_links, Boolean)
+function ArchiveCodec.is_recognized(archive_file, on_recognized)
+	--: is(archive_file, files.File); is(on_recognized, results.ResultCallback(Boolean))
+	--: returns(Operation)
+end
+function ArchiveCodec.list_items(operation_sequence, archive_file, on_failed, continuation)
+	--: is(operation_sequence, results.OperationSequence); is(archive_file, files.File); is(on_failed, Function({ results.ErrorResult }, {})); is(continuation, Function({ ArchiveListing }, {}))
+	--: returns()
+end
+function ArchiveCodec.open_item_content(archive_file, archive_item)
+	--: is(archive_file, files.File); is(archive_item, ArchiveItem)
+	--: returns(ArchiveItemContent)
+end
+ArchiveCodec.encode_change = {} --: is_interface_field(ArchiveCodec.encode_change, Optional(Function({ results.OperationSequenceWithProgress, ArchiveChange, Function({ results.ErrorResult }, {}), Function({ ArchiveChangeWriter }, {}) }, {})))
 --: ArchiveFormatOptions = { event_loop = results.EventLoop, codec = ArchiveCodec }
 -- A ContentWriter whose result isn't known yet.
 -- finish_content(on_failed, on_finished)
@@ -817,4 +850,7 @@ function M.create_archive_format(options)
 	end }
 end
 
+M.ArchiveItemContent = ArchiveItemContent
+M.ArchiveChangeWriter = ArchiveChangeWriter
+M.ArchiveCodec = ArchiveCodec
 return M

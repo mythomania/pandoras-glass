@@ -47,6 +47,7 @@ local values = require("library_process.protocol")
 --: HeardLater = Function({ List(Value), Function({ Value }, {}) }, {})
 --: Changed = Function({ String, Optional(String) }, {})
 --: LibraryStarterOptions = { c = libc.Library, memory = memories.Memory, architecture = String, root = String, socket = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(LibraryStarterOptions)
 
 local M = {}
 

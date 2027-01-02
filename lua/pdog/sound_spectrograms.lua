@@ -55,6 +55,7 @@ local SIZE, BINS = spectrogram.WINDOW_SAMPLES, spectrogram.FREQUENCY_BIN_COUNT
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --: }
+--: is_data_type(Options)
 -- Does some of its work, until the time `until_` at the latest -> whether it has nothing left to do for now.
 --: Step = Function({ Number }, { Boolean })
 --: Heard = Function({ Optional(spectrogram.SpectrogramStrip), Optional(String) }, {})

@@ -34,39 +34,84 @@ local M = {}
 --: local Json = json.Json
 --: local Look = moving_levels.AudioAnalysis
 --: local Display = moving_levels.Display
---: Voice = {
---:   play = Function({}, {}),
---:   pause = Function({}, {}),
---:   seek = Function({ Number, Boolean }, {}),
---:   set_volume = Function({ Number }, {}),
---:   close = Function({}, {}),
---:   is_playing = Function({}, { Boolean }),
---:   has_playback_ended = Function({}, { Boolean }),
---:   get_position_seconds = Function({}, { Number }),
---:   length = Function({}, { Number }),
---:   problem = Function({}, { Optional(String) }),
---:   read_audio_analysis = Function({}, { Optional(Look) }),
---:   peaks = Function({}, { Optional(toolbars.Waveform) }),
---:   about = Optional(Function({}, { Map(String, String) })),
---: }
+local Voice = {} --: is_interface(Voice)
+function Voice.play()
+	--: returns()
+end
+function Voice.pause()
+	--: returns()
+end
+function Voice.seek(position_seconds, is_still_dragging)
+	--: is(position_seconds, Number); is(is_still_dragging, Boolean)
+	--: returns()
+end
+function Voice.set_volume(playback_volume)
+	--: is(playback_volume, Number)
+	--: returns()
+end
+function Voice.close()
+	--: returns()
+end
+function Voice.is_playing()
+	--: returns(Boolean)
+end
+function Voice.has_playback_ended()
+	--: returns(Boolean)
+end
+function Voice.get_position_seconds()
+	--: returns(Number)
+end
+function Voice.length()
+	--: returns(Number)
+end
+function Voice.problem()
+	--: returns(Optional(String))
+end
+function Voice.read_audio_analysis()
+	--: returns(Optional(Look))
+end
+function Voice.peaks()
+	--: returns(Optional(toolbars.Waveform))
+end
+Voice.about = {} --: is_interface_field(Voice.about, Optional(Function({}, { Map(String, String) })))
 --: Wanted = {
 --:   start_seconds = Number,
 --:   volume = Number,
 --:   speed = Number,
 --: }
---: Voices = {
---:   first_volume = Function({}, { Number }),
---:   get_end_action = Function({}, { String }),
---:   display = Function({}, { Display }),
---:   set_visualization_type = Function({ String }, {}),
---:   open = Function({ thing.Resource, Wanted, Function({}, {}), Function({ Optional(Voice), String }, {}) }, {}),
---: }
---: Host = {
---:   thing = Function({ String }, { Optional(thing.Resource) }),
---:   order = Function({}, { list_view.Order }),
---:   redraw = Function({ String }, {}),
---:   chosen = Function({}, { List(String) }),
---: }
+local Voices = {} --: is_interface(Voices)
+function Voices.first_volume()
+	--: returns(Number)
+end
+function Voices.get_end_action()
+	--: returns(String)
+end
+function Voices.display()
+	--: returns(Display)
+end
+function Voices.set_visualization_type(visualization_type)
+	--: is(visualization_type, String)
+	--: returns()
+end
+function Voices.open(audio_resource, playback_start_settings, on_playback_change, on_voice_opened)
+	--: is(audio_resource, thing.Resource); is(playback_start_settings, Wanted); is(on_playback_change, Function({}, {})); is(on_voice_opened, Function({ Optional(Voice), String }, {}))
+	--: returns()
+end
+local Host = {} --: is_interface(Host)
+function Host.thing(list_row_key)
+	--: is(list_row_key, String)
+	--: returns(Optional(thing.Resource))
+end
+function Host.order()
+	--: returns(list_view.Order)
+end
+function Host.redraw(list_row_key)
+	--: is(list_row_key, String)
+	--: returns()
+end
+function Host.chosen()
+	--: returns(List(String))
+end
 --: Playing = {
 --:   control = Function({ String }, { Optional(list_view.RowControl) }),
 --:   progress = Function({ String }, { Optional(list_view.RowProgress) }),
@@ -512,4 +557,5 @@ function M.new(around, voices, host, stage)
 	return own
 end
 
+M.Voice, M.Voices, M.Host = Voice, Voices, Host
 return M

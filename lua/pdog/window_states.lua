@@ -21,10 +21,15 @@ local max, min = math.max, math.min
 
 --: Rect = { x = Number, y = Number, w = Number, h = Number }
 --: Cover = { rects = List(Rect), fade = Number }
---: Member = { covers = Function({}, { Cover }) }
+local Member = {} --: is_interface(Member)
+function Member.covers()
+	--: returns(Cover)
+end
+
 --: local Hole = faded.FadedArea
 --: State = { names = List(String), is_unfocused = Boolean, is_over = Boolean, holes = List(Hole), key = String }
 --: Options = { stands = Function({}, { Optional(stands.DesktopWindowService) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: is_data_type(Options)
 --: States = {
 --:     join = Function({ String, Member }, {}),
 --:     leave = Function({ String, Member }, {}),

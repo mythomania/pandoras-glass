@@ -21,7 +21,12 @@ local MIN_SOURCE_BYTES = 262144
 -- A long text that only undo or redo needs. read_text_range(start_byte, end_byte): Returns nil if it can't be read any more. At first the
 -- source has the text itself. pdog.journal, which saves the edits, replaces the function with one that reads the file, so that the text
 -- isn't in memory. All copies of an edit share the source.
---: TextSource = { byte_count = Number, read_text_range = Function({ Number, Number }, { Optional(String) }) }
+local TextSource = {} --: is_interface(TextSource)
+TextSource.byte_count = {} --: is_interface_field(TextSource.byte_count, Number)
+function TextSource.read_text_range(start_byte, end_byte)
+	--: is(start_byte, Number); is(end_byte, Number)
+	--: returns(Optional(String))
+end
 -- A replacement of the bytes from start_byte to before end_byte of the current text.
 --: EditedRange = { start_byte = Number, end_byte = Number, inserted_text = String }
 -- What an edit replaces at one position. pos: In the text before the edit. In the undo and redo stacks, a text of at least MIN_SOURCE_BYTES
@@ -39,7 +44,15 @@ local MIN_SOURCE_BYTES = 262144
 --: TextChangeCallback = Function({ Number, Number, String }, {})
 -- What shows the text. on_before_change(): The text or the selection may change now. on_text_replaced(start_byte, end_byte, inserted_text):
 -- Called after each replacement, also of an undo. on_content_shared(content): The text is the same, but shares more memory with others.
---: TextView = { on_before_change = Function({}, {}), on_text_replaced = Function({ Number, Number, String }, {}), on_content_shared = Optional(Function({ pieces.PieceTree }, {})) }
+local TextView = {} --: is_interface(TextView)
+function TextView.on_before_change()
+	--: returns()
+end
+function TextView.on_text_replaced(start_byte, end_byte, inserted_text)
+	--: is(start_byte, Number); is(end_byte, Number); is(inserted_text, String)
+	--: returns()
+end
+TextView.on_content_shared = {} --: is_interface_field(TextView.on_content_shared, Optional(Function({ pieces.PieceTree }, {})))
 
 local function collapse_line_breaks(text)
 	--: is(text, String)
@@ -97,6 +110,7 @@ end
 
 local function create_text(options)
 	--: Options = { text = Optional(String), content = Optional(pieces.PieceTree), multiline = Optional(Boolean), password = Optional(Boolean), can_change = Optional(Boolean), now_ms = Function({}, { Number }), saved_state = Optional(SavedTextState) }
+	--: is_data_type(Options)
 	--: is(options, Options)
 	--: returns(Text)
 	local saved_state = options.saved_state
@@ -770,5 +784,8 @@ function Text:redo()
 end
 
 M.Text = Text
+
+M.TextSource = TextSource
+M.TextView = TextView
 
 return M

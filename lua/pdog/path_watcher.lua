@@ -10,6 +10,7 @@ local M = {}
 
 --: Hear = Function({}, {})
 --: Options = { files = leading.WatchPathInspector, follow = following.Follow, at_of = Function({ String }, { String }) }
+--: is_data_type(Options)
 
 function M.new(o)
 	--: is(o, Options)

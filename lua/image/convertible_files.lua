@@ -28,6 +28,7 @@ local MAX_SLICE_MS, READ_START_BYTES = 10, 2 ^ 16
 local NEW_FILE_PERMISSIONS = 420
 
 --: FileConverterDependencies = { image_files = file_system.FileSystem, memory = memories.Memory, now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_unix_seconds = Function({}, { Number }), open_image = Function({ video_source.MediaSource, image_reader.ImageOpenedCallback }, { image_reader.Request }) }
+--: is_data_type(FileConverterDependencies)
 --: extends(FileConverterDependencies, archive_writer.ArchiveWriterDependencies)
 -- taken_names: The names in this folder, including those of the planned copies. write_error: Why nothing can be written there, or nil.
 --: CopyFolder = { taken_names = Set(String), write_error = Optional(String) }

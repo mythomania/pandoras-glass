@@ -16,8 +16,23 @@ local M = {}
 --: local Running = results.Operation
 --: Price = { amount = amounts.Amount, usual = Optional(amounts.Amount) }
 --: Details = { text = results.Content(String), tags = List(String), released = String }
---: Offer = { title = String, text = String, makers = List(String), price = Optional(Price), page_address = String, look = results.ReadOnly(Function({ results.ResultCallback(Details) }, { Running })) }
---: Store = { name = String, search = results.ReadOnly(Function({ String, results.ResultCallback(results.ListPage(Offer)) }, { Running })) }
+local Offer = {} --: is_interface(Offer)
+Offer.title = {} --: is_interface_field(Offer.title, String)
+Offer.text = {} --: is_interface_field(Offer.text, String)
+Offer.makers = {} --: is_interface_field(Offer.makers, List(String))
+Offer.price = {} --: is_interface_field(Offer.price, Optional(Price))
+Offer.page_address = {} --: is_interface_field(Offer.page_address, String)
+function Offer.look(on_offer_look_result)
+	--: is(on_offer_look_result, results.ResultCallback(Details))
+	--: returns(Running)
+end
+local Store = {} --: is_interface(Store)
+Store.name = {} --: is_interface_field(Store.name, String)
+function Store.search(store_search_text, on_store_search_result)
+	--: is(store_search_text, String)
+	--: is(on_store_search_result, results.ResultCallback(results.ListPage(Offer)))
+	--: returns(Running)
+end
 
 -- For implementations.
 function M.details(text, tags, released)
@@ -66,5 +81,12 @@ function M.findable(tools, store)
 		return finding.create_searchable_from_requests(function(told_part) return store.search(asked, told_part) end, function(_, offer, _, next_) return next_(M.properties_of(offer)) end).find_items(rest, told)
 	end }
 end
+
+M.Offer, M.Store = Offer, Store
+M.store_interface_function_effects = {
+	[Offer.look] = { changes_nothing_observable = true },
+	[Store.search] = { changes_nothing_observable = true },
+}
+--: is(M.store_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

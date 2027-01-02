@@ -32,14 +32,24 @@ local path = require("path")
 -- next(): Returns the next name, whether it's a directory, and its size in bytes, which is 0 for anything but a file. Returns nil at the
 --   end, and also if the directory can't be read any further. Skips items that were removed in the meantime.
 -- close(): Has to be called once no more entries are needed.
---: DirectoryIterator = {
---:   device_id = Number,
---:   next = Function({}, { Optional(String), Boolean, Number }),
---:   close = Function({}, {}),
---: }
+local DirectoryIterator = {} --: is_interface(DirectoryIterator)
+DirectoryIterator.device_id = {} --: is_interface_field(DirectoryIterator.device_id, Number)
+function DirectoryIterator.next()
+	--: returns(Optional(String), Boolean, Number)
+end
+function DirectoryIterator.close()
+	--: returns()
+end
 -- Refers to one item, even if it's renamed or another item gets its path. On Windows, it can't be renamed while the handle is open.
 -- path: Leads to this item. path .. "/NAME" leads to an item in it.
---: ItemHandle = { path = String, status = Function({}, { Optional(FileStatus), Optional(String) }), close = Function({}, {}) }
+local ItemHandle = {} --: is_interface(ItemHandle)
+ItemHandle.path = {} --: is_interface_field(ItemHandle.path, String)
+function ItemHandle.status()
+	--: returns(Optional(FileStatus), Optional(String))
+end
+function ItemHandle.close()
+	--: returns()
+end
 -- An open file with a position, at which read, read_into and write continue.
 -- read_into(buffer): Returns the number of bytes read, which is less than the size of the buffer only at the end of the file.
 -- read(max_byte_count): Returns "" at the end of the file.
@@ -103,50 +113,150 @@ local path = require("path")
 --
 -- Paths in the notation of this system:
 -- path_from_native_path(text): Resolves a relative path against the working directory. Returns nil if the text isn't a path.
---: FileSystem = {
---:   is_on_memory_file_system = Optional(Function({ String }, { Optional(Boolean) })),
---:   find_volume_id = Optional(Function({ String }, { Optional(String) })),
---:   iterate_directory_with_sizes = Optional(Function({ String }, { Optional(DirectoryIterator), Optional(String) })),
---:   set_modification_time = Optional(Function({ String, Number, Number }, { Optional(Boolean), Optional(String) })),
---:   create_directory_without_sync = Optional(Function({ String }, { Optional(Boolean), Optional(String) })),
---:   create_link_without_sync = Optional(Function({ String, String }, { Optional(Boolean), Optional(String) })),
---:   sync_file_system = Optional(Function({ String }, { Optional(Boolean), Optional(String) })),
---:   open_file_for_reading = Function({ String }, { Optional(OpenFile), Optional(String) }),
---:   create_private_file = Function({ String }, { Optional(OpenFile), Optional(String) }),
---:   create_memory_file = Function({ String, String }, { Optional(OpenFile), Optional(String) }),
---:   read_file = Function({ String }, { Optional(String), Optional(String) }),
---:   replace_file = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   replace_file_without_sync = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   stat = Function({ String }, { Optional(path.Stat), Optional(String) }),
---:   status = Function({ String }, { Optional(FileStatus), Optional(String) }),
---:   find_file_type = Function({ String }, { Optional(String) }),
---:   is_link = Function({ String }, { Boolean }),
---:   is_path_free = Function({ String }, { Boolean }),
---:   list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }),
---:   realpath = Function({ String }, { Optional(String), Optional(String) }),
---:   get_working_directory = Function({}, { Optional(String), Optional(String) }),
---:   sync_directory = Function({ String }, { Optional(Boolean), Optional(String) }),
---:   create_private_directories = Function({ String }, { Optional(Boolean), Optional(String) }),
---:   rename_and_replace = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   rename_without_replacing = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   is_encrypted_individually = Function({ String }, { Optional(Boolean) }),
---:   exchange_names = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   open_item_handle = Function({ String, Boolean }, { Optional(ItemHandle), Optional(String) }),
---:   create_hard_link = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   create_link = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   read_link = Function({ String }, { Optional(String), Optional(String) }),
---:   list_extended_attributes = Function({ String }, { Optional(List(ExtendedAttribute)), Optional(String) }),
---:   set_extended_attribute = Function({ String, String, String }, { Optional(Boolean), Optional(String) }),
---:   remove_extended_attribute = Function({ String, String }, { Optional(Boolean), Optional(String) }),
---:   can_write = Function({ String }, { Boolean }),
---:   set_permissions = Function({ String, Number }, { Optional(Boolean), Optional(String) }),
---:   create_directory = Function({ String }, { Optional(Boolean), Optional(String) }),
---:   remove_empty_directory = Function({ String }, { Optional(Boolean), Optional(String) }),
---:   remove_file_or_link = Function({ String }, { Optional(Boolean), Optional(String) }),
---:   native_path_from_path = Function({ String }, { String }),
---:   path_from_native_path = Function({ String }, { Optional(String) }),
---: }
+local FileSystem = {} --: is_interface(FileSystem)
+FileSystem.is_on_memory_file_system = {} --: is_interface_field(FileSystem.is_on_memory_file_system, Optional(Function({ String }, { Optional(Boolean) })))
+FileSystem.find_volume_id = {} --: is_interface_field(FileSystem.find_volume_id, Optional(Function({ String }, { Optional(String) })))
+FileSystem.iterate_directory_with_sizes = {} --: is_interface_field(FileSystem.iterate_directory_with_sizes, Optional(Function({ String }, { Optional(DirectoryIterator), Optional(String) })))
+FileSystem.set_modification_time = {} --: is_interface_field(FileSystem.set_modification_time, Optional(Function({ String, Number, Number }, { Optional(Boolean), Optional(String) })))
+FileSystem.create_directory_without_sync = {} --: is_interface_field(FileSystem.create_directory_without_sync, Optional(Function({ String }, { Optional(Boolean), Optional(String) })))
+FileSystem.create_link_without_sync = {} --: is_interface_field(FileSystem.create_link_without_sync, Optional(Function({ String, String }, { Optional(Boolean), Optional(String) })))
+FileSystem.sync_file_system = {} --: is_interface_field(FileSystem.sync_file_system, Optional(Function({ String }, { Optional(Boolean), Optional(String) })))
+function FileSystem.open_file_for_reading(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(OpenFile), Optional(String))
+end
+function FileSystem.create_private_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(OpenFile), Optional(String))
+end
+function FileSystem.create_memory_file(file_name, file_content)
+	--: is(file_name, String); is(file_content, String)
+	--: returns(Optional(OpenFile), Optional(String))
+end
+function FileSystem.read_file(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.replace_file(file_path, file_content)
+	--: is(file_path, String); is(file_content, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.replace_file_without_sync(file_path, file_content)
+	--: is(file_path, String); is(file_content, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.stat(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(path.Stat), Optional(String))
+end
+function FileSystem.status(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(FileStatus), Optional(String))
+end
+function FileSystem.find_file_type(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function FileSystem.is_link(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function FileSystem.is_path_free(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function FileSystem.list_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(List(path.DirectoryEntry)), Optional(String))
+end
+function FileSystem.realpath(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.get_working_directory()
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.sync_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.create_private_directories(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.rename_and_replace(source_path, destination_path)
+	--: is(source_path, String); is(destination_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.rename_without_replacing(source_path, destination_path)
+	--: is(source_path, String); is(destination_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.is_encrypted_individually(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(Boolean))
+end
+function FileSystem.exchange_names(first_path, second_path)
+	--: is(first_path, String); is(second_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.open_item_handle(item_path, is_followed)
+	--: is(item_path, String); is(is_followed, Boolean)
+	--: returns(Optional(ItemHandle), Optional(String))
+end
+function FileSystem.create_hard_link(target_path, link_path)
+	--: is(target_path, String); is(link_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.create_link(target_path, link_path)
+	--: is(target_path, String); is(link_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.read_link(link_path)
+	--: is(link_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileSystem.list_extended_attributes(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(List(ExtendedAttribute)), Optional(String))
+end
+function FileSystem.set_extended_attribute(item_path, attribute_name, attribute_value)
+	--: is(item_path, String); is(attribute_name, String); is(attribute_value, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.remove_extended_attribute(item_path, attribute_name)
+	--: is(item_path, String); is(attribute_name, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.can_write(item_path)
+	--: is(item_path, String)
+	--: returns(Boolean)
+end
+function FileSystem.set_permissions(item_path, permission_bits)
+	--: is(item_path, String); is(permission_bits, Number)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.create_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.remove_empty_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.remove_file_or_link(item_path)
+	--: is(item_path, String)
+	--: returns(Optional(Boolean), Optional(String))
+end
+function FileSystem.native_path_from_path(item_path)
+	--: is(item_path, String)
+	--: returns(String)
+end
+function FileSystem.path_from_native_path(native_path_text)
+	--: is(native_path_text, String)
+	--: returns(Optional(String))
+end
 
 -- DIFFERENT_FILE_SYSTEM: The error message of rename_without_replacing on Linux if the two names are on different file systems, or on
 --   different subvolumes of one.
-return { DIFFERENT_FILE_SYSTEM = "it's on another file system" }
+return { DIFFERENT_FILE_SYSTEM = "it's on another file system", DirectoryIterator = DirectoryIterator, ItemHandle = ItemHandle, FileSystem = FileSystem }

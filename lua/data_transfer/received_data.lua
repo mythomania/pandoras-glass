@@ -18,6 +18,7 @@ local M = {}
 --: ReceivedItem = { is_converted = Optional(Boolean), path = Optional(String), name = Optional(String), bytes = Optional(String), media_type = Optional(String), text = Optional(String), link = Optional(String), source_url = Optional(String), title = Optional(String) }
 --: Done = Function({ List(ReceivedItem), Optional(String) }, {})
 --: Tools = { path_exists = Function({ String }, { Boolean }), schedule_timeout = Function({ Function({}, {}) }, {}) }
+--: is_data_type(Tools)
 -- picture: where the picture that is dragged is from. link: where what is dragged leads to.
 --: About = { picture = Optional(String), link = Optional(String), title = Optional(String), name = Optional(String) }
 

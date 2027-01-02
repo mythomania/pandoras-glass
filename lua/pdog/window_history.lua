@@ -34,6 +34,7 @@ local M = {}
 --:   saved = Function({}, { Optional(Json), Optional(Json) }),
 --:   step = Function({ Boolean }, {}),
 --: }
+--: is_data_type(Options)
 --: Past = {
 --:   did = Function({ Change }, {}),
 --:   troubled = Function({ Change, String }, {}),

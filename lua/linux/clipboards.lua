@@ -29,6 +29,7 @@ local x11_clipboard = require("x11.clipboard")
 --:   connect_to_wayland = Function({}, { Optional(wayland_connection.Connection), Optional(String) }),
 --:   descriptor_functions = descriptors.DescriptorFunctions,
 --: }
+--: is_data_type(ClipboardDependencies)
 
 local M = {}
 

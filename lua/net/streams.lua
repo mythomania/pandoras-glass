@@ -7,10 +7,16 @@ local M = {}
 -- Leads to one place and no other, so passing it on grants access to that place only.
 -- name: For display, such as "example.org:443". open(callback): Returns a function that cancels the attempt. The callback is called later
 -- and at most once, with a stream, or nil and an error message. It isn't called after canceling.
---: Connector = { name = String, open = Function({ StreamCallback }, { Function({}, {}) }) }
+local Connector = {} --: is_interface(Connector)
+Connector.name = {} --: is_interface_field(Connector.name, String)
+function Connector.open(on_connected)
+	--: is(on_connected, StreamCallback)
+	--: returns(Function({}, {}))
+end
 -- on_ended(reason): Called once when the peer has closed the stream ("closed") or it failed (an error message). on_bytes_sent(byte_count):
 -- Called when the stream has taken more bytes.
 --: LinkHandlers = { on_data = Function({ String }, {}), on_ended = Function({ String }, {}), on_bytes_sent = Optional(Function({ Number }, {})) }
+--: is_data_type(LinkHandlers)
 
 -- How much is read at once, and how many reads follow each other before other work gets its turn. With much smaller pieces, the parts of a
 -- large file would end up between strings that stay in memory, and LuaJIT couldn't return them to the system: only strings of more than 128
@@ -123,4 +129,5 @@ function Link:release()
 	return self.stream
 end
 
+M.Connector = Connector
 return M

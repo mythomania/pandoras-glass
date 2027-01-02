@@ -16,6 +16,7 @@ local MAX_FILE_SIZE = 2 ^ 24
 --:   get_environment_variable = Function({ String }, { Optional(String) }), read_file = Function({ String }, { Optional(String) }),
 --:   locale_name = String, decompress = Function({ String, Number }, { Optional(String) }), bundled_locale_folder = String,
 --: }
+--: is_data_type(ComposeFileOptions)
 
 local M = {}
 

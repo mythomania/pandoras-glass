@@ -19,6 +19,7 @@ local udisks = require("disks.udisks")
 --:   now_ms = Function({}, { Number }),
 --:   connect_to_system_bus = Function({}, { services.Bus }),
 --: }
+--: is_data_type(DisksDependencies)
 
 -- The text has the names of at most this many programs, and the number of the others.
 local MAX_LISTED_PROGRAMS = 4

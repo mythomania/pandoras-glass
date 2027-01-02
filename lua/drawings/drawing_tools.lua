@@ -29,6 +29,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 -- text of the item is edited, provided that a tool is active by then.
 -- on_edit_refused(): the user tried to change something.
 --: ReadOnlyModeCallbacks = { handle_open = Function({ Optional(Item) }, { Boolean }), on_edit_refused = Function({}, {}) }
+--: is_data_type(ReadOnlyModeCallbacks)
 -- get_origin(): the point of the board that is at the top left corner of the plane now.
 -- apply_edits(edits, label): get_board() has to return the changed board afterwards. label: for the user, such as "move 2 items".
 -- on_displayed_board_changed(): get_displayed_board() returns something else now.
@@ -51,6 +52,7 @@ local abs, max, min, sqrt = math.abs, math.max, math.min, math.sqrt
 --:   show_message = Function({ String }, {}), open_item = Function({ Item }, {}), color_dialog = Optional(color_choosers.ColorDialog),
 --:   pick_color = Optional(color_choosers.ScreenColorPicker), saved_state = Optional(Json),
 --: }
+--: is_data_type(DrawingToolsOptions)
 -- get_displayed_board(): the board with what is being drawn, without what is being erased, and what a drag moves, as in
 -- boards.selection_tool.
 -- draw(list, scale, accent_color, handle_color): draws the selection and its handles over the board.

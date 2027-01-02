@@ -18,6 +18,7 @@ local u32, read_u32 = wire.u32, wire.read_u32
 
 --: Stream = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
 --: Options = { stream = Stream, cookie = String, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 --: Got = Function({ Optional(String) }, {})
 -- Something that is being read from the owner of the clipboard. property: where the owner puts it. pieces: of what comes in several (INCR). till: when we give up
 --: Reading = { target = Number, property = Number, told = Got, pieces = List(String), size = Number, is_incremental = Boolean, till = Number, is_over = Boolean }

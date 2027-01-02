@@ -44,9 +44,13 @@ local TOO_LARGE = "Can't read this model: its JSON is too large."
 --: ModelReaderOptions = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.SandboxedProcess), Optional(String) }), memory = memories.Memory, root = String,
 --:     schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), most_made = Optional(Number),
 --:     most_described = Optional(Number), most_memory = Optional(Number), max_cpu_ms = Optional(Number) }
+--: is_data_type(ModelReaderOptions)
 --: Model = { scene = scenes.Scene, read = Function({ Number, memories.Bytes }, { Boolean }), close = Function({}, {}) }
 --: ModelReadCallback = Function({ Optional(Model), Optional(String) }, {})
---: Request = { cancel = Function({}, {}) }
+local Request = {} --: is_interface(Request)
+function Request.cancel()
+	--: returns()
+end
 --: Reading = { read = Function({ files.OpenFile, ModelReadCallback }, { Request }) }
 
 return function(opts)

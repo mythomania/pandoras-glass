@@ -16,6 +16,7 @@ when: git has the earlier versions. What is wanted or decided but not built is i
 - Who it's for: "we are a user facing tool first and foremost".
 - What it does to all the software out there, in one word: "unifies." It covers what KDE covers: "at least as broad as kde". What it is up
   against: "we *need* to compete with something that picked a direction and spent years refining it, and come out immeasurably better".
+  "in general it must be strictly better than all software out there".
 - "not everything is a file"; "what people do on a computer is... *doing*". What doing should be like: "i'd have an thing i want to do. and i could
   just assemble the pieces which would be right there. and then it gets done".
 - A person has to be able to make and change what is on the screen and what is behind it, as easily as they understand a button. Today, "even if
@@ -121,7 +122,7 @@ when: git has the earlier versions. What is wanted or decided but not built is i
   replacing them.
 - Look and feel is decided with the user, using something they can try: "not ur place to design". Where an established pattern exists (ARIA, platform
   guidelines), use it.
-- Nothing about it is hardcoded, which today's UI doesn't meet yet ([backlog.md](backlog.md), "The UI is Lua"): actions, key bindings and menus follow ~/git/interact. Whatever can be replaced (a view, a sort order, a file
+- Nothing about it is hardcoded, which today's UI doesn't meet yet ([backlog.md](backlog.md), "The UI is Lua that can be changed on the screen"): actions, key bindings and menus follow ~/git/interact. Whatever can be replaced (a view, a sort order, a file
   association, a font) is a function, and its default can be changed in general, per type, per item or per place. "ideally everything eventually fully
   configurable but no hacky ad hoc config". Where a question sounds like one or the other: "the question is seldom a or b no?".
 - Where two readings of a gesture are possible, "it should depend on what users are actually doing".

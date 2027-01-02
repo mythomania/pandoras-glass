@@ -45,6 +45,7 @@ local NEAREST = 1e-3
 --: Options = { browser = browsers.Window, models = Function({ Function({ model_views.ModelViews }, {}) }, {}), buffers = asking.Buffers, file_of = Function({ thing.Resource }, { files.File }),
 --:     canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { shown.DocumentView }),
 --:     picture_at = Function({ String, Number, Number }, { pixel_images.PixelImage }) }
+--: is_data_type(Options)
 -- What the program's uniforms are called there.
 --: Uniforms = Map(String, browsers.WebGLUniformLocation)
 -- On the card: the two buffers, and how many bytes of each run are there from its start.

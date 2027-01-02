@@ -11,6 +11,7 @@ local opener = require("pdog.resource_opener")
 local results = require("results")
 
 --: Options = { place = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), at = Function({ String }, { folders.Folder }), kind = Function({ String }, { Optional(String) }), home = String, tools = results.EventLoop, formats = List(insides.ContainerFormat) }
+--: is_data_type(Options)
 --: Kept = { entity_tag = String, folder = folders.Folder }
 
 local KEPT = 8

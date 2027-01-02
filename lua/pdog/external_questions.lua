@@ -22,13 +22,25 @@ local M = {}
 
 --: local Own = thing_windows.ResourceWindow
 --: Who = { name = String, directory = Optional(String) }
---: Asker = {
---:   input = Function({}, { Optional(String) }),
---:   who = Function({}, { Optional(Who) }),
---:   known = Function({ Function({}, {}) }, {}),
---:   gone = Function({ Function({}, {}) }, {}),
---:   finish = Function({ Number, String }, {}),
---: }
+local Asker = {} --: is_interface(Asker)
+function Asker.input()
+	--: returns(Optional(String))
+end
+function Asker.who()
+	--: returns(Optional(Who))
+end
+function Asker.known(on_asker_identified)
+	--: is(on_asker_identified, Function({}, {}))
+	--: returns()
+end
+function Asker.gone(on_asker_gone)
+	--: is(on_asker_gone, Function({}, {}))
+	--: returns()
+end
+function Asker.finish(exit_status, result_text)
+	--: is(exit_status, Number); is(result_text, String)
+	--: returns()
+end
 -- is_new: the thing was made for this ask, and isn't something that the asker handed in
 -- writes_to: the path that the asker named, where nothing was: the thing is a draft, and accepting writes it there and drops the draft
 --: How = {
@@ -62,6 +74,7 @@ local M = {}
 --:   now_ms = Function({}, { Number }),
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --: }
+--: is_data_type(Options)
 --: Asks = {
 --:   begin = Function({ String, String, How, Asker }, { Optional(Ask), Optional(String) }),
 --:   row = Function({ String }, { Optional(thing_windows.Asking) }),

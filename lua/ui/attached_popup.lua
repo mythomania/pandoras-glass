@@ -42,6 +42,7 @@ local PLACEMENT_TIMEOUT_MS = 300
 --:   create_content = Function({ String }, { elements.Element }), placement = AttachedPopupPlacement, set_cursor_shape = Function({ windows.MouseCursorShape }, {}),
 --:   on_pointer_event = Optional(PointerEventCallback),
 --: }
+--: is_data_type(AttachedPopupOptions)
 
 -- How far one step of a wheel scrolls, in logical pixels. As in ui.window.
 local WHEEL_STEP_PX = 108

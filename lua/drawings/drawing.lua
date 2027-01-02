@@ -25,11 +25,21 @@ local abs, max, min = math.abs, math.max, math.min
 -- yields_escape: Escape only ends the tool if nothing in the view has a use for that key.
 -- finish(): ends the tool and keeps the changes.
 -- cancel_current_operation(): returns whether there was one. Earlier changes are kept.
---: DrawingTool = {
---:   id = String, usage_hint = String, is_active_after_undo = Optional(Boolean), yields_escape = Optional(Boolean),
---:   press = Optional(Function({ String }, { Boolean })), activate = Function({}, {}), finish = Function({}, {}),
---:   cancel_current_operation = Function({}, { Boolean }),
---: }
+local DrawingTool = {} --: is_interface(DrawingTool)
+DrawingTool.id = {} --: is_interface_field(DrawingTool.id, String)
+DrawingTool.usage_hint = {} --: is_interface_field(DrawingTool.usage_hint, String)
+DrawingTool.is_active_after_undo = {} --: is_interface_field(DrawingTool.is_active_after_undo, Optional(Boolean))
+DrawingTool.yields_escape = {} --: is_interface_field(DrawingTool.yields_escape, Optional(Boolean))
+DrawingTool.press = {} --: is_interface_field(DrawingTool.press, Optional(Function({ String }, { Boolean })))
+function DrawingTool.activate()
+	--: returns()
+end
+function DrawingTool.finish()
+	--: returns()
+end
+function DrawingTool.cancel_current_operation()
+	--: returns(Boolean)
+end
 -- (label, text, area, callback): asks the user to edit the text. area: where the text is going to be, in units of the plane; nil: nowhere.
 --: TextPrompt = Function({ String, String, Optional(zoomable_plane.PlaneArea), Function({ String }, {}) }, {})
 -- change_line_width_by_steps(step_count): takes a wider one of LINE_WIDTHS, or a thinner one if step_count is negative.
@@ -38,16 +48,45 @@ local abs, max, min = math.abs, math.max, math.min
 -- serialize_state(): the settings of the tools, for ImageDrawingOptions.saved_state.
 -- list_item_bounds(): in units of the plane, including the width of the lines.
 -- handle_held_key(id, is_down, input): is called when a key that may be held for a drag goes down or up. Returns whether it was used.
---: ImageDrawing = {
---:   tools = List(DrawingTool), clipboard = clipboard.DrawingClipboard,
---:   create_overlay = Function({ Number }, { zoomable_plane.PlaneOverlay }),
---:   list_choosers = Function({}, { List(chooser.Chooser) }), change_line_width_by_steps = Function({ Number }, {}),
---:   serialize_state = Function({}, { Json }),
---:   is_tool_active = Function({}, { Boolean }), is_selection_tool_active = Function({}, { Boolean }),
---:   has_selection = Function({}, { Boolean }), select_all = Function({}, {}), duplicate_selection = Function({}, {}),
---:   list_item_bounds = Function({}, { List(zoomable_plane.PlaneArea) }),
---:   handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }),
---: }
+local ImageDrawing = {} --: is_interface(ImageDrawing)
+ImageDrawing.tools = {} --: is_interface_field(ImageDrawing.tools, List(DrawingTool))
+ImageDrawing.clipboard = {} --: is_interface_field(ImageDrawing.clipboard, clipboard.DrawingClipboard)
+function ImageDrawing.create_overlay(plane_width)
+	--: is(plane_width, Number)
+	--: returns(zoomable_plane.PlaneOverlay)
+end
+function ImageDrawing.list_choosers()
+	--: returns(List(chooser.Chooser))
+end
+function ImageDrawing.change_line_width_by_steps(step_count)
+	--: is(step_count, Number)
+	--: returns()
+end
+function ImageDrawing.serialize_state()
+	--: returns(Json)
+end
+function ImageDrawing.is_tool_active()
+	--: returns(Boolean)
+end
+function ImageDrawing.is_selection_tool_active()
+	--: returns(Boolean)
+end
+function ImageDrawing.has_selection()
+	--: returns(Boolean)
+end
+function ImageDrawing.select_all()
+	--: returns()
+end
+function ImageDrawing.duplicate_selection()
+	--: returns()
+end
+function ImageDrawing.list_item_bounds()
+	--: returns(List(zoomable_plane.PlaneArea))
+end
+function ImageDrawing.handle_held_key(key_id, is_down, input)
+	--: is(key_id, String); is(is_down, Boolean); is(input, Optional(String))
+	--: returns(Boolean)
+end
 -- (text, text_size) -> width, height.
 --: TextMeasurer = Function({ String, Number }, { Number, Number })
 --: ReversibleEdits = { redo_edits = List(Edit), undo_edits = List(Edit) }
@@ -190,5 +229,8 @@ function M.choose_line_width(width, height)
 	for _, line_width in ipairs(LINE_WIDTHS) do if line_width <= max(2, max(width, height) / 250) then chosen_width = line_width end end
 	return chosen_width
 end
+
+M.DrawingTool = DrawingTool
+M.ImageDrawing = ImageDrawing
 
 return M

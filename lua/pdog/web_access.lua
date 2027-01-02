@@ -31,6 +31,7 @@ local M = {}
 --: Entry = { is_folder = Boolean, path = String, device = Number, number = Number, born = String, allow = List(Rule), block = List(Rule), written_block = Optional(Json) }
 --: Access = { may = Function({ Optional(String), String, Kind }, { Boolean }), allow = Function({ Optional(String), Scope, String, Done }, {}), has_own = Function({ String }, { Boolean }), forget = Function({ String, Done }, {}), changes = changes.ChangeLog }
 --: Options = { settings = Function({}, { Settings }), allow = Function({ Rule }, { Optional(String) }), files = on_disk.FileSystem, saving = savings.SaveQueue, path = String, log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 function M.properties(text, kind)
 	--: is(text, String); is(kind, Kind)

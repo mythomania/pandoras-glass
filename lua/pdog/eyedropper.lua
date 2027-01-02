@@ -34,6 +34,7 @@ local M = {}
 --: Options = { windows = shows.Windows, person = elements.UserPreferences, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
 --:   pick_elsewhere = Optional(Function({ Told }, {})), picture_of = Function({ display.DisplayList, Number, Number, Number }, { raster.Surface }), style = Function({ Number }, { layouts.TextStyle }),
 --:   colors = Function({}, { markings.ControlColors }), write = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}), say = Function({ String }, {}) }
+--: is_data_type(Options)
 -- What a window of the program showed when the picking began, by its tag.
 --: Snapshot = { list = display.DisplayList, scale = Number }
 -- color: not premultiplied. is_mixed: it includes what's behind. nil: nothing can be read there

@@ -12,6 +12,7 @@ local M = {}
 
 -- fonts: Those of the system. schedule(callback, time_ms): As results.EventLoop's.
 --: SvgImageRendererOptions = { fonts = text_outlines.FontProvider, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: is_data_type(SvgImageRendererOptions)
 
 -- Far more than ordinary files need.
 local PROCESS_LIMITS, MAX_REQUEST_CPU_MS = { max_memory_bytes = 2 ^ 31, max_shared_memory_bytes = 2 ^ 27, allows_jit = true }, 20000 --: is(PROCESS_LIMITS, processes.SandboxLimits)

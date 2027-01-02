@@ -15,6 +15,7 @@ local sources = require("pdog.palette_sources")
 --: local Folder = note_files.Folder
 --: Read = Function({ Folder, List(String), results.ResultCallback(Map(String, String)) }, { results.Operation })
 --: Options = { id = String, label = String, scope = List(String), folders = Function({}, { List(Folder) }), look = looking.Look, has_texts = Function({ String }, { Boolean }), path_of = Function({ String }, { Optional(String) }), read = Read, open = Function({ String, String }, {}) }
+--: is_data_type(Options)
 -- from: the path from its notebook's folder
 --: NoteFile = { found = looking.Found, folder = Folder, from = String }
 

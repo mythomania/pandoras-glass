@@ -10,20 +10,28 @@ local index_protocol = require("search.index_protocol")
 local M = {}
 
 --: local Property = property.Property
---: SchedulingEventLoop = {
---:   now_ms = Function({}, { Number }),
---:   schedule = Function({ Function({}, {}), Optional(Number) }, {}),
---: }
+local SchedulingEventLoop = {} --: is_interface(SchedulingEventLoop)
+function SchedulingEventLoop.now_ms()
+	--: returns(Number)
+end
+function SchedulingEventLoop.schedule(handler, time_ms)
+	--: is(handler, Function({}, {})); is(time_ms, Optional(Number))
+	--: returns()
+end
 -- version_tag: Changes whenever the file changes.
 --: FileNameAndVersion = {
 --:   name = String,
 --:   version_tag = String,
 --: }
 -- read(): Returns what was last passed to write, also after a restart, or nil.
---: PropertyCacheStorage = {
---:   read = Function({}, { Optional(String) }),
---:   write = Function({ String }, {}),
---: }
+local PropertyCacheStorage = {} --: is_interface(PropertyCacheStorage)
+function PropertyCacheStorage.read()
+	--: returns(Optional(String))
+end
+function PropertyCacheStorage.write(cache_content)
+	--: is(cache_content, String)
+	--: returns()
+end
 -- reader: The same as for the search, so that the values are the same everywhere.
 -- property_names: Other properties aren't cached.
 -- find_file(folder_address, name, callback): Called when it is the turn of this file. Calls back with nil if there is no such file any
@@ -43,6 +51,7 @@ local M = {}
 --:   cache_storage = Optional(PropertyCacheStorage),
 --:   max_saved_files = Number,
 --: }
+--: is_data_type(PropertyCacheOptions)
 -- origin: "index": from an index. "read": read here. "saved": read before a restart, and no index was asked about it since. "failed": it
 --   couldn't be read.
 --: CachedProperties = {
@@ -345,4 +354,6 @@ function M.create_file_property_cache(options)
 	return property_cache
 end
 
+M.SchedulingEventLoop = SchedulingEventLoop
+M.PropertyCacheStorage = PropertyCacheStorage
 return M

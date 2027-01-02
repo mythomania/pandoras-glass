@@ -130,6 +130,7 @@ end
 -- on_editing_ended(how): called once, with "enter" (only for a single-line field), "escape", or "left" when the field loses the focus. nil:
 -- the elements around the field receive these keys.
 --: TextFieldControlOptions = { accessible_name = String, text_field = text_fields.Field, on_editing_ended = Optional(Function({ text_fields.EditingEndReason }, {})) }
+--: is_data_type(TextFieldControlOptions)
 
 local function type_text_from_key(edited_text, event)
 	--: is(edited_text, text_edit.Text)

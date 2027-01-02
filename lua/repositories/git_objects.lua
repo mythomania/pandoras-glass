@@ -12,7 +12,15 @@ local bit = require("bit")
 
 local M = {}
 
---: Source = { read = Function({ String, Number, Number }, { Optional(String) }), list = Function({ String }, { Optional(List(String)) }) }
+local Source = {} --: is_interface(Source)
+function Source.read(file_path, byte_offset, byte_count)
+	--: is(file_path, String); is(byte_offset, Number); is(byte_count, Number)
+	--: returns(Optional(String))
+end
+function Source.list(folder_path)
+	--: is(folder_path, String)
+	--: returns(Optional(List(String)))
+end
 --: Push = Function({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })
 --: Decoder = Function({}, { Push })
 --: Found = OneOf({ discriminator = "text", id = String, bytes = String }, { discriminator = "same" }, { discriminator = "none", why = String })
@@ -302,4 +310,5 @@ function M.committed(source, decoder, path, known, most)
 	return { discriminator = "text", id = id, bytes = bytes }
 end
 
+M.Source = Source
 return M

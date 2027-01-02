@@ -20,6 +20,7 @@ local MAX_MARKED_BYTES = 400
 
 -- get_current_text(): Returns the current text. on_problems_changed(): Called when the assistants have reported other problems.
 --: AssistedTextOptions = { event_loop = results.EventLoop, get_current_text = Function({}, { piece_tree.PieceTree }), on_problems_changed = Function({}, {}) }
+--: is_data_type(AssistedTextOptions)
 -- An edited region that the assistant doesn't know yet. known_start_byte, known_end_byte: In the text that the assistant has. start_byte,
 -- end_byte: In the current text.
 --: UnsentRegion = { known_start_byte = Number, known_end_byte = Number, start_byte = Number, end_byte = Number }

@@ -21,15 +21,17 @@ local M = {}
 
 --: local Json = json.Json
 --: Known = { at = String, name = String }
---: Stepping = {
---:   step = Function({ Known, Number, Function({ Optional(Known) }, {}) }, {}),
---:   position = Optional(Function({ Known }, { Optional(Number) })),
---:   count = Optional(Function({}, { Optional(Number), Boolean })),
---:   go = Optional(Function({ Number, Function({ Optional(Known) }, {}) }, {})),
---:   glance = Optional(Function({ Number }, { Optional(String) })),
---:   follow = Optional(Function({ Function({}, {}) }, { Function({}, {}) })),
---:   out = Optional(Function({}, { Optional(Json) })),
---: }
+local Stepping = {} --: is_interface(Stepping)
+function Stepping.step(current_item, step_offset, on_neighbor_found)
+	--: is(current_item, Known); is(step_offset, Number); is(on_neighbor_found, Function({ Optional(Known) }, {}))
+	--: returns()
+end
+Stepping.position = {} --: is_interface_field(Stepping.position, Optional(Function({ Known }, { Optional(Number) })))
+Stepping.count = {} --: is_interface_field(Stepping.count, Optional(Function({}, { Optional(Number), Boolean })))
+Stepping.go = {} --: is_interface_field(Stepping.go, Optional(Function({ Number, Function({ Optional(Known) }, {}) }, {})))
+Stepping.glance = {} --: is_interface_field(Stepping.glance, Optional(Function({ Number }, { Optional(String) })))
+Stepping.follow = {} --: is_interface_field(Stepping.follow, Optional(Function({ Function({}, {}) }, { Function({}, {}) })))
+Stepping.out = {} --: is_interface_field(Stepping.out, Optional(Function({}, { Optional(Json) })))
 --: Make = Function({ Json }, { Optional(Stepping) })
 
 local floor, max, min = math.floor, math.max, math.min
@@ -129,4 +131,5 @@ function M.toolbar(steps, label, key, from, go, changed)
 	return out
 end
 
+M.Stepping = Stepping
 return M

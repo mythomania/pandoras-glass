@@ -1,8 +1,8 @@
 # Calling C
 
-`lua/bind/` is the FFI layer. It turns C headers and additional facts, called **claims**, into type-checked, memory-safe Lua functions. The library calls C in no other way.
+`lua/bind/` is the foreign function interface. From C headers and additional facts, called **claims**, it generates type-checked, memory-safe Lua functions.
 
-A header contains the types of a function, but not what makes a call safe: how long a buffer is, whether C keeps a pointer, who frees the result. Claims state these facts one by one, each with its source. `derive` generates both the Lua type and the wrapper from the C signature and the claims, so they can't disagree.
+A header gives a function's types, but not what makes a call safe: how long a buffer is, whether C keeps a pointer, who frees the result. Claims state these facts one by one, each with its source. The Lua type and the wrapper are both derived from the C signature and the claims, so they can't disagree.
 
 ```lua
 --: from("man-pages", "man2/readlink.2")
@@ -16,68 +16,69 @@ A header contains the types of a function, but not what makes a call safe: how l
 
 ## One principle
 
-**A missing claim may restrict a function or make it unavailable. It must never hide a danger.** If nothing says whether `path` may be NULL, the parameter isn't `Optional`. If nothing says whether C keeps `buf`, the function can't be called at all, and the error names the missing fact.
+**A missing claim may restrict a function or make it unavailable. It must never hide a danger.** If nothing says whether `path` may be NULL, the parameter isn't `Optional`. If nothing says whether C keeps `buf`, the function can't be called, and the error names the missing fact.
 
-**Exception: limits.** Nothing in a header shows that a function only accepts certain values, such as angles up to π, so a missing limit can't be detected. The libraries we build therefore keep their own assertions.
+**Exception: limits.** Nothing in a header shows that a function only accepts certain values, such as angles up to π, so a missing limit can't be detected. The C libraries we build therefore keep their own assertions.
 
 ## Using a library
 
-- Shipped libraries are listed in `lua/bind/libraries.lua`, their headers are in `data/c/`, their claims in `data/c/claims/`. `bind.all(libraries.libc)` opens a library with every callable function, `bind.load(libraries.libc, { "open" })` with some.
-- `lua/c/*.lua` declares the generated types: `--: is(c, libc.Library)` with `local libc = require("c.libc")`. A function that can't be called is missing there.
-- `lua/bind/from_headers/write_bindings.lua why libc mmap` shows which facts a function lacks.
-- **After changing a header, claim, library or anything in `lua/bind/`, run `lua/bind/from_headers/write_bindings.lua`.**
-- Load all libraries at startup. After the first call into C, `bind.load` refuses to read files (see "Security").
+- The libraries are listed in `lua/bind/libraries.lua`, their headers are in `data/c/`, their claims in `data/c/claims/`. `bind.all(libraries.libc)` opens a library with every callable function, `bind.load(libraries.libc, { "open" })` with some.
+- `lua/c/*.lua` has the generated types: `local libc = require("c.libc")`, then `--: is(c, libc.Library)`. A function that can't be called is missing there.
+- `bin/luajit lua/bind/from_headers/write_bindings.lua why libc mmap` shows which facts a function lacks.
+- **After changing a header, claim, library or anything in `lua/bind/`, run `bin/luajit lua/bind/from_headers/write_bindings.lua`.**
+- Load all libraries at startup. After the first call into C, `bind.load` reads no more files (see "Security").
+- The Vulkan functions are generated from `vk.xml` instead, by `lua/gpu/from_khronos/write_bindings.lua`.
 
 ## Writing claims
 
 Look the fact up in the documentation or the source code, and name the place that proves it:
 
 ```lua
---: function c.hb_blob_create
+--: function c.hb_blob_create(data, length, mode, user_data, destroy)
 --:   is_length_of(length, data)
 --:     documented("harfbuzz 15.2.0", "src/hb-blob.cc:55")
 --: end
 ```
 
-- `documented` is a promise and also holds for other versions. `seen_in_code` describes only what this version does. With another version of the library, the claim doesn't count until someone has checked it again.
-- The kernel belongs to the user's system, so such claims also need `concluded_for_every_kernel` with the reason: the kernel doesn't break existing programs.
+- `documented` is a promise and also holds for other versions. `seen_in_code` describes only one version: with another version of the library, the claim doesn't count until someone has checked it again. `tested` alone doesn't make a claim count.
+- The kernel belongs to the user's system, so a claim seen in its code also needs `concluded_for_every_kernel` with the reason: the kernel doesn't break existing programs.
 - The place must prove the claim. For "C doesn't keep it", that usually means checking every field that could store the pointer. **If nothing proves it, don't write the claim.**
-- A claim that is unknown, misspelled, contradictory, unused or about the wrong kind of parameter is an error. Contradictions between sources are resolved with `overrules(source, function)`.
+- A claim that is unknown, misspelled, contradictory, unused or about the wrong kind of parameter is an error. Contradictions between sources are resolved with `overrules(source, place)`.
 
-Some claims are generated from machine-readable sources: man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations (`lua/bind/from_headers/claim_extractors.lua`), and assertions in Box3D (`c_assertions.lua`). Rules for these readers:
+Some claims are generated by `lua/bind/from_headers/write_claims.lua` from man-pages, syzkaller, LLVM's `BuildLibCalls`, Vala bindings, HarfBuzz's annotations and Box3D's assertions. Most have to be looked up by hand. Rules for the programs that read these sources:
 
 1. They read notation and a fixed list of sentences, never free prose.
-2. The number and types of the parameters must match the header, because functions with the same name can differ.
+2. The number of parameters, and which are pointers, must match the header, because functions with the same name can differ.
 3. A source about another implementation, such as glibc for musl, is only used for comparison.
 4. What a source doesn't mention is unknown.
 
-Little can be generated: of 121 functions the library used at first, 12 were callable with these sources alone and 118 after looking facts up. For eight other libraries, it was none from the headers alone.
-
 ## Claims
 
-`WORDS` in `lua/bind/call_plan_builder.lua` lists all of them. In the tables, "required" means that the function can't be called without an answer.
+`WORDS` in `lua/bind/call_plan_builder.lua` lists them all, and `UNBUILT` there lists those that are recognized but not supported, so that a function with one can't be called. In the tables, "required" means that the function can't be called without an answer.
 
 ### Pointer parameters
 
 | Question | Claims | Required |
 |---|---|---|
-| What does it point to? | `is_string(p)`: zero-terminated. `is_length_of(n, p)`: `n` elements; `is_size_of(n, p)`: `n` bytes; `has_length(p, 2)`; `is_one(p)`. `is_length_at(n, p)`, `is_size_at(n, p)`: `*n` is the capacity before and the count after. `is_list_of_strings(p)`: NULL-terminated array. `is_data_for(p, callback)`: always NULL. `is_field_of(p, T.f)`: a field of an object. For a slot that C writes an address into: `is_place_in(p, text)`: the address is in `text` or right behind its end | yes, unless it's an opaque struct, which becomes a handle |
+| What does it point to? | `is_string(p)`: zero-terminated. `is_list_of_strings(p)`: NULL-terminated array. `is_length_of(n, p)`: `n` elements; `is_size_of(n, p)`: `n` bytes; `is_count_of(n, p, 3)`: 3 elements for each of `n`; `has_length(p, 2)`; `has_length_times(p, a, b, less)`: `a * b - less`; `is_one(p)`. `is_length_at(n, p)`, `is_size_at(n, p)`: `*n` is the capacity before and the count after. `is_data_for(p, callback)`: always NULL. `is_field_of(p, T.f)`: a field of an object. For a slot that C writes an address into: `is_place_in(p, text)`: the address is in `text` or right behind its end. This doesn't work if C also reads the pointer and moves it forward | yes, unless it's an opaque struct, which becomes a handle |
 | Is any content safe? | `takes_any(p)`, also for a type or field | yes, unless C only writes |
 | Does it contain addresses? | `is_plain(p)`: no | yes, for `void *` |
-| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference; `is_kept_forever(p)` for memory that C only reads and never lets go of. `is_kept_in(p, x, name, i)`: `x` keeps one text or bytes in each of its places called `name`, here in the one with the number `i`, until something else is put there or `x` ends; `empties_place(x, name, i)`: the call puts nothing there | yes, also for each address in a struct |
+| Does C keep it? | `keeps_nothing(p)`, `is_kept_by(p, x)`, with `takes_reference(p)` if `x` holds its own reference; `is_kept_forever(p)` for memory that C only reads and never lets go of. `is_kept_in(p, x, name, i)`: `x` keeps one text or bytes in each of its places called `name`, here in number `i`; `empties_place(x, name, i)`: the call puts nothing there | yes, also for each address in a struct |
 | Does the call free it? | `releases(p)`; `releases_at(p)` for `free(T **)` | part of the previous question |
 | Must an output slot be initialized? | `is_null_before(p)`, `only_writes(p)` | yes, for objects |
 | Is an object in the slot after a failure, too? | `is_written_on_failure(p)`: then it's freed before the call returns | no; without it, such an object is never freed |
-| Does C write to it? | `only_reads(p)`, or `const` in the header | no; without it, strings aren't accepted |
+| Does C write to it? | `only_reads(p)`, or `const` in the header; `reads_and_writes(p)` | no; without it, strings aren't accepted |
 | Must it be initialized by another function first? | `takes_any_order(T)` once for the type, or `needs_order(T)` and then `is_always_ready(p)` for each function | yes, for objects |
 | Is it opaque user data? | `is_only_handed_back(p)` | no |
 | May it be NULL? | `may_be_null(p)` | no |
 
 ### Numbers
 
-Every number parameter needs an answer, because a number can be as dangerous as a pointer: `is_length_of`, `is_handle(fd, Descriptor)`, `is_between(n, 0, 255)`, `is_one_of(n, …)`, `is_flags(n, …)`, `is_never(n, 0)`, `is_finite(x)` for floats, `is_bits(x)` for 64-bit patterns (two Numbers of 32 bits each), or `takes_any(n)`. Enum parameters accept the constants of the enum. Numbers outside of the C type are errors.
+Every number parameter needs an answer, because a number can be as dangerous as a pointer: `is_length_of`, `is_handle(fd, Descriptor)`, `is_between(n, 0, 255)`, `is_one_of(n, …)`, `is_flags(n, …)`, `is_boolean(n)`, `is_finite(x)` for floats, `is_bits(x)` for 64-bit patterns (two Numbers of 32 bits each), or `takes_any(n)`. `is_never(n, 0)` excludes a value. Enum parameters accept the constants of the enum. Numbers outside of the C type are errors.
 
-If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are refused, because they may get a meaning later. The value without any flags needs its own `is_one_of(flags, 0)`. A parameter with one possible value isn't a parameter in Lua: `is_one_of(p, NULL)` leaves out a callback or an address that nobody needs. A flag that changes the rules for other parameters must not be listed until those claims exist.
+A descriptor that isn't released also needs `writes_to(fd)` or `never_writes_to(fd)`.
+
+If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are refused, because they may get a meaning later. The value without any flags needs its own `is_one_of(flags, 0)`. A parameter with one possible value isn't a parameter in Lua: `is_one_of(p, NULL)` leaves out a callback or an address that nobody needs. Don't list a flag that changes the rules for other parameters until those claims exist.
 
 ### Results
 
@@ -85,7 +86,8 @@ If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are 
 |---|---|---|
 | What means failure? | `is_failure(-1)`, `is_failure_below(0)`, `is_failure(f())` for a sentinel object, `gives_error_number()`, `never_fails()` | yes |
 | Is the reason in `errno`? | `sets_errno()` | no |
-| What does it point to? | as for parameters, and `is_same(result, p)`, `has_size_at(result, field)`, `has_length_from(result, f, x, 2)`, where `f` is asked right after the call with an object and with constants or numbers that this call got as well, `is_string_at(p)` | yes |
+| Is it 0 on every success? | `is_zero_on_success(result)`: Lua gets a `Boolean` | no |
+| What does it point to? | as for parameters, and `is_same(result, p)`, `has_size_at(result, field)`, `has_length_from(result, f, x, 2)`, where `f` is asked right after the call with an object and with constants or numbers that this call got as well, `has_length_from_both(result, f, g, x)`: `f(x) * g(x)`, `is_string_at(p)` | yes |
 | How long is it valid? | exactly one of `is_released_by(result, f)`, `points_into(result, x)`, `is_valid_until(result, f)`, `is_static(result)` | yes, also for file descriptors |
 | Did this call create it? | `is_new(result)`, `is_new_or_kept_by(result, x)` | if something keeps it, and for descriptors that will be written to |
 | May it be NULL? | `never_null(result)` | no; otherwise the result is `Optional` |
@@ -95,7 +97,7 @@ If the bits have a meaning, use `is_flags`, never `takes_any`: unknown bits are 
 Each field is a function: `c.AVFrame_width(frame)`, `c.AVFrame_set_width(frame, 640)`, `c.AVFrame_linesize(frame, 0)`. They need the same claims as functions, with the field as subject. Reading a plain number needs none.
 
 - `is_length_of(T.n, T.p)`, `has_length_times(T.p, T.a, T.b, 0)`: the length is read just before each access. Length fields can't be written from Lua.
-- `is_only_for(T.member, T.tag, VALUE)` says which union member is active. Without it, an address in a union can't be read. The tag can't be written either.
+- `is_only_for(T.member, T.tag, VALUE)` says which union member is active, and `is_never_for` when a member isn't. Without this, an address in a union can't be read. The tag can't be written either.
 - `is_field_of(p, T.f)` for several parameters: Lua passes the object, so pointers, strides and format always belong together.
 
 ### Callbacks
@@ -113,29 +115,45 @@ Each field is a function: `c.AVFrame_width(frame)`, `c.AVFrame_set_width(frame, 
 
 An error in a callback is stored and raised once C has returned, because an error can't pass through C. A callback that refers to the object that keeps it is never freed, so close that object explicitly.
 
-A library can have callbacks on other threads or start threads itself (`starts_threads`), but not use both: Lua runs on one thread.
+Lua runs on one thread and can't be called from the library's threads. `starts_threads(n, 1)` says that the library starts threads if `n` is more than 1. For one loaded library, Lua either passes such a larger number or sets callbacks that other threads would call, not both.
 
 ### Variadic functions
 
-Variadic functions, and functions whose behavior depends on a constant, are split into cases, each with its own claims: `is_case(flags, O_CREAT)` creates `c.open_O_CREAT(path, flags, mode)` next to `c.open(path, flags)`. A variadic function without cases can't be called.
+Variadic functions, and functions whose behavior depends on a constant, are split into cases, each with its own claims: `is_case(flags, O_CREAT)` creates `c.open_O_CREAT(path, flags, mode)` next to `c.open(path, flags)`. `has_type(mode, "mode_t")` gives the type of an additional parameter. A variadic function can only be called without additional arguments if it `needs_no_more()`.
 
 ### What a C type doesn't ask
 
-- **For each library:** `needs_no_start()`, or `is_started_by(f)`: the function that has to be called once before all others. lua/bind calls it when the library is loaded.
+- **For each library:** `needs_no_start()`, or `is_started_by(f)`: the function that has to be called once before all others. `lua/bind` calls it when needed.
 - **For each object type:** the order question above.
-- **Functions that don't return once on the calling thread.** `noreturn` and `returns_twice` in the header are recognized, and there's a list with `vfork`, `setjmp`, `longjmp`, `clone`, `pthread_exit` and functions that install signal handlers. For every other function this is assumed.
+- **Functions that don't return once on the calling thread.** `noreturn` and `returns_twice` in the header are recognized, and the list `UNUSUAL` in `call_plan_builder.lua` has `vfork`, `setjmp`, `longjmp`, signal handlers and the like. Every other function is assumed to return once.
 
 ### Values, ids, and asking the library
 
-Structs can be passed and returned by value. LuaJIT doesn't compile such calls, so they cost about 0.5 µs.
+Structs can be passed and returned by value.
 
-`is_id(b3BodyId)` marks a struct that only names an object. It needs `is_checked_by(b3BodyId, b3Body_IsValid)`, which is called before each use, so a stale ID is an error whatever destroyed the object. The same ID is the same Lua object. Box3D's generation counter has 16 bits, so after 65,536 reuses an old ID can refer to a new object; that's wrong, but memory-safe.
+`is_id(b3BodyId)` marks a struct that only names an object. It needs `is_checked_by(b3BodyId, b3Body_IsValid)`, which is called before each use, so a stale id is an error whatever destroyed the object. The same id is the same Lua object. Box3D's generation counter has 16 bits, so after 65,536 reuses an old id can refer to a new object; that's wrong, but memory-safe.
 
-Other claims are checked before the call as well: `is_only_for(x, f, v)` (`f(x)` must be `v`), `is_below(n, f, x)`, `belongs_to(x, f, y)`, `is_another(x, y)`, `is_at_most(x, y)`, `is_never_after(x, f)`, `is_true(x)`, `is_unit(v, d)`, `are_apart(p, q, d)`, `are_below(x.indices, x.count)`, `is_unfinished_until(x, f, y)`. The functions used must have no side effects and accept every value.
+Other claims are also checked before a call. The functions they use must have no side effects and accept every value.
+
+| Claim | Checked |
+|---|---|
+| `is_only_for(x, f, v)`, `is_never_for(x, f, v)` | `f(x)` is `v`, or isn't |
+| `is_only_through(x, f, g, v)` | `g(f(x))` is `v` |
+| `is_below(n, f, x)`, `belongs_to(x, f, y)` | `n < f(x)`; `f(x)` is `y` |
+| `is_another(x, y)`, `is_at_most(x, y)`, `is_true(x)`, `is_false(x)` | `x` isn't `y`; `x <= y`; the value of `x` |
+| `is_unit(v, d)`, `are_apart(p, q, d)`, `are_apart_in_turn(points, d)` | `v` has length 1, within `d`; `p` and `q`, or each point and the next, are farther than `d` apart |
+| `are_below(x.indices, x.count)`, `are_together_between(x, low, high, x.a, x.b)` | each index is below the count; the total length of the memories |
+| `is_never_after(x, f)` | `f` wasn't called for the id `x` |
+| `is_unfinished_until(x, f, y)`, `is_finished(x)` | the object `x` is only finished after `f` was called for the id `y`; `x` is finished |
+
+Further claims:
 
 - `starts_as(T, f)`: new structs are initialized with `f()` instead of zeros.
 - `is_set_by_library(x)`: read-only in Lua.
 - `is_sealed(p)` and `is_from(p, f)`: opaque data that only `f` can create, such as snapshots. They can't be loaded from files, because nothing proves who wrote them.
+- `is_followed_by(T, Descriptor, close)`, with `has_size_at`: a struct that is followed by handles.
+- `is_always_same(result)`: every call of the function returns the same object.
+- `tells_version(result, prefix)`: this function reports the library's version.
 
 ## In Lua
 
@@ -144,7 +162,7 @@ Other claims are checked before the call as well: `is_only_for(x, f, v)` (`f(x)`
 | lengths, callback data, constant arguments | not a parameter |
 | `is_string` | `String`; strings containing a zero byte are refused |
 | memory that C only reads | `View`; `view(s)` creates one from a `String` without copying |
-| memory | `Bytes`, `Floats` and so on |
+| memory | `Bytes`, `Floats` and so on; `fill` and `copy` work on whole ranges |
 | struct | memory with accessors for each field: `infos:get_codepoint(i)` |
 | output parameter | another result; with `is_place_in`, how many bytes after the beginning of the text it is |
 | bytes that C only reads and `is_kept_in` | `String` |
@@ -154,22 +172,20 @@ Other claims are checked before the call as well: `is_only_for(x, f, v)` (`f(x)`
 
 - Memory is zeroed and bounds-checked, and can't be closed: it's freed when neither Lua nor C needs it. While C holds it, Lua can't write to it.
 - Pointer fields of a struct are set to memory or a handle, and can't be read as an address.
-- Results in C's memory are copied immediately, except large ones, which keep their owner alive.
-- 64-bit numbers beyond 2^53 raise an error, but only when they're read. Accessors instead of copied records make that possible, and are 45 times as fast.
+- 64-bit numbers beyond 2^53 raise an error when they're read.
 - There is one handle per C object, however often C returns it.
-- Finalizers only record that a handle was collected. The next allocating call frees the object, because LuaJIT can run finalizers at any point.
-- Macros with arguments and `static inline` functions aren't available. Write them in Lua.
+- `static inline` functions and macros with arguments aren't in the library. Write them in Lua.
 
 ## What the rules assume
 
 Every object and piece of memory that C may use is a *cell* (`lua/bind/lifetimes.lua`), and one relation connects them: *a needs b* if C may reach b through a (`is_kept_by`, `points_into`, `is_called_until`). A cell that is needed isn't freed. Identity is decided by address and declaration, never by name.
 
-Seven conditions hold before each call. Every rule in `derive` and every check in a wrapper exists for one of them:
+Seven conditions hold before each call. Every rule in `call_plan_builder.lua` and every check in a wrapper exists for one of them:
 
 1. **Alive:** the arguments, and everything they need, are open.
 2. **Idle:** no running call uses them. During a callback, everything connected to the call or to any callback of the library is blocked.
 3. **Apart:** no two arguments are the same object, overlap, or need each other, unless C only reads them.
-4. **Known:** claims allow every value C reads, including what C itself wrote into a struct.
+4. **Known:** claims allow every value that C reads, including what C itself wrote into a struct.
 5. **Room:** each length is correct for each memory it describes.
 6. **Ours to give:** what C frees is owned by us and nothing else needs it. What C keeps lives as long as its keeper.
 7. **Awake:** calls that can lead to a callback aren't JIT-compiled, because LuaJIT can't handle callbacks from compiled code.
@@ -178,7 +194,7 @@ Seven conditions hold before each call. Every rule in `derive` and every check i
 
 - `keeps_nothing(p)`: after the call, C has no address of `p` or of anything it needs, *and `p` still exists*. LLVM's "nocapture" only means the first half, which is `is_not_captured`. It covers only what `p` points to directly; addresses within a struct need their own claim.
 - `is_kept_by(p, x)`: `x` holds the address until it ends, doesn't free it, and expects it not to change.
-- `is_kept_in(p, x, name, i)`: C reads the bytes until another call that claims the same `name` has succeeded for the same number, or `x` has ended, and doesn't expect them any longer after either. After a call that failed, the layer keeps the old and the new ones, as C may have either. Only for an `x` that this library made and that Lua alone ends. A function that lets C use a place while `empties_place` says it's empty is the danger here: SQLite's `sqlite3_clear_bindings` has no claims, because it doesn't check whether the statement is running.
+- `is_kept_in(p, x, name, i)`: C reads the bytes until another call that claims the same `name` has succeeded for the same number, or `x` has ended, and doesn't expect them any longer after either. After a call that failed, `lua/bind` keeps the old and the new ones, as C may have either. Only for an `x` that `lua/bind` created and that only Lua ends. A function that lets C use a place while `empties_place` says it's empty would be unsafe.
 - `has_length_from(result, f, x)`: `f` doesn't move or free what the result points to.
 - `releases(p)`: the reference is given up during this call, and nobody uses what the object needed afterwards.
 - `points_into(p, x)`: valid as long as `x` exists, whatever is done with it. Otherwise it's `is_valid_until`.
@@ -187,29 +203,28 @@ Seven conditions hold before each call. Every rule in `derive` and every check i
 
 ## Names, types, layouts and constants
 
-`lua/bind/` has its own header parser with a preprocessor, 64-bit C arithmetic, and struct layouts, which are compared with LuaJIT's when a library is loaded. `lua/pdog_tests/bind/layouts.lua` compares it with gcc on x86_64; for aarch64 it was compared with clang until December 2026. `cparser.lua` wasn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
+`lua/bind/` has its own preprocessor and header parser, with 64-bit C arithmetic and struct layouts, which are compared with LuaJIT's when a library is loaded. LuaJIT's `cparser.lua` isn't usable: it gets constants wrong silently (`256 >> 3` is 0) and ignores missing includes. A constant that can't be evaluated is a missing fact.
 
 Constants and layouts differ between platforms, such as `O_DIRECTORY` and `struct stat` between x86_64 and aarch64. Never write them into Lua as numbers.
 
 ### What is kept between starts
 
-Parsing and deriving takes 100 to 200 ms, so the generated wrappers ship in `data/c/kept/` and load in about 6 ms. They're readable Lua, and as trusted as the core.
+Parsing and deriving takes 100 to 200 ms, so the generated wrappers are committed in `data/c/kept/` and load in a few ms. They're readable Lua, and as trusted as `lua/bind/` itself.
 
-- Nothing is generated or cached at run time, so no other program can plant code in a cache.
-- At each start, a hash of every input is compared. If one differs, everything is derived again. The hashes protect against mistakes, not attackers, who could change the hashes too.
+- Nothing generated at run time is cached, so no other program can plant code in a cache.
+- When a library is loaded, a hash of every input is compared. If one differs, everything is derived again. The hashes protect against mistakes, not attackers, who could change the hashes too.
 
 ### Where a library and its headers come from
 
-LuaJIT is built for musl, so it can't load libraries built for glibc, which includes most of a distribution's. The core refuses them.
+Our LuaJIT is built for musl, so it can't load libraries built for glibc, which includes most of a distribution's.
 
-- Libraries we ship are built from source with `lua/built_from_source/native.lua`, from the downloads that `data/built_from_source/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the Alpine Linux pinned there, and commits them. `data/built_from_source/vendored.txt` records the pin, the run and the SHA-256 of each; `lua/built_from_source/vendored.lua` explains it.
-- LuaJIT's own Lua files are in `bin/lua/jit`, unchanged, and recorded with each executable. So `bin/luajit -jdump`, `-jv`, `-jp` and `-b` work from any folder, and so does `bin/luajit-gnu` for the LuaJIT for glibc. A script that requires `jit.p` itself finds it if an option stands before the script, such as `bin/luajit -ljit.p SCRIPT`. Code inside (`lua/sandbox.lua`) can't require them.
-- Alpine's packages also work: they're built for musl and include headers. Unpacking them automatically isn't built.
+- Libraries we ship are built from source with `lua/built_from_source/native.lua`, from the downloads that `data/built_from_source/sources.txt` pins. On GitHub, the workflow "Build vendored binaries" builds those whose pin changed, in the pinned Alpine Linux, and commits them; `lua/built_from_source/vendored.lua` explains it.
+- Alpine's packages also work: they're built for musl and include headers.
 - Libraries that must come from the system, such as graphics drivers and PipeWire, run in a separate process that is started with the system's own loader (`lua/library_process/loaders.lua`).
 
 ### Noticing the wrong library
 
-On loading, the architecture, required libraries, presence of all functions, and version (`tells_version`, a build ID or hash) are checked. With another version, functions that need `seen_in_code` claims can't be called. A library of the same version built with other options isn't detected.
+On loading, the architecture, required libraries, presence of all functions, and version (`tells_version`, a build id or hash) are checked. With another version, functions that need `seen_in_code` claims can't be called. A library of the same version built with other options isn't detected.
 
 ## Security
 
@@ -217,7 +232,7 @@ Everything else relies on these being correct:
 
 - LuaJIT, the kernel and the libraries, and every claim.
 - The type checker (`lua/annotated_lua/`) and the sandbox (`lua/sandbox.lua`), which keeps `ffi` and `debug` away from checked code. Nothing verifies at run time that a program was checked.
-- `raw.lua`, `raw_linux.lua` and `raw_windows.lua`, the only files using `ffi`, which can't be type-checked. They only do what's impossible without it, and `core.lua` decides when.
+- `raw.lua`, `raw_linux.lua` and `raw_windows.lua`, the files of `lua/bind/` that use `ffi` and can't be type-checked. They only do what's impossible without it, and `core.lua` decides when. Other files that use `ffi`, such as `lua/linux.lua`, `lua/windows.lua` and those in `lua/library_process/`, are trusted as well.
 - The rules in `core.lua`, `lifetimes.lua`, `call_plan_builder.lua` and `wrappers.lua`. They're type-checked, which doesn't rule out a wrong rule.
 - Floating-point numbers returned by C. LuaJIT stores other types as NaNs, so a NaN with chosen bits could forge a value. Numbers read from memory are checked; those returned directly by C can't be.
 
@@ -235,8 +250,8 @@ Writing to `/proc/self/mem`, or to a loaded library, changes the process's own m
 
 **Not covered:**
 
-- The next start. Whoever hands out directories must make sure that checked programs can't write where `pdog`, its libraries and its Lua files are, and must load all Lua files before that.
-- Other programs acting for us. Only `lua/linux/` has the whole C library, and can start processes.
+- The next start. Code that hands out directories must make sure that checked programs can't write where `pdog`, its libraries and its Lua files are, and must load all Lua files before that.
+- Other programs that we start. None of this restricts them.
 - File systems that don't honor `O_EXCL`, such as FUSE or old NFS.
 
 ## Performance
@@ -245,41 +260,33 @@ Writing to `/proc/self/mem`, or to a loaded library, changes the process's own m
 |---|---|
 | ordinary call | no measurable overhead |
 | call that can lead to a callback | 1.4 µs instead of 22 ns. `is_called_through` limits this to the calls that need it |
-| struct passed by value | about 0.25 to 0.6 µs |
+| struct passed by value (LuaJIT doesn't compile these calls) | about 0.25 to 0.6 µs |
 | creating a handle with a finalizer | 0.5 µs |
-| first call of a function | compiles its wrapper, 0.1 ms. After that the wrapper itself is in the table of the library, so take functions from the table at each call where speed without the JIT matters |
+| first call of a function | 0.1 ms to compile its wrapper. The wrapper then replaces itself in the library's table, so where speed without the JIT matters, take functions from the table at each call |
 | memory access in a loop | up to 25% slower than raw pointers |
 
 Use `fill` and `copy` for whole rows, and functions that return many results at once, such as `b2World_GetBodyEvents`, instead of asking for each object.
 
+To profile, `bin/luajit` takes `-jdump`, `-jv` and `-jp` from any folder. A script that requires `jit.p` itself needs an option before its name, such as `bin/luajit -ljit.p SCRIPT`.
+
 ## Tests
 
-`lua/annotated_lua/all.lua` runs `lua/pdog_tests/bind_test.lua`. The longer ones are in `lua/pdog_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/`, `lua/bind/from_headers/` or a claim, run them in the development shell:
+`lua/annotated_lua/all.lua` runs `lua/pdog_tests/bind_test.lua`. The slower tests are in `lua/pdog_tests/bind/` and need a C compiler with AddressSanitizer. After a change to `lua/bind/` or a claim, run them in the development shell:
 
     nix develop --command bin/luajit lua/pdog_tests/all.lua bind
 
-- `cases.lua` and `attack.lua` call a library made to be attacked (`victim.c`), with chosen and with random sequences.
-- `words.lua` puts every word that a claim can have into every place of one function. It lists which combinations make the function callable, and each of those was looked at.
+- `cases.lua` and `attack.lua` call a library made to be attacked (`data/tests/bind/victim.c`), with chosen and with random sequences.
+- `words.lua` puts every claim word into every place of one function. It lists which combinations make the function callable; each of those was reviewed.
 - `guarded.lua` runs calls with memory placed against guard pages, so a false claim crashes the test. It can only show that a claim is false.
 - `random.lua` generates C libraries together with true claims, and random programs that use them under AddressSanitizer. Every report is an error in a rule.
-- `mistakes.lua` plants 119 errors in `lua/bind/`, each of which a test must notice: `bin/luajit lua/pdog_tests/bind/plant.lua`. If you change a line it refers to, update it.
+- `mistakes.lua` lists errors to plant in `lua/bind/`, each of which a test must notice: `nix develop --command bin/luajit lua/pdog_tests/bind/plant.lua`. If you change a line it refers to, update it.
 - `any.lua` calls everything in a library with everything the claims allow. This finds missing limits.
 - `fewer.lua` removes each claim in turn: no function may become more permissive.
+- `layouts.lua` compares what the header parser reads with what a C compiler does.
 
 ## Notes on particular libraries
 
-- **HarfBuzz** validates a font once and then trusts its memory, so fonts are copied, never mapped. Large tables (`glyf`, `CFF` and bitmaps above 2 MB) aren't loaded: shaping uses a font without them, and each glyph is drawn from a small font containing only that glyph (`lua/text/one_glyph.lua`).
-  Fonts with `COLR`, `sbix`, variations without `HVAR` or large subroutines are read whole. This saves up to 140 MB with CJK and emoji fonts, and costs 0.18 ms when a CJK glyph is first drawn.
-- **Box3D** produces the same results for the same steps on x86_64 and aarch64, with any number of threads, if the library version is the same. So a history can store inputs instead of positions, as long as that version is kept.
-  Some functions are restricted because of bugs in the library: `SetAwake` can only wake a body, pre-solve events are unavailable and meshes are static. `data/tests/bind/box_mistakes.c` reproduces them; they haven't been reported.
-- **SQLite** is bound from its own header, without C of ours (docs/store.md). `sqlite3_reset` lets go of nothing that is bound; only a new value for the same `?`, or the end of the statement does.
+- **HarfBuzz** validates a font once and then trusts its memory, so fonts are copied, never mapped.
+- **Box3D** produces the same results for the same steps on x86_64 and aarch64, with any number of threads, if the library version is the same. So a history can store inputs instead of positions, as long as that version is kept. Some functions are restricted because of bugs in the library: `SetAwake` can only wake a body, pre-solve events are unavailable and meshes are static. `data/tests/bind/box_mistakes.c` reproduces such bugs; they haven't been reported.
+- **SQLite** is bound from its own header, without C of ours ([store.md](store.md)).
 - **`qsort`** isn't available: an inconsistent comparison corrupts memory in some C libraries, and `table.sort` is faster.
-- **`setsockopt`** only allows `SO_REUSEADDR` and `TCP_NODELAY`. Each further option must be examined, since some take addresses.
-- **`getsockopt`** only allows `SO_PEERCRED`, for the same reason. That the kernel keeps neither the buffer nor its length is claimed from the manual, not from the kernel's code.
-
-## Not built
-
-- Claims that are recognized but make a function uncallable: `UNBUILT` in `call_plan_builder.lua`, such as `releases_on_success` (`realloc`), `is_failure_if` and `is_ready_after`. So are libraries that must be started, `is_list_of_strings` for results, and failure addresses such as `MAP_FAILED`.
-- `is_kept_in` for memory that Lua can write to, and `is_place_in` for a cursor that C reads as well (`unsigned char **p` with an end, as Mbed TLS reads ASN.1). Bytes that C allocated and Lua has to free with a function of the library, such as `ts_node_string` and `WebPDecodeRGBA`.
-- Reading claims from compiled code. LLVM's attributes would answer 45% of the questions about keeping pointers, but only for libraries we build, and the other questions would remain.
-- Tests on aarch64. They ran in an emulator until December 2026; the development shell has neither that nor a compiler for it.

@@ -142,12 +142,31 @@ local M = {}
 --:   layout = arounds.Layout,
 --:   blank = pixel_images.PixelImage,
 --: }
+--: is_data_type(Shipped)
 -- indexes: folders: pdog.indexed_folders'. open(bindings, pending): opens pdog.indexed_window -> nil, or why it can't
 --: Indexes = { folders = indexed_folders.IndexedFolders, open = Function({ bindings.BindingIndex, Optional(String) }, { Optional(String) }) }
+--: is_data_type(Indexes)
 -- has(path): whether that folder is one. set(path, is_one) -> nil, or why it couldn't be kept has_texts(path): whether the texts of its files are found, too, as it has an index
---: Notebooks = { has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
+local Notebooks = {} --: is_interface(Notebooks)
+function Notebooks.has(folder_path)
+	--: is(folder_path, String)
+	--: returns(Boolean)
+end
+function Notebooks.set(folder_path, is_notebook_folder)
+	--: is(folder_path, String); is(is_notebook_folder, Boolean)
+	--: returns(Optional(String))
+end
+function Notebooks.has_texts(path)
+	--: is(path, String)
+	--: returns(Boolean)
+end
 -- hint(what, action, preferred): how the person sets a key where the desktop gives none. what: what it does, for people; action: the id of the one that it starts, nil for search
---: Anywhere = { keys = Optional(Function({}, { global_keys.GlobalShortcuts })), hint = Function({ String, Optional(String), Optional(global_keys.ShortcutTrigger) }, { String }) }
+local Anywhere = {} --: is_interface(Anywhere)
+Anywhere.keys = {} --: is_interface_field(Anywhere.keys, Optional(Function({}, { global_keys.GlobalShortcuts })))
+function Anywhere.hint(shortcut_purpose, action_id, preferred_shortcut_trigger)
+	--: is(shortcut_purpose, String); is(action_id, Optional(String)); is(preferred_shortcut_trigger, Optional(global_keys.ShortcutTrigger))
+	--: returns(String)
+end
 -- first: the same as run, and it tells when what must be over before other windows open is over.
 -- by: the same as run, with what lets its window come to the front (window.window's ask_to_show)
 -- asked: for one that only another program can start, as it takes arguments and whoever asked gets its result (docs/asking.md): what was given, by the names of its needs,
@@ -162,6 +181,7 @@ local M = {}
 --:   by = Optional(Function({ Optional(String) }, {})),
 --:   asked = Optional(Function({ Map(String, Json), Optional(String), asking.Asker, Function({}, {}) }, {})),
 --: }
+--: is_data_type(General)
 -- target_of(at): the address of what a link leads to, with every link on the way resolved; the same address if there is none, or if the target doesn't exist
 -- pick_color: as in pdog.viewer. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (pdog.startup.lists)
 -- capture_screen(told): takes a picture of all screens: told(the content of a PNG file, nil, what the person should know about it or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
@@ -258,6 +278,7 @@ local M = {}
 --:   wake = Function({ Function({}, {}), Optional(Number) }, {}),
 --:   log = Function({ String }, {}),
 --: }
+--: is_data_type(Options)
 --: extends(thing_windows.ResourceWindow, deleting.From)
 --: extends(thing_windows.ResourceWindow, trash_places.From)
 --: Program = {
@@ -2851,4 +2872,5 @@ function M.new(o)
 	end }
 end
 
+M.Notebooks, M.Anywhere = Notebooks, Anywhere
 return M

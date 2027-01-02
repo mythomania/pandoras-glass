@@ -32,6 +32,7 @@ end
 --:   read_input = Function({}, { Optional(String) }),
 --:   write = Function({ String }, {}),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

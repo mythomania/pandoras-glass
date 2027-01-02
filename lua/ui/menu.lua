@@ -22,8 +22,10 @@ local SUBMENU_DELAY_MS = 250
 --:   list_submenu_items = Optional(Function({}, { List(MenuItem) })), checked_state = Optional(controls.CheckedState), is_disabled = Optional(Boolean),
 --:   has_separator_above = Optional(Boolean),
 --: }
+--: is_data_type(MenuItem)
 -- item_query_queue, timer_queue: those of the UI.
 --: MenuOptions = { name = String, list_items = Function({}, { List(MenuItem) }), item_query_queue = item_queries.ItemQueryQueue, timer_queue = timers.TimerQueue, is_right_to_left = Boolean }
+--: is_data_type(MenuOptions)
 
 local Menu = {}
 Menu.__index = Menu

@@ -29,7 +29,14 @@ local M = {}
 -- record(recording_options, callback): canceling the operation is the normal way to end a recording. It then succeeds with what was
 -- recorded so far, as it does when the source ends. If it fails after the first segment, it also succeeds and reports the rest as a data
 -- loss. The progress is in seconds.
---: Recorder = { name = String, supports_images = Boolean, record = Function({ RecordingOptions, results.ResultCallback(results.WithDataLosses(RecordingSummary)) }, { results.Operation }) }
+local Recorder = {} --: is_interface(Recorder)
+Recorder.name = {} --: is_interface_field(Recorder.name, String)
+Recorder.supports_images = {} --: is_interface_field(Recorder.supports_images, Boolean)
+function Recorder.record(recording_options, on_recorder_record_result)
+	--: is(recording_options, RecordingOptions)
+	--: is(on_recorder_record_result, results.ResultCallback(results.WithDataLosses(RecordingSummary)))
+	--: returns(results.Operation)
+end
 
 --: local LiveImageFormat = live_media.LiveImageFormat
 --: local LiveSoundFormat = live_media.LiveSoundFormat
@@ -304,5 +311,7 @@ function M.list_segments(folder, callback)
 		callback(results.success(segment_files))
 	end)
 end
+
+M.Recorder = Recorder
 
 return M

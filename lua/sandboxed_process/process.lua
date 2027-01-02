@@ -1,5 +1,5 @@
--- Runs code that reads untrusted files in separate processes, which the kernel denies nearly everything else (docs/media.md, "The process
--- that decodes"). linux.sandboxed_process and windows.sandboxed_process start them.
+-- Runs code that reads untrusted files in separate processes, which the kernel denies nearly everything else (docs/media.md, "Sandboxed decoder
+-- processes"). linux.sandboxed_process and windows.sandboxed_process start them.
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local file_system = require("files.file_system")
@@ -12,8 +12,8 @@ local EXIT_GRACE_MS = 200
 local CHECK_INTERVAL_MS, MAX_INACTIVE_MS, MAX_INACTIVE_START_MS = 1000, 30000, 300000
 local MIN_CHECK_INTERVAL_MS = 10
 
--- allows_jit: Lets LuaJIT compile, which needs executable memory. Only for Lua modules that use no C library: docs/media.md, "What it may
--- still do".
+-- allows_jit: Lets LuaJIT compile, which needs executable memory. Only for Lua modules that use no C library: docs/media.md, "Sandbox
+-- limits".
 --: SandboxLimits = { max_memory_bytes = Number, max_shared_memory_bytes = Number, allows_jit = Optional(Boolean) }
 -- The process as the system's module provides it.
 -- set_readable_handler(handler): Calls handler() whenever there is something to read; nil stops that.
@@ -26,11 +26,42 @@ local MIN_CHECK_INTERVAL_MS = 10
 -- terminate_after(max_ms, callback): Waits for the process to exit, and kills it after this time. nil: kills it immediately. Calls
 --   callback(exit_description).
 -- close(): Closes the connection and releases the shared memory.
---: ProcessHandle = { set_readable_handler = Function({ Optional(Function({}, {})) }, {}), read = Function({ Number }, { Optional(String) }), write = Function({ String }, {}), accept_message_attachments = Function({ String }, { Boolean }), get_progress = Function({}, { Optional(Number), Number }), read_shared_memory = Function({ Number, memories.Bytes }, { Boolean }), terminate_after = Function({ Optional(Number), Function({ String }, {}) }, {}), close = Function({}, {}) }
+local ProcessHandle = {} --: is_interface(ProcessHandle)
+function ProcessHandle.set_readable_handler(on_readable)
+	--: is(on_readable, Optional(Function({}, {})))
+	--: returns()
+end
+function ProcessHandle.read(max_byte_count)
+	--: is(max_byte_count, Number)
+	--: returns(Optional(String))
+end
+function ProcessHandle.write(written_bytes)
+	--: is(written_bytes, String)
+	--: returns()
+end
+function ProcessHandle.accept_message_attachments(message_type_letter)
+	--: is(message_type_letter, String)
+	--: returns(Boolean)
+end
+function ProcessHandle.get_progress()
+	--: returns(Optional(Number), Number)
+end
+function ProcessHandle.read_shared_memory(byte_offset, destination)
+	--: is(byte_offset, Number); is(destination, memories.Bytes)
+	--: returns(Boolean)
+end
+function ProcessHandle.terminate_after(max_wait_ms, on_terminated)
+	--: is(max_wait_ms, Optional(Number)); is(on_terminated, Function({ String }, {}))
+	--: returns()
+end
+function ProcessHandle.close()
+	--: returns()
+end
 -- Starts sandboxed_process/child_start.lua. Returns nil and the error if it couldn't be started or sandboxed.
 --: StartProcess = Function({ SandboxedProcessOptions }, { Optional(ProcessHandle), Optional(String) })
 -- log(message): Receives the errors of response callbacks.
 --: ProcessStarterDependencies = { start_process = StartProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: is_data_type(ProcessStarterDependencies)
 -- module_folder_path, module_name, libraries: As in child_start.lua.
 -- input_file: Stays open and has to be closed by the caller. The process has its own position in it.
 -- readable_file_paths: Further files that the process may read. They must not contain the user's data: an attacker who controls the process

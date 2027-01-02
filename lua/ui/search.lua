@@ -24,16 +24,56 @@ local M = {}
 -- that moves the caret back to its current position. get_selected_text: returns nil if the selection can't be searched for.
 -- replace_current_match(text): replaces it and goes to the next one. replace_all(text): returns the number of replacements.
 -- go_to_line(text): returns whether the text is a line number, such as "12", or "12:5" with a column.
---: EditableContent = { is_option_enabled = Map(String, Boolean), set_option = Function({ String, Boolean }, {}), start_at_caret = Function({}, {}), create_caret_restorer = Function({}, { Function({}, {}) }), get_selected_text = Function({}, { Optional(String) }),
---:   can_replace = Function({}, { Boolean }), replace_current_match = Function({ String }, {}), replace_all = Function({ String }, { Number }), go_to_line = Function({ String }, { Boolean }), count_lines = Function({}, { Number }) }
+local EditableContent = {} --: is_interface(EditableContent)
+EditableContent.is_option_enabled = {} --: is_interface_field(EditableContent.is_option_enabled, Map(String, Boolean))
+function EditableContent.set_option(option_name, is_enabled)
+	--: is(option_name, String); is(is_enabled, Boolean)
+	--: returns()
+end
+function EditableContent.start_at_caret()
+	--: returns()
+end
+function EditableContent.create_caret_restorer()
+	--: returns(Function({}, {}))
+end
+function EditableContent.get_selected_text()
+	--: returns(Optional(String))
+end
+function EditableContent.can_replace()
+	--: returns(Boolean)
+end
+function EditableContent.replace_current_match(replacement_text)
+	--: is(replacement_text, String)
+	--: returns()
+end
+function EditableContent.replace_all(replacement_text)
+	--: is(replacement_text, String)
+	--: returns(Number)
+end
+function EditableContent.go_to_line(line_text)
+	--: is(line_text, String)
+	--: returns(Boolean)
+end
+function EditableContent.count_lines()
+	--: returns(Number)
+end
 -- set_search_text(text): marks all matches and goes to the first one after the position where the search started. "" removes the marks.
 -- move_by_matches(count): wraps around at the ends.
 -- get_state: code that reads the state is notified of changes (object_store.change_tracking). After a change of the content, the state is
 -- that of the new content, without going to another match.
---: SearchableContent = {
---:   set_search_text = Function({ String }, {}), move_by_matches = Function({ Number }, {}), get_state = Function({}, { SearchState }),
---:   editable_content = Optional(EditableContent),
---: }
+local SearchableContent = {} --: is_interface(SearchableContent)
+function SearchableContent.set_search_text(search_text)
+	--: is(search_text, String)
+	--: returns()
+end
+function SearchableContent.move_by_matches(match_count)
+	--: is(match_count, Number)
+	--: returns()
+end
+function SearchableContent.get_state()
+	--: returns(SearchState)
+end
+SearchableContent.editable_content = {} --: is_interface_field(SearchableContent.editable_content, Optional(EditableContent))
 
 local Search = {}
 Search.__index = Search
@@ -209,5 +249,8 @@ function Search:create_search_bar(style_sheet)
 end
 
 M.Search = Search
+
+M.EditableContent = EditableContent
+M.SearchableContent = SearchableContent
 
 return M

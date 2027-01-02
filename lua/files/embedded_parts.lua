@@ -11,6 +11,7 @@ local results = require("results")
 --: EmbeddedPartList = { parts = List(EmbeddedPart), problems = List(String), data_losses_on_part_change = List(results.DataLoss) }
 -- list_embedded_parts(operation_sequence, file, size_bytes, on_failed, continuation)
 --: EmbeddedPartsFormatOptions = { event_loop = results.EventLoop, name = String, is_recognized = Function({ files.File, results.ResultCallback(Boolean) }, { Operation }), list_embedded_parts = Function({ results.OperationSequence, files.File, Number, Function({ results.ErrorResult }, {}), Function({ EmbeddedPartList }, {}) }, {}) }
+--: is_data_type(EmbeddedPartsFormatOptions)
 
 return function(options)
 	--: is(options, EmbeddedPartsFormatOptions)

@@ -29,6 +29,7 @@ local MAX_ACCESSIBLE_CELLS = 400
 -- focus_ring_color: for the ring around the link that has the keyboard focus.
 -- engine_element: shown and searched instead of our own drawing as soon as it's ready.
 --: Options = { get_accessible_name = Function({}, { String }), ui_state = persistent_state.UiState, scroll_position_key = String, get_screen = Function({}, { Screen }), focus_ring_color = Number, engine_element = Optional(engine_element.EngineElement) }
+--: is_data_type(Options)
 --: LeafPosition = { y = Number, height = Number }
 -- The layout managers that belong to a version of a leaf's layout.
 --: LeafLayoutManagers = { leaf_layout = Optional(document_view.LeafLayout), layout_managers = Map(String, elements.LayoutManager) }

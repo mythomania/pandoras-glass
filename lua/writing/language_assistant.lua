@@ -23,7 +23,16 @@ local M = {}
 -- Another place that explains a problem. relation_description: What it has to do with the problem, for the user.
 --: RelatedLocation = { related_location = FileTextRange, relation_description = results.Content(String) }
 -- list_fixes(callback): Each fix solves the problem by itself.
---: TextProblem = { start_byte = Number, end_byte = Number, diagnostic_severity = DiagnosticSeverity, message = results.Content(String), related_locations = Optional(List(RelatedLocation)), list_fixes = results.ReadOnly(Function({ results.ResultCallback(List(ProblemFix)) }, { results.Operation })) }
+local TextProblem = {} --: is_interface(TextProblem)
+TextProblem.start_byte = {} --: is_interface_field(TextProblem.start_byte, Number)
+TextProblem.end_byte = {} --: is_interface_field(TextProblem.end_byte, Number)
+TextProblem.diagnostic_severity = {} --: is_interface_field(TextProblem.diagnostic_severity, DiagnosticSeverity)
+TextProblem.message = {} --: is_interface_field(TextProblem.message, results.Content(String))
+TextProblem.related_locations = {} --: is_interface_field(TextProblem.related_locations, Optional(List(RelatedLocation)))
+function TextProblem.list_fixes(on_text_problem_list_fixes_result)
+	--: is(on_text_problem_list_fixes_result, results.ResultCallback(List(ProblemFix)))
+	--: returns(results.Operation)
+end
 -- label, explanation: For the user. explanation is Markdown.
 --: Completion = { label = results.Content(String), explanation = Optional(results.Content(String)), file_edits = List(FileEdit) }
 --: RenameRequest = { byte_offset = Number, new_name = results.Content(String) }
@@ -40,9 +49,39 @@ local M = {}
 -- find_references(byte_offset, callback): Returns where its name is, including the definition.
 -- explain(byte_offset, callback): Returns Markdown, or "" if there is nothing to say.
 -- rename(request, callback): Returns the edits that rename the thing at this place everywhere.
---: OpenText = { relative_path = String, content = results.Content(String), list_problems = Function({ results.ResultCallback(List(TextProblem)) }, { results.Operation }), replace_content = results.Idempotent(Function({ results.Content(String), results.ResultCallback(OpenText) }, { results.Operation })), apply_text_edits = Optional(results.Idempotent(Function({ List(TextEdit), results.ResultCallback(OpenText) }, { results.Operation }))), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), complete = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(Completion)) }, { results.Operation }))), find_definitions = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { results.Operation }))), find_references = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { results.Operation }))), explain = Optional(results.ReadOnly(Function({ Number, results.ResultCallback(results.Content(String)) }, { results.Operation }))), rename = Optional(results.ReadOnly(Function({ RenameRequest, results.ResultCallback(List(FileEdit)) }, { results.Operation }))) }
+local OpenText = {} --: is_interface(OpenText)
+OpenText.relative_path = {} --: is_interface_field(OpenText.relative_path, String)
+OpenText.content = {} --: is_interface_field(OpenText.content, results.Content(String))
+function OpenText.list_problems(on_open_text_list_problems_result)
+	--: is(on_open_text_list_problems_result, results.ResultCallback(List(TextProblem)))
+	--: returns(results.Operation)
+end
+function OpenText.replace_content(new_text_content, on_open_text_replace_content_result)
+	--: is(new_text_content, results.Content(String))
+	--: is(on_open_text_replace_content_result, results.ResultCallback(OpenText))
+	--: returns(results.Operation)
+end
+OpenText.apply_text_edits = {} --: is_interface_field(OpenText.apply_text_edits, Optional(Function({ List(TextEdit), results.ResultCallback(OpenText) }, { results.Operation })))
+function OpenText.close(on_open_text_close_result)
+	--: is(on_open_text_close_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
+OpenText.complete = {} --: is_interface_field(OpenText.complete, Optional(Function({ Number, results.ResultCallback(List(Completion)) }, { results.Operation })))
+OpenText.find_definitions = {} --: is_interface_field(OpenText.find_definitions, Optional(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { results.Operation })))
+OpenText.find_references = {} --: is_interface_field(OpenText.find_references, Optional(Function({ Number, results.ResultCallback(List(FileTextRange)) }, { results.Operation })))
+OpenText.explain = {} --: is_interface_field(OpenText.explain, Optional(Function({ Number, results.ResultCallback(results.Content(String)) }, { results.Operation })))
+OpenText.rename = {} --: is_interface_field(OpenText.rename, Optional(Function({ RenameRequest, results.ResultCallback(List(FileEdit)) }, { results.Operation })))
 -- close(callback): Also closes all texts.
---: LanguageAssistant = { open = Function({ TextToOpen, results.ResultCallback(OpenText) }, { results.Operation }), close = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
+local LanguageAssistant = {} --: is_interface(LanguageAssistant)
+function LanguageAssistant.open(text_to_open, on_language_assistant_open_result)
+	--: is(text_to_open, TextToOpen)
+	--: is(on_language_assistant_open_result, results.ResultCallback(OpenText))
+	--: returns(results.Operation)
+end
+function LanguageAssistant.close(on_language_assistant_close_result)
+	--: is(on_language_assistant_close_result, results.ResultCallback(results.NoValue))
+	--: returns(results.Operation)
+end
 
 -- Returns the content with those edits that are for this file, or nil and an error message if they overlap or are outside of the content.
 function M.apply_file_edits(content, relative_path, file_edits)
@@ -67,5 +106,20 @@ function M.apply_file_edits(content, relative_path, file_edits)
 	end
 	return table.concat(parts) .. content:sub(copied_byte_count + 1), nil
 end
+
+M.TextProblem, M.OpenText, M.LanguageAssistant = TextProblem, OpenText, LanguageAssistant
+M.language_assistant_interface_function_effects = {
+	[TextProblem.list_fixes] = { changes_nothing_observable = true },
+	[OpenText.replace_content] = { is_safe_to_repeat = true },
+	[OpenText.apply_text_edits] = { is_safe_to_repeat = true },
+	[OpenText.close] = { is_safe_to_repeat = true },
+	[OpenText.complete] = { changes_nothing_observable = true },
+	[OpenText.find_definitions] = { changes_nothing_observable = true },
+	[OpenText.find_references] = { changes_nothing_observable = true },
+	[OpenText.explain] = { changes_nothing_observable = true },
+	[OpenText.rename] = { changes_nothing_observable = true },
+	[LanguageAssistant.close] = { is_safe_to_repeat = true },
+}
+--: is(M.language_assistant_interface_function_effects, Map(InterfaceMember, results.InterfaceFunctionEffects))
 
 return M

@@ -19,8 +19,10 @@ local results = require("results")
 local M = {}
 
 --: TalkBasics = { next_due = Function({ Number }, { Optional(String) }), on_history_replayed = Function({ Number, Boolean }, {}), on_program_blocked = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
+--: is_data_type(TalkBasics)
 --: extends(TalkUses, TalkBasics)
 --: TalkUses = { on_kept_message = Function({ kept_programs.KeptMessage }, {}), next_due = Function({ Number }, { Optional(String) }), on_history_replayed = Function({ Number, Boolean }, {}), on_program_blocked = Function({}, {}), has_ended = Function({ Optional(kept_programs.ProgramEnded) }, {}) }
+--: is_data_type(TalkUses)
 --: MakeMessage = Function({ Number }, { Optional(String), Optional(String) })
 --: MessageClient = { say_message = Function({ MakeMessage, results.ResultCallback(results.NoValue) }, {}), drop_heard = Function({ List(Number), Optional(String) }, {}), may_be_lost = Function({ Number, Number }, {}), leave_program = Function({}, {}) }
 --: QueuedMessage = { make_message = MakeMessage, said_to = results.ResultCallback(results.NoValue) }

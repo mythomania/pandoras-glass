@@ -103,7 +103,6 @@ function CHECKS.following(world, own)
 	running.cancel()
 end
 
-neighbors.add_watched(IMPLS, "in_a_folder", require("people.people_observer").AddressBook, "book")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 -- Whoever looks for something has to know what couldn't be looked at.

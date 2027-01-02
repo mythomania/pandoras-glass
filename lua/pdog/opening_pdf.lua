@@ -16,6 +16,7 @@ local visiting = require("net.url_fetcher")
 
 --: extends(views.View, pdf_way.Shown)
 --: Options = { pdf = openings.Opening, path_of = Function({ String }, { Optional(String) }), network = Optional(networks.Network), saving = savings.SaveQueue, tools = libraries.PdfiumDownloadDependencies, screen = Function({}, { views.Screen }), fonts = Function({}, { List(pdfs.Font) }) }
+--: is_data_type(Options)
 
 -- A preview is only made of files up to this size (bytes).
 local MOST_SMALL = 256 * 2 ^ 20

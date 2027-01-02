@@ -31,8 +31,35 @@ local CACHE_VERSION = 3
 
 --: local File = font_file.FontFile
 --: local Stat = path.Stat
---: FileAccess = { list_directory = Function({ String }, { Optional(List(path.DirectoryEntry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), stat = Function({ String }, { Optional(Stat), Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), open_file_for_reading = Function({ String }, { Optional(File) }) }
---: CacheStorage = { read_cache = Function({}, { Optional(String) }), write_cache = Function({ String }, {}) }
+local FileAccess = {} --: is_interface(FileAccess)
+function FileAccess.list_directory(directory_path)
+	--: is(directory_path, String)
+	--: returns(Optional(List(path.DirectoryEntry)), Optional(String))
+end
+function FileAccess.find_file_type(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String))
+end
+function FileAccess.stat(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(Stat), Optional(String))
+end
+function FileAccess.realpath(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(String), Optional(String))
+end
+function FileAccess.open_file_for_reading(file_path)
+	--: is(file_path, String)
+	--: returns(Optional(File))
+end
+local CacheStorage = {} --: is_interface(CacheStorage)
+function CacheStorage.read_cache()
+	--: returns(Optional(String))
+end
+function CacheStorage.write_cache(content)
+	--: is(content, String)
+	--: returns()
+end
 --: Options = { harfbuzz = harfbuzz.HarfBuzz, memory = memories.Memory, files = FileAccess, config = fontconfig.Config, cache = Optional(CacheStorage) }
 
 -- Scanning --------------------------------------------------------------------

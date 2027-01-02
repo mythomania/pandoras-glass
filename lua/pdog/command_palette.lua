@@ -34,11 +34,35 @@ local M = {}
 
 --: Known = { at = String, name = String, is_folder = Boolean, note = String }
 -- title: of the window. help: what can be typed. nothing(words): said if there is nothing. ask: as of ui.palette
---: SearchableList = { title = String, help = String, nothing = Function({ String }, { String }), ask = palettes.SearchFunction }
---: Keys = { shown = Function({ String }, { Optional(String) }), listen = Function({ String }, { key_setting.Listening }) }
---: Conditions = { suggest = Function({ String, Number }, { List(arranging.Suggestion) }), tokens = Function({ String }, { List(editors.TextToken) }) }
+local SearchableList = {} --: is_interface(SearchableList)
+SearchableList.title = {} --: is_interface_field(SearchableList.title, String)
+SearchableList.help = {} --: is_interface_field(SearchableList.help, String)
+function SearchableList.nothing(search_words)
+	--: is(search_words, String)
+	--: returns(String)
+end
+SearchableList.ask = {} --: is_interface_field(SearchableList.ask, palettes.SearchFunction)
+local Keys = {} --: is_interface(Keys)
+function Keys.shown(action_id)
+	--: is(action_id, String)
+	--: returns(Optional(String))
+end
+function Keys.listen(action_id)
+	--: is(action_id, String)
+	--: returns(key_setting.Listening)
+end
+local Conditions = {} --: is_interface(Conditions)
+function Conditions.suggest(search_text, caret_position)
+	--: is(search_text, String); is(caret_position, Number)
+	--: returns(List(arranging.Suggestion))
+end
+function Conditions.tokens(search_text)
+	--: is(search_text, String)
+	--: returns(List(editors.TextToken))
+end
 --: Options = { conditions = Optional(Conditions), keys = Optional(Keys), message = Optional(String), list = Optional(SearchableList), result_filter = String, initial_text = String, selects = Optional(Boolean), open_palette = Function({ presentations.PaletteOptions }, { Optional(presentations.PaletteWindow), Optional(String) }), quit = Optional(Function({}, {})), reopen = Optional(Function({}, { Optional(recently_closed.ReopenClosedAction) })), sources = List(sources.Source), chosen = Optional(sources.Chosen), schedule = Optional(Function({ Function({}, {}), Optional(Number) }, {})), complete = Optional(Function({ String, Function({ List(Known) }, {}) }, {})), open = Function({ String, String }, {}), picked = Function({ Optional(String) }, {}), find_thumbnail_by_address = Function({ String }, { Optional(palettes.ItemThumbnail) }),
 --:   get_theme = Function({}, { seens.Theme }), blank = pixel_images.PixelImage, now_ms = Function({}, { Number }), find_accepted_media_type = Function({ selections.DataOffer }, { Optional(String) }), on_drop_or_paste = Function({ selections.DataOffer, Function({}, {}) }, {}), on_closed = Function({ Optional(String) }, {}) }
+--: is_data_type(Options)
 --: extends(Options, presentations.PaletteOpener)
 --: Finder = { listed = Function({}, { List(palettes.PaletteItem), Boolean }), words = Function({}, { Optional(String) }), close = Function({}, {}), copy = Function({ selections.DataSource }, {}) }
 

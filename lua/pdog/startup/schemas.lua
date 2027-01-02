@@ -31,6 +31,7 @@ local MAX_LIST_SIZE = 2 ^ 24
 --:   home = String,
 --:   path_of = Function({ String }, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)
