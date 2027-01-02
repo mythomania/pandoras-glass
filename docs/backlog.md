@@ -120,7 +120,9 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **Functions over code** for viewing and editing: "arbitrary functions that we can do to code". Views such as graphs don't know it's code.
 - **Vocabulary:** a word is defined before a name uses it ("dont names have to be defined first"), one entry with meaning and aliases, used by search, the name check and the docs page. An
   undefined word or an alias (`delete_file` when "delete" is an alias of "remove") is an error, per piece as it's rebuilt, with no exception list. Names from C, protocols and formats are
-  known by their declaration. Review each term that [vocabulary.md](vocabulary.md) replaced before making it an alias. `check_names.lua` has no vocabulary yet.
+  known by their declaration. The name check has it ([vocabulary.md](vocabulary.md), "The name check"). Missing: search (`code_lookup/name_synonym_groups.lua`) and the docs page don't
+  use it yet; verbs that vocabulary.md lists without a meaning (`open`, `close`, `delete`, `rename`, `move`, `insert`, `remove`, `replace`, `set`, `restore`, `discard`, `update`,
+  `refresh`, `invalidate`, `measure`, `layout`, `draw`, `flush`, `commit`, `apply`, `write`, `encode`, `decode`, `serialize`) need entries, mostly with meanings from the user.
 - **Agents must know the commands:** "they have to FUCKING KNOW ABOUT THE TOOL" (in the text they read before each step, outside this repository).
 - **Searching functions by type** like Hoogle ("pdog hoogle when"), for our Lua "*for now*"; "name still helps tho", "aliases/fuzzy search esp. based on declared aliases/synonyms of the
   words in the name". Synonyms are declared per word; synonym matches rank lower.
