@@ -76,7 +76,7 @@ function M.open(o, path)
 				if not its then return "Nothing" end
 				local now = sharing.settings()
 				return o.shown(its) .. (sharings.may_change(now, gives, device.is_connection_private) and (sharings.may_change_settings(now, gives, device.is_connection_private) and ", can view and change it and this computer's settings" or ", can view and change it") or sharings.wants_change(gives) and ", can only view it (connection not encrypted)" or ", can only view it")
-			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) .. (can_change_settings and " What it changes in the appearance and the other settings of the page can apply on this computer too." or " Settings that it changes only apply to the device itself.") or ("The device can view “%s. It can't change anything but its own appearance settings."):format(whole), copy_to_clipboard = function(text) o.windows:copy_text(text) end, timers = kept:get_timer_queue(), memory = o.memory })
+			end, access_description = changes and ("The device can view and change “%s: save, add, rename, move and trash files."):format(whole) .. (can_change_settings and " What it changes in the appearance and the other settings of the page can apply on this computer too." or " Settings that it changes only apply to the device itself.") or ("The device can view “%s. It can't change anything but its own settings."):format(whole), copy_to_clipboard = function(text) o.windows:copy_text(text) end, timers = kept:get_timer_queue(), memory = o.memory })
 		end
 		return view
 	end
@@ -118,7 +118,7 @@ function M.open(o, path)
 		local own = view_now(bases)
 		if own then
 			children[#children + 1] = { discriminator = "text", key = "can", text = "What the next device can do:" }
-			children[#children + 1] = { discriminator = "one_of", key = "change", accessible_name = "What the next device can do", style_rule = look.choice, item_source = source({ VIEW, CHANGE, CHANGE_WITH_SETTINGS }, { [VIEW] = "View", [CHANGE] = "View and change", [CHANGE_WITH_SETTINGS] = "View and change, also the settings of this computer" }), selected_key = can_change_settings and CHANGE_WITH_SETTINGS or can_change and CHANGE or VIEW, set_selected_key = function(to)
+			children[#children + 1] = { discriminator = "one_of", key = "change", accessible_name = "What the next device can do", style_rule = look.choice, item_source = source({ VIEW, CHANGE, CHANGE_WITH_SETTINGS }, { [VIEW] = "View", [CHANGE] = "View and change", [CHANGE_WITH_SETTINGS] = "View and change files and settings" }), selected_key = can_change_settings and CHANGE_WITH_SETTINGS or can_change and CHANGE or VIEW, set_selected_key = function(to)
 				can_change, can_change_settings = to ~= VIEW, to == CHANGE_WITH_SETTINGS
 				noted:record_change("sharing")
 			end }

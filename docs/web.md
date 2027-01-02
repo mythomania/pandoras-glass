@@ -102,7 +102,7 @@ bin/pdog change=~/Pictures    # the same, and the browser can change it
 
 ### What a device can reach
 
-What is shared is one thing, such as a file or a folder. The page gets it and whatever can be reached from it (`web.resource_server`); there is no separate list of allowed folders. Each link is "View", "View and change" or "View and change, also the settings of this computer".
+What is shared is one thing, such as a file or a folder. The page gets it and whatever can be reached from it (`web.resource_server`); there is no separate list of allowed folders. Each link is "View", "View and change" or "View and change files and settings".
 
 - **View:** the server offers only functions that read, so this doesn't depend on hidden buttons.
 - **View and change:** only within what is shared (`lua/pdog/shared_folder.lua`). Never: deleting permanently, creating links, making files executable. For a single file, only saving.
@@ -127,7 +127,7 @@ A window in a page knows the states `unfocused` and `over_window` ([settings.md]
 The page gets the layers ([settings.md](settings.md), "Layers") and composes them with the same code as the windows: the settings for everything with the presets, those of its own device, and those of the tab, which it keeps itself.
 
 - **Each browser has its own layer,** which the computer keeps (`lua/pdog/startup/device_settings.lua`). It can always change that one, also with a "View" link. It's deleted when the device is removed, and carried over when a new link replaces the browser's earlier access.
-- **The settings for everything** can only be changed with a link "View and change, also the settings of this computer". Like changes to files, this needs an encrypted connection unless the sharing settings allow others.
+- **The settings for everything** can only be changed with a link "View and change files and settings". Like changes to files, this needs an encrypted connection unless the sharing settings allow others.
 - **Only settings that the page uses are sent or changed** (`IS_USED_BY_PAGE` in `lua/pdog/serving_settings_documents.lua`). None of them lets the computer run a program, connect to another one or give out more files. Adding one to that list has to keep this true.
 - **Paths** are the addresses that the page has for shared files. Settings for files that aren't shared aren't sent, and changes never touch what wasn't sent.
 - **A background image** is a name in the page. A browser can choose one that the computer's settings already have, but no other, because it could otherwise get any image of the computer.
