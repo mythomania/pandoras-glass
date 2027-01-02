@@ -312,7 +312,9 @@ function M.new(o)
 			--: returns(Optional(String))
 			local numbers = boards.numbers(whole_board)
 			for _, one in ipairs(edits) do
-				local item = whole_board.items[numbers[one.discriminator == "add" and one.item.id or one.discriminator ~= "add" and one.id or ""] or 0]
+				local item_id = ""
+				if one.discriminator == "add" then item_id = one.item.id else item_id = one.id or "" end
+				local item = whole_board.items[numbers[item_id] or 0]
 				if item then return item.metadata.containing_board_page_id end
 			end
 			return nil
