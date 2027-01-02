@@ -11,7 +11,6 @@ local board_views_codec = require("pdog.board_views_codec")
 local board_way = require("pdog.viewers.board")
 local derived_views = require("browser_client.derived_views")
 local document_way = require("pdog.viewers.document")
-local pdf = require("browser_client.pdf")
 local color_choosers = require("ui.color_chooser")
 local fields = require("ui.text_field")
 local folder = require("pdog.viewers.folder")
@@ -215,7 +214,7 @@ function M.new(o, told)
 		end
 		ways[#ways + 1] = documents_as(nil)
 		for _, format in ipairs({ "character_card", "sillytavern_chat" }) do open_derived[format] = documents_as(format).open end
-		ways[#ways + 1] = pdf.new(o.browser, parts.new_pdf_frame, o.types)
+		ways[#ways + 1] = parts.new_pdf_viewer(o.types)
 		-- A chat that is too large to be shown as text.
 		local large_chat = { id = "document", supported_type_name = "files.file.File", open = function(around, hear)
 			local size = around.viewed_part.value.size_bytes

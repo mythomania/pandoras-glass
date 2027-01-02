@@ -7,9 +7,9 @@ local parts = require("browser_client.javascript_modules")
 
 return function(browser, make_element_document_view)
 	--: is(browser, browsers.Window); is(make_element_document_view, parts.MakeElementDocumentView)
-	--: returns(Optional(Function({ Function({}, { String }) }, { parts.PdfFrame })))
+	--: returns(Optional(parts.NewPdfFrame))
 	if not browser.navigator.pdfViewerEnabled then return nil end
-	local function new_pdf_frame(address)
+	return function(address)
 		--: is(address, Function({}, { String }))
 		--: returns(parts.PdfFrame)
 		local element = browser.document.createElement("iframe")
@@ -30,5 +30,4 @@ return function(browser, make_element_document_view)
 			if inside then inside.location.replace(browser.URL.new(address(), browser.document.baseURI).href) end
 		end }
 	end
-	return new_pdf_frame
 end

@@ -121,7 +121,7 @@ return {
 		{
 			id = "only the composition root loads implementations", each = "loaded_implementation", except = "data/conventions/loaded_implementations.txt",
 			-- A test puts its own objects together.
-			refuse = function(load) return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/pdog_tests/") end,
+			refuse = function(load) return not load.file:find("^lua/pdog/startup/") and not load.file:find("^lua/browser_client/startup/") and not load.file:find("^lua/pdog_tests/") end,
 		},
 	},
 	-- Where the conventions don't hold, as the names aren't ours: files whose first line says that a program of ours made them, and these, each with the reason.

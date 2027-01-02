@@ -28,6 +28,7 @@ local thing = require("pdog.resource")
 local thing_windows = require("pdog.resource_window")
 local things = require("ui.page_description")
 local ways = require("pdog.viewer")
+local described = require("web.type_descriptions")
 
 --: local Own = thing_windows.ResourceWindow
 --: local Thing = thing.Resource
@@ -67,6 +68,6 @@ local ways = require("pdog.viewer")
 --: is_data_type(PdfFrame)
 --: NewPdfFrame = Function({ Function({}, { String }) }, { PdfFrame })
 --: Parts = { person_of = Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences }), colorer = Function({ Color }, { colorers.SyntaxHighlighter }), picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
---:   put_there = MakeElementDocumentView, canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), new_pdf_frame = Optional(NewPdfFrame), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
+--:   put_there = MakeElementDocumentView, canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), new_pdf_viewer = Function({ described.TypeDescriptions }, { ways.Viewer }), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}
