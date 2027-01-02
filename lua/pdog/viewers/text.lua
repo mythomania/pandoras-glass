@@ -61,7 +61,7 @@ return function(coloring, help, place)
 				local size = around.person.get_text_style(16).size
 				local high = lines * size * 1.5 + AROUND + (text.is_troubled() and TROUBLE or 0)
 				return field.code_options and math.ceil(letters * LETTER * size) + BESIDE or WIDE, math.floor(math.max(LEAST_HIGH, math.min(field.code_options and CODE_HIGH or MOST_HIGH, high)))
-			end, close = text.close, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, tools = text.tools, begins_editing = around.is_draft, notes = place and function()
+			end, close = text.close, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, given = text.tell_unsaved_text_content, tools = text.tools, begins_editing = around.is_draft, notes = place and function()
 				local tells = place --: is(tells, Function({ way.ViewerContext, fields.Field }, { Optional(String), Boolean }))
 				return tells(around, field)
 			end or nil, serialize_state = function() return text.out({ scale = scale }) end, actions = text.actions, history = text.history, zoom = function(by)

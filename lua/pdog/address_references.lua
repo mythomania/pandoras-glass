@@ -40,7 +40,7 @@ function M.wrap_edited_texts(raw, keeping, at_of, path_of)
 			for i, kept in ipairs(raw.unsaved()) do out[i] = place(kept) end
 			return out
 		end, is_unsaved = function(at) return raw.is_unsaved(key(at)) end, texts = function(at) return raw.texts(key(at)) end, heard = function(at, name, how, edit, field) raw.heard(key(at), name, how, edit, field) end,
-		adopt = function(at, name, saved) raw.adopt(key(at), name, saved) end, before = function(at) return raw.before(key(at)) end, closed = function(at, how, is_unsaved, is_wanted) raw.closed(key(at), how, is_unsaved, is_wanted) end,
+		adopt = function(at, name, saved) raw.adopt(key(at), name, saved) end, before = function(at) return raw.before(key(at)) end, count_kept_view_states = function(at) return raw.count_kept_view_states(key(at)) end, closed = function(at, how, is_unsaved, is_wanted) raw.closed(key(at), how, is_unsaved, is_wanted) end,
 		settle = raw.settle, moved = function(after)
 			raw.moved(function(kept)
 				local now = after(place(kept))

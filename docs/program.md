@@ -38,6 +38,9 @@ The other arguments are listed at the top of `lua/pdog/start.lua`. The app runs 
 - Everything opens for reading. In a text that is read, unbound letters, Enter, Backspace and Delete say how to edit, and Delete never deletes the file.
   A new text file, a draft, and text that another app asks to have written open ready to edit.
 - Files are only written by "Save". Closing a window and "Quit" don't ask: unsaved changes are kept and restored.
+- A copy contains what the person sees where they copy it: in a window, with that window's unsaved changes; in a list, what opening the file there would
+  show. The original keeps its unsaved changes. Moving a file takes them along, and they stay unsaved. A link points to the original.
+- Another program, or a pdog with another state folder, always gets a copy with the changes, and nothing is moved.
 - Actions that can be undone don't ask for confirmation.
 - A file can be in several windows. Texts then share one undo history and one saved state; tables and images keep unsaved changes per window. In a web
   page a file has one window, as a page's text fields can't share a text.
@@ -58,6 +61,13 @@ selected, also a hidden one.
 - A folder dragged out of the path is to be seen or handed to something, not moved. Another pdog window's tabs or controls: a tab there. A shelf, or a board
   that is being edited: added there. A board that is only viewed: as any other dropped file, so nothing is added. Another program: gets the folder, and isn't offered a move. A folder's file list: nothing, unless Ctrl (copy) or Shift (move) is
   held. The window it came from: nothing. Empty desktop: the folder opens there, where the desktop tells where a drag was let go (Sway 1.12 doesn't).
+
+## Folders into themselves
+
+- A folder isn't a place to drop itself or a selection that contains it, and neither is a folder inside it, also through a link (`lua/pdog/dragged_items.lua`).
+  What another program drags is read for this when the pointer comes over the window.
+- Pasting a cut folder there changes nothing and says why. Every storage refuses such a move too, since a link on a server can't always be seen from here.
+- Copying a folder into itself copies what was in it, without the copy itself.
 
 ## State
 

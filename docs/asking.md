@@ -33,7 +33,7 @@ The argument is one JSON object; an argument that isn't one is the path (`thing`
 | `returns` (`ask` only) | `"path"` or `"content"` | `"path"` |
 | `closing` (`ask` only) | what closing the window does: `"ends"`, `"waits"`, `"accepts"` or `"gives up"` | `"ends"` |
 
-On accept, the changes are saved and the path (with a newline) or the content is printed. The path of something new or of standard input is the draft's file.
+On accept, the changes are saved and the path (with a newline) or the content is printed. The path of something new or of standard input is the draft's file, except for a screenshot, which is given as a PNG file in the cache folder.
 
 | Exit status | Meaning |
 |---|---|

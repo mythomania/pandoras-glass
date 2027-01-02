@@ -22,7 +22,6 @@ in [settled.md](settled.md). What is wanted but not built is in [backlog.md](bac
 
 ## Files, folders and windows
 
-- Dragging a cropped, unsaved image onto a folder moves the uncropped original.
 - A saved edited JPEG loses a little quality each time, unannounced; quality follows the file unless `edited_jpeg_quality` is set.
 - Modifier keys while dragging onto empty desktop or a non-folder do nothing. Should Ctrl put a copy into the folder for pasted things?
 - A link to something in the same folder is numbered like a copy ("a 2.txt"), not "Link to a.txt".

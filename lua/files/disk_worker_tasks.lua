@@ -14,9 +14,11 @@ local process_protocol = require("library_process.protocol")
 local hash = require("web.hash")
 local memories = require("bind.memory")
 local paths = require("path")
+local execute_permission = require("files.execute_permission")
 local attribute_names = require("files.extended_attributes")
 local text_properties = require("files.text_properties")
 local file_system = require("files.file_system")
+local folder_error_messages = require("folders.error_messages")
 local text_operations = require("unicode.text_operations")
 local property = require("search.property")
 local disk_usage = require("disks.disk_usage")
@@ -128,20 +130,6 @@ local function is_unchanged_since(current_status, earlier_status)
 	--: is(current_status, Optional(Status)); is(earlier_status, Status)
 	--: returns(Boolean)
 	return current_status ~= nil and is_same_item(current_status, earlier_status) and (current_status.file_type ~= "file" or current_status.size == earlier_status.size and current_status.mtime == earlier_status.mtime and current_status.mtime_nsec == earlier_status.mtime_nsec)
-end
-
--- Returns the permissions with the execute bit set or removed for user, group and others. Sets it only where the read bit is set.
-local function permissions_with_execute_bits(permission_bits, is_program)
-	--: is(permission_bits, Number)
-	--: is(is_program, Boolean)
-	--: returns(Number)
-	local result = 0
-	for _, factor in ipairs({ 64, 8, 1 }) do
-		local class_permissions = math.floor(permission_bits / factor) % 8
-		local permissions_without_execute = class_permissions - class_permissions % 2
-		result = result + factor * (permissions_without_execute + (is_program and class_permissions >= 4 and 1 or 0))
-	end
-	return result
 end
 
 --: TaskResult = Optional(List(Value))
@@ -632,11 +620,21 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			return fail_as_changed(source_name)
 		end)
 	end
+	-- Returns whether the item is this destination folder, or a folder that contains it.
+	local function does_item_contain_destination_folder(source_folder_handle, name, destination_folder_handle)
+		--: is(source_folder_handle, ItemHandle); is(name, String); is(destination_folder_handle, ItemHandle)
+		--: returns(Boolean)
+		local real_source_folder_path, real_destination_path = files.realpath(source_folder_handle.path), files.realpath(destination_folder_handle.path)
+		if not real_source_folder_path or not real_destination_path then return false end
+		local item_path = join_path(real_source_folder_path, name)
+		return (real_destination_path .. "/"):sub(1, #item_path + 1) == item_path .. "/"
+	end
 	-- Values: path, STATUS, FOLDER, name. Returns the STATUS.
 	function tasks.rename_item(values)
 		local expected_status, name = require_status(values[2]), require_text(values[5])
 		return run_in_both_folders(values, function(source_folder_handle, source_name, destination_folder_handle)
 			if not is_unchanged_since(files.status(path_in_directory(source_folder_handle, source_name)), expected_status) then return fail_as_changed(source_name) end
+			if expected_status.file_type == "dir" and does_item_contain_destination_folder(source_folder_handle, source_name, destination_folder_handle) then return nil, folder_error_messages.FOLDER_MOVED_INTO_ITSELF end
 			local ok, error_message = files.rename_without_replacing(path_in_directory(source_folder_handle, source_name), path_in_directory(destination_folder_handle, name))
 			if not ok then
 				local other_file_status = files.status(path_in_directory(destination_folder_handle, name))
@@ -663,6 +661,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 				local current_status = files.status(path_in_directory(source_folder_handle, name))
 				if not current_status then return nil, name .. " no longer exists" end
 				if expected_status_text == "file" and current_status.file_type ~= "file" or expected_status and not is_unchanged_since(current_status, expected_status) then return nil, name .. " has changed since it was loaded" end
+				if current_status.file_type == "dir" and does_item_contain_destination_folder(source_folder_handle, name, destination_folder_handle) then return nil, folder_error_messages.FOLDER_MOVED_INTO_ITSELF end
 				local name_without_extension, extension = name:match("^(.+)(%.[^.]+)$")
 				local name_before_number, name_after_number = name, "" --: is(name_before_number, String); is(name_after_number, String)
 				if current_status.file_type ~= "dir" and name_without_extension and extension then name_before_number, name_after_number = name_without_extension, extension end
@@ -703,7 +702,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 	function tasks.set_is_program(values)
 		local path, expected_status = require_text(values[1]), require_status(values[2])
 		return run_with_file(path, expected_status, function(item_handle)
-			local ok, error_message = files.set_permissions(item_handle.path, permissions_with_execute_bits(expected_status.permission_bits, values[3] == true))
+			local ok, error_message = files.set_permissions(item_handle.path, execute_permission.permissions_with_execute_bits(expected_status.permission_bits, values[3] == true))
 			if not ok then return nil, error_message end
 			ok, error_message = files.sync_directory(paths.dirname(path))
 			local current_status = item_handle.status()
@@ -840,6 +839,8 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			if running_copy.is_move then running_copy.copied_items[#running_copy.copied_items + 1] = { folder_path = paths.dirname(source_path), name = get_item_name(source_path), status = current_status, display_path = display_path, item_count = 0 } end
 			return close_and_return(nil)
 		end
+		-- Of the copy itself, which can be inside the folder that is copied.
+		local status_of_folder_copy = nil --: is(status_of_folder_copy, Optional(Status))
 		local function copy_folder(source_path, destination_path, display_path, status)
 			--: is(source_path, String); is(destination_path, String); is(display_path, String); is(status, Status)
 			--: returns(Optional(String))
@@ -856,6 +857,7 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			end
 			local ok, error_message = create_directory(destination_path)
 			if not ok then return error_message or "" end
+			status_of_folder_copy = status_of_folder_copy or files.status(destination_path)
 			if running_copy.is_move then running_copy.created_items[#running_copy.created_items + 1] = { path = destination_path, is_folder = true } end
 			local directory_entries, list_error = files.list_directory(source_path)
 			if not directory_entries then add_missing_item(display_path, list_error) end
@@ -863,7 +865,10 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 			for _, directory_entry in ipairs(directory_entries or {}) do
 				local item_source_path, item_destination_path, item_display_path = join_path(source_path, directory_entry.name), join_path(destination_path, directory_entry.name), display_path .. "/" .. directory_entry.name
 				local current_status, status_error = files.status(item_source_path)
-				if not current_status then add_missing_item(item_display_path, status_error)
+				if status_of_folder_copy and current_status and is_same_item(current_status, status_of_folder_copy) then
+					-- The copy isn't copied. A move to there is usually refused before, except through a second mount of the same file system.
+					if running_copy.is_move then return folder_error_messages.FOLDER_MOVED_INTO_ITSELF end
+				elseif not current_status then add_missing_item(item_display_path, status_error)
 				elseif running_copy.is_move and current_status.file_type == "dir" and current_status.device_id ~= expected_status.device_id then return item_display_path .. " is on another file system"
 				elseif current_status.file_type == "dir" then error_message = copy_folder(item_source_path, item_destination_path, item_display_path, current_status)
 				elseif current_status.file_type == "file" then error_message = copy_file(item_source_path, item_destination_path, item_display_path, current_status)
@@ -982,6 +987,10 @@ local function create_disk_worker_tasks(files, memory, get_random_bytes, now_ms)
 		if files.status(path_in_directory(destination_folder_handle, name)) then
 			close_folders()
 			return fail_as_taken(name)
+		end
+		if values[6] == true and expected_status.file_type == "dir" and does_item_contain_destination_folder(source_folder_handle, source_name, destination_folder_handle) then
+			close_folders()
+			return nil, folder_error_messages.FOLDER_MOVED_INTO_ITSELF
 		end
 		if values[6] == true and not files.can_write(source_folder_handle.path) then
 			close_folders()

@@ -251,7 +251,7 @@ function M.route(options, all)
 		end,
 		passing = { on_drag_moved = function(paths, x, y)
 			local one, inner = in_one(paths)
-			if one ~= held then passing_of(held).on_drag_over_changed(false) end
+			if one ~= held then passing_of(held).on_drag_over_changed(false, false) end
 			held = one
 			local under = passing_of(one).on_drag_moved
 			if under then under(inner, x, y) end
@@ -262,9 +262,9 @@ function M.route(options, all)
 		end, copied = own.copied, find_accepted_media_type = function(given, is_dragged)
 			taker = is_dragged and held or nil
 			return passing_of(taker).find_accepted_media_type(given, is_dragged)
-		end, on_drag_over_changed = function(is_over)
-			passing_of(held).on_drag_over_changed(is_over)
-			if not is_over then held = nil end
+		end, on_drag_over_changed = function(is_acceptable_data_over_window, is_any_data_over_window)
+			passing_of(held).on_drag_over_changed(is_acceptable_data_over_window, is_any_data_over_window)
+			if not is_any_data_over_window then held = nil end
 		end, on_drop_or_paste = function(given, spot)
 			-- It has left the window by then.
 			if taker then taker.use() end
