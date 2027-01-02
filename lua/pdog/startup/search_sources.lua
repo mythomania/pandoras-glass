@@ -39,7 +39,8 @@ return function(event_loop, get_current_unix_seconds, generate_random_bytes, tim
 		local out, notes, tasks, tools = {}, shipped.sources.notes, shipped.sources.tasks, { now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, schedule = event_loop.schedule, random_bytes = generate_random_bytes } --: is(out, List(searched.Source)); is(tools, boards.BoardReaderDependencies)
 		if notes then out[#out + 1] = notes_source.new({ id = "notes", label = notes.label, scope = notes.scope, folders = o.folders, look = o.look, has_texts = o.has_texts, path_of = o.path_of, read = o.read, open = o.open }) end
 		if tasks then
-			local tasks_of = note_files.tasks(require("pdog.startup.html_serializer").create_html_serializer(), tools, require("notes.day_names").clock(get_current_unix_seconds, time_zone.get_offset_seconds), require("boards.canvas").reader(tools))
+			local clock, canvas_codec, html_serializer = require("notes.day_names").clock(get_current_unix_seconds, time_zone.get_offset_seconds), require("boards.canvas").reader(tools), require("pdog.startup.html_serializer").create_html_serializer()
+			local tasks_of = note_files.tasks(function(notebook_kind) return require("pdog.startup.notebook_notations").create_notebook_notation(notebook_kind, html_serializer, tools, clock, canvas_codec) end)
 			out[#out + 1] = require("pdog.task_source")({ id = "tasks", label = tasks.label, scope = tasks.scope, folders = o.folders, look = o.look, path_of = o.path_of, read = o.read, open = o.open, tasks_of = tasks_of })
 		end
 		return out

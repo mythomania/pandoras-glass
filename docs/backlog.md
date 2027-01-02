@@ -307,6 +307,14 @@ changes the Lua (a file format of its own would also be code: "what's the differ
   - Order: after cleanup and on-screen Lua (first picture controls), separate image, sound and format types and `ConvertFrom`, then drag onto a conversion and split by size with preview before
     Ctrl+S; the user tries it before loops, batch names and schedules ("not sure/doubt it'll be 100% correct but feels somewhat correct").
 - **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
+- **Making pictures, GIFs and videos smaller or different,** "sota/best in class ux. like direct manip and the like. better than ezgif", and "everything they support" (ezgif.com, seen 2027-01-02; its video, audio
+  and PDF menus weren't read completely). Waits for the image encoders and the UI design. Proposed: no separate tool. File size, dimensions and duration are changed where the window shows them, and the
+  picture there is the result. Savings without loss are always made and never asked about. Only visible losses are a choice: fewer colors, fewer frames, smaller dimensions, more artifacts.
+  - Picture: resize, crop, rotate, flip, color adjustments, filters, text, overlays, borders, censoring, removing a background or an object.
+  - Time: trim, split, reorder, remove and repeat frames, duration of each frame, speed, reverse, loop count, crossfades.
+  - Files: also JPEG XL, APNG, MNG, HEIC, camera raw, ICO and cursors, Lottie, Aseprite, sprite sheets, tracing to SVG, PDF pages, subtitles, stickers, QR codes, repairing GIFs, removing metadata.
+- **Comparing pictures:** "various ways to compare before/after, slider, toggle, pixel deltas etc". Proposed: each way is a view of two or more pictures and doesn't know where they come from, so it also works for
+  unsaved changes, two files and earlier versions. Today "Compare" doesn't take images.
 - **Every major image format in a fresh download:** WebP, AVIF, GIF writing needs a library each person builds.
 - **The whole API on the command line:** "ideally we should expose our entire api via cli no?", "ideally we could autogenerate help, hopefully our cli isnt manual commands",
   "intuitive for llms". Today `pdog/startup/single_instance.lua` matches options by hand. Generate commands, help and errors from the descriptions in `web/resource_server.lua`; say what
@@ -484,7 +492,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
   design".
 - **A website,** "which we do want": "full product website", "our static site for the public"; "doesnt need to be up" yet. Own repository with hand-written docs and changelog; reference
   "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
-  objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is on branch `formatted-text` (still `lua/ui`); then
+  objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
+  `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
   links to things, navigation from a list, page descriptions, writing a folder, joined doc comments. The home page text is undecided.
 - **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
   "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do
