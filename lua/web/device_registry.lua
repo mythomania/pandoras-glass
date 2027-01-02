@@ -136,6 +136,13 @@ function DeviceRegistry:list_devices()
 end
 
 -- Removes a device. Its path and key are no longer accepted.
+function DeviceRegistry:list_device_ids()
+	--: returns(List(String))
+	local device_ids = {} --: is(device_ids, List(String))
+	for index, device in ipairs(self.devices) do device_ids[index] = device.id end
+	return device_ids
+end
+
 function DeviceRegistry:remove_device(device_id)
 	--: is(device_id, String)
 	--: returns()

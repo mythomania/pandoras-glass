@@ -229,6 +229,7 @@ end
 --:   blank_picture = Optional(Function({}, { String })),
 --:   write_file = Optional(Function({ String, String }, { Optional(String) })),
 --:   settings_subjects_of_windows = settings_subjects.SettingsSubjectsOfWindows,
+--:   update_paths_in_settings_of_browsers = Function({ Function({ String }, { Optional(String) }) }, {}),
 --:   create_control_rows_of_file_type = Optional(window_control_rows.CreateWindowControlRows),
 --:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String), Optional(Function({ Optional(String) }, {})) }, {}) }, {})),
@@ -783,6 +784,7 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 		end
 		local trouble = o.look.appearance_editor.update_moved_addresses(function(path) return after(path, from, to) end)
 		if trouble then o.log("The settings of " .. from .. " can't be changed: " .. trouble) end
+		o.update_paths_in_settings_of_browsers(function(path) return after(path, from, to) end)
 		-- Only once everything that is kept by the address has the new one, as the new view asks for it there.
 		local show_again = again_at
 		if show_again then for _, one in ipairs(elsewhere) do show_again(one, moved_to) end end

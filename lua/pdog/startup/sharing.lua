@@ -272,8 +272,22 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 		if not script then return nil, "Can't build the web page." end
 		local tiles_now = tiles or making_tiles.create_tile_reader({ event_loop = tools, open_image = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
+		local connected_devices = devices
+		local function keep_devices(new_devices)
+			--: is(new_devices, List(devices_of.Device))
+			--: returns()
+			local is_connected = {} --: is(is_connected, Set(String))
+			for _, device in ipairs(new_devices) do is_connected[device.id] = true end
+			local removed_device_ids = {} --: is(removed_device_ids, List(String))
+			for _, device in ipairs(connected_devices) do if not is_connected[device.id] then removed_device_ids[#removed_device_ids + 1] = device.id end end
+			o.device_settings.remove_settings_of_devices(removed_device_ids)
+			-- The registry goes on changing its own list.
+			connected_devices = {}
+			for i, device in ipairs(new_devices) do connected_devices[i] = device end
+			keep(new_devices)
+		end
 		local function serve_page()
-			return web_page.serve({ create_device_settings_access_json_codec = settings_documents_codec.DeviceSettingsAccess, create_resource_opener_json_codec = require("pdog.resource_opener_codec").Opener, file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+			return web_page.serve({ create_device_settings_access_json_codec = settings_documents_codec.DeviceSettingsAccess, create_resource_opener_json_codec = require("pdog.resource_opener_codec").Opener, file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, on_device_replaced = o.device_settings.copy_settings_to_device, keep = keep_devices, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
 				local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)
 				local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return o.index_of(path) end })
 				for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()

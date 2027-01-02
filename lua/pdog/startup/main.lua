@@ -432,6 +432,12 @@ return function(outside, start)
 		remove_state_file = function(name)
 			saving.remove(state .. "/" .. name)
 			return nil
+		end, list_device_settings_file_names = function()
+			local file_names = {} --: is(file_names, List(String))
+			if sys.files.find_file_type(state .. "/device_settings") == "dir" then
+				for _, entry in ipairs(sys.files.list_directory(state .. "/device_settings") or {}) do file_names[#file_names + 1] = entry.name end
+			end
+			return file_names
 		end, create_device_settings_folder = function()
 			local is_there, error_message = sys.files.create_private_directories(state .. "/device_settings")
 			return not is_there and "Can't create " .. state .. "/device_settings: " .. tostring(error_message) or nil
@@ -455,7 +461,6 @@ return function(outside, start)
 	local look = require("pdog.appearance").new({ first = shipped.default_appearance, settings = settings, settings_document_store = settings_document_store, usual_font = fonts.usual })
 	look_early = look
 	local settings_subjects_of_windows = require("pdog.settings_subjects_of_windows").create_settings_subjects_of_windows()
-	local settings_viewers = require("pdog.viewers.settings").create_settings_viewers({ settings_subjects_of_windows = settings_subjects_of_windows, settings_editor = look.settings_editor, are_dark_colors_shown = look.is_dark })
 	-- changed: told when a machine comes or goes, once the windows are there to say it.
 	local remote_places = starting_remote(disk_addresses, { root = root, state = state, log = log, confirm = function(asked) app().confirm(asked) end, changed = function(server) if program then app().remote_changed(server) end end,
 		settings = function() return settings end, again = function(server) if program then app().look_again(server) end end },
@@ -588,7 +593,7 @@ return function(outside, start)
 	local sound_connection_view_options = require("pdog.startup.sound_connections").create_viewer_options(desktop_applications.desktop_icon_files, sys.read_image, sys.list_desktop_windows)
 	local open_database = sys.open_database
 	local create_database_copy_with_edits = open_database and database_file_copier and require("pdog.startup.database_copy_with_edits")(tools_, open_database, database_file_copier, sys.files) or nil
-	local ways = require("pdog.startup.viewers")(disk_addresses, { settings_viewers = settings_viewers, screenshot_draft_storage = screenshot_draft_storage, create_database_copy_with_edits = create_database_copy_with_edits, pixel_row_blender = sys.pixel_row_blender, things = things, where_is = where_is, file_property_readers = file_property_readers, media_playback = media_playback, sound_connection_view_options = sound_connection_view_options, read_application_icon = desktop_applications.read_application_icon, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = disk_addresses.path_from_address, folder = function(path) return disk.get_folder(path) end,
+	local ways = require("pdog.startup.viewers")(disk_addresses, { settings_viewers = require("pdog.viewers.settings").create_settings_viewers({ settings_subjects_of_windows = settings_subjects_of_windows, settings_editor = look.settings_editor, are_dark_colors_shown = look.is_dark }), screenshot_draft_storage = screenshot_draft_storage, create_database_copy_with_edits = create_database_copy_with_edits, pixel_row_blender = sys.pixel_row_blender, things = things, where_is = where_is, file_property_readers = file_property_readers, media_playback = media_playback, sound_connection_view_options = sound_connection_view_options, read_application_icon = desktop_applications.read_application_icon, shown_extensions = extensions.extensions_here, properties = set_properties, character_names = character_names, saving = saving, settings = settings, person = person, coloring = coloring, schemas = schemas.data, loading = schemas.loading, families = fonts.families, model_way = models.way, unreadable = backgrounds.check, home = home, path_of = disk_addresses.path_from_address, folder = function(path) return disk.get_folder(path) end,
 		open = function(at, title) app().open(at, title) end, at_of_path = function(path) return disk_addresses.entry_address_from_path(reach, path) end,
 		index_of = find_index_of_path, wave_color = function() return look.get_theme(nil, nil).colors.secondary_text_color end, log = log,
 		run_way = require("pdog.startup.script_runner")(sys.create_terminal_process_starter, sys.installed_programs, sys.list_environment, sys.files, tools_, disk_addresses.path_from_address),
@@ -841,7 +846,7 @@ return function(outside, start)
 			blank = ways.blank,
 		},
 		remote = remote_places.places,
-		settings_subjects_of_windows = settings_subjects_of_windows, look = look, licenses = source .. "/licenses", settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
+		update_paths_in_settings_of_browsers = device_settings.update_moved_addresses_of_devices, settings_subjects_of_windows = settings_subjects_of_windows, look = look, licenses = source .. "/licenses", settings = settings, settings_file = settings_file, applied = function(path) return (path == settings_path or path == sys.files.realpath(settings_path)) and settings.applied or nil end,
 		file_system_of = function(path)
 			local there = sys.files.status(path)
 			return there and there.device_id
@@ -965,13 +970,18 @@ return function(outside, start)
 		while not are_notifications_closed and sys.now_ms() < closing_deadline_ms do sys.wait_for_events(closing_deadline_ms - sys.now_ms()) end
 	end)
 	if closing_error then log(closing_error) end
+	device_settings.save_settings_of_devices()
 	saving.finish()
 	-- What failed until now is part of the session: a setting that couldn't be saved, for example.
 	made_program.finish()
 	clipboard.close()
 	sharing.stop()
 	indexes.close()
+	-- Nobody can use this page again.
+	if page then device_settings.remove_settings_of_devices(page.device_registry:list_device_ids()) end
 	if page then page:stop() end
+	-- What was changed while the files were being written.
+	device_settings.save_settings_of_devices()
 	remote_places.close()
 	disk.close()
 	saving.finish()
