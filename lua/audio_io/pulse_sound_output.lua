@@ -5,7 +5,7 @@
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local pulse_protocol = require("audio_io.pulse_protocol")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local sound_output = require("audio_io.sound_output")
 
 local floor, min, max = math.floor, math.min, math.max
@@ -17,7 +17,7 @@ local floor, min, max = math.floor, math.min, math.max
 -- read_cookie(): returns what the server authenticates this user's programs with, or nil. See audio_io.pulse_protocol.
 -- schedule(callback, time_ms): as results.EventLoop's.
 -- app_name, app_id: shown to the user by the server's mixers.
---: Options = { connect = Function({}, { Optional(sockets.Socket), Optional(String) }), read_cookie = Function({}, { Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), memory = memories.Memory, log = Function({ String }, {}), app_name = String, app_id = String }
+--: Options = { connect = Function({}, { Optional(socket_event_loops.Socket), Optional(String) }), read_cookie = Function({}, { Optional(String) }), watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), memory = memories.Memory, log = Function({ String }, {}), app_name = String, app_id = String }
 
 -- How much the server buffers. It gets all of a short sound at once, so that delays of this program can't cause gaps.
 local LONG_SOUND_BUFFER_MS, SHORT_SOUND_BUFFER_MS = 200, 50

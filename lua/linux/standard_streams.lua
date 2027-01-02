@@ -1,13 +1,13 @@
 -- The standard input and output of this process as one stream: pipes or sockets to the program that started it.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local streams = require("net.streams")
 
 local M = {}
 
 function M.open_standard_streams(c, memory, socket_event_loop)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(socket_event_loop, sockets.SocketEventLoop)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(socket_event_loop, socket_event_loops.SocketEventLoop)
 	--: returns(streams.Stream)
 	-- Duplicates the descriptors, because c only returns a Descriptor for new ones.
 	local input_descriptor, output_descriptor = assert((c.dup(0)), "there is no standard input"), assert((c.dup(1)), "there is no standard output")

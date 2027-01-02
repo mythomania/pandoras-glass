@@ -6,7 +6,7 @@ local sandbox_child = require("sandboxed_process.child")
 local sandbox_message = require("sandboxed_process.message")
 local sandboxed_process = require("sandboxed_process.process")
 local seccomp_filter = require("linux.seccomp_filter")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 --: SandboxChildSystem = { c = libc.Library, memory = memories.Memory, architecture = String }
 
@@ -14,11 +14,12 @@ local M = {}
 
 -- Returns nil if the process that started this one has already ended. From then on, this process is killed when that one ends.
 -- readable_file_paths: These files stay readable in the sandbox.
-function M.create_child_platform(system, parent_process_id, limits, readable_file_paths)
+function M.create_child_platform(system, parent_process_id, limits, readable_file_paths, socket_event_loop)
 	--: is(system, SandboxChildSystem)
 	--: is(parent_process_id, Number)
 	--: is(limits, sandboxed_process.SandboxLimits)
 	--: is(readable_file_paths, List(String))
+	--: is(socket_event_loop, socket_event_loops.SocketEventLoop)
 	--: returns(Optional(sandbox_child.ChildProcessPlatform))
 	local c, memory = system.c, system.memory
 
@@ -26,7 +27,7 @@ function M.create_child_platform(system, parent_process_id, limits, readable_fil
 	if c.getppid() ~= parent_process_id then return nil end
 
 	local fd = assert((c.dup(3)), "there is no socket")
-	local socket = sockets.create_socket_event_loop(c, memory, function() end).socket_from_descriptor(fd)
+	local socket = socket_event_loop.socket_from_descriptor(fd)
 	local shared_memory_descriptor = assert((c.memfd_create("locked", c.MFD_CLOEXEC)), "cannot create shared memory")
 	-- FFmpeg duplicates descriptor 0 as well. All duplicates share one file position.
 	local input_descriptor = assert((c.dup(0)), "there is no film")

@@ -6,7 +6,7 @@ local linux_files = require("linux.files")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
 local results = require("results")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local streams = require("net.streams")
 
 -- serve_connection(stream, on_ended): Owns the connection from then on, and calls on_ended once when it has ended. end_all_kept(): Has
@@ -18,9 +18,9 @@ local streams = require("net.streams")
 -- max_kept_bytes: The most output that is kept: of each process for linux.process_daemon, and of each terminal what has scrolled away for
 --   linux.terminal_daemon.
 --: DaemonOptions = { daemon_folder_path = String, exit_when_idle_ms = Number, max_kept_bytes = Number }
--- create_service(socket_event_loop, event_loop, on_kept_count_changed): on_kept_count_changed(count): To be called with the number of
+-- create_service(event_loop, on_kept_count_changed): on_kept_count_changed(count): To be called with the number of
 --   things that are kept now.
---: CreateDaemonService = Function({ sockets.SocketEventLoop, results.EventLoop, Function({ Number }, {}) }, { DaemonService })
+--: CreateDaemonService = Function({ results.EventLoop, Function({ Number }, {}) }, { DaemonService })
 -- on_started(error_message): Called once: with nil when a daemon accepts connections, which can be another one that already exists, or with
 --   the error.
 --: DaemonStartedCallback = Function({ Optional(String) }, {})
@@ -33,8 +33,8 @@ local MAX_SOCKET_PATH_BYTES = 107
 local M = {}
 
 -- Returns when the daemon may exit: after exit_when_idle_ms, or immediately if it can't start or another daemon uses the folder.
-function M.run_daemon(c, memory, options, on_started, create_service)
-	--: is(c, libc.Library); is(memory, memories.Memory); is(options, DaemonOptions); is(on_started, DaemonStartedCallback); is(create_service, CreateDaemonService)
+function M.run_daemon(c, memory, socket_event_loop, options, on_started, create_service)
+	--: is(c, libc.Library); is(memory, memories.Memory); is(socket_event_loop, socket_event_loops.SocketEventLoop); is(options, DaemonOptions); is(on_started, DaemonStartedCallback); is(create_service, CreateDaemonService)
 	--: returns()
 	local files = linux_files(c, memory)
 	-- A session of its own, so that the daemon isn't ended together with the session of the program that started it.
@@ -49,11 +49,9 @@ function M.run_daemon(c, memory, options, on_started, create_service)
 	if not c.flock(lock_descriptor, c.LOCK_EX + c.LOCK_NB) then return on_started(nil) end
 
 	local now_ms = processes.create_process_functions(c).now_ms
-	-- Nobody reads the errors of handlers.
-	local socket_event_loop = sockets.create_socket_event_loop(c, memory, function() end)
 	local event_loop = { now_ms = now_ms, schedule = socket_event_loop.schedule } --: is(event_loop, results.EventLoop)
 	local kept_count, connection_count, idle_since_ms = 0, 0, now_ms()
-	local service = create_service(socket_event_loop, event_loop, function(count) kept_count, idle_since_ms = count, now_ms() end)
+	local service = create_service(event_loop, function(count) kept_count, idle_since_ms = count, now_ms() end)
 	local create_connection, socket_path = connections.create_connection_factory(c, memory, socket_event_loop), options.daemon_folder_path .. "/socket"
 
 	-- Returns whether there was any.

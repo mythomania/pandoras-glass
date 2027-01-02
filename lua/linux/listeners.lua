@@ -5,7 +5,7 @@ local dns = require("net.dns")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 -- The kernel limits this as well.
 local MAX_PENDING_CONNECTIONS = 128
@@ -32,7 +32,7 @@ local M = {}
 function M.create_listen_function(c, memory, socket_event_loop, log)
 	--: is(c, libc.Library)
 	--: is(memory, memories.Memory)
-	--: is(socket_event_loop, sockets.SocketEventLoop)
+	--: is(socket_event_loop, socket_event_loops.SocketEventLoop)
 	--: is(log, Function({ String }, {}))
 	--: returns(Function({ Number, Function({ SocketConnection }, {}), Optional(String) }, { Optional(SocketListener), Optional(String) }))
 	local now_ms = processes.create_process_functions(c).now_ms

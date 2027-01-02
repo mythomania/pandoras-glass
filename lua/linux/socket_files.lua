@@ -2,10 +2,10 @@
 local connections = require("linux.connections")
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local streams = require("net.streams")
 
---: SocketFileDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }) }
+--: SocketFileDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }) }
 
 local M = {}
 

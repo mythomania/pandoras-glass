@@ -1,6 +1,6 @@
 -- A client connection to a Wayland compositor: objects, requests, events and the globals of the registry.
 local libc = require("c.libc")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local wire = require("wayland.wire_format")
 
 local u32, read_u32, read_string = wire.u32, wire.read_u32, wire.read_string
@@ -71,7 +71,7 @@ function Connection:send(object_id, opcode, payload, descriptors)
 end
 
 -- Calls the handlers of the events that arrive within timeout_ms. -1: Waits until something arrives.
--- Returns whether anything arrived, and whether linux.sockets served other descriptors meanwhile.
+-- Returns whether anything arrived, and whether linux.socket_event_loop served other descriptors meanwhile.
 function Connection:dispatch_events(timeout_ms)
 	--: is(timeout_ms, Number)
 	--: returns(Boolean, Boolean)
@@ -222,7 +222,7 @@ end
 
 -- socket: Connected to the compositor.
 return function(socket, close_descriptor)
-	--: is(socket, sockets.Socket); is(close_descriptor, Function({ Descriptor }, {}))
+	--: is(socket, socket_event_loops.Socket); is(close_descriptor, Function({ Descriptor }, {}))
 	--: returns(Connection)
 	local self = setmetatable({ socket = socket, close_descriptor = close_descriptor, disconnect_reason = nil, input = "",
 		received_descriptors = {}, last_id = REGISTRY_ID, is_ready = false, free_ids = {}, handlers = {}, descriptor_events = {}, globals = {},

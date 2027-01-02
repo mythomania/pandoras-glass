@@ -3,11 +3,11 @@ local file_system = require("files.file_system")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local processes = require("linux.processes")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 --: local Descriptor = libc.Descriptor
 --: local FileSystemEventCallback = file_system.FileSystemEventCallback
---: WatcherDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop }
+--: WatcherDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop }
 -- watch_file(path, on_event): Calls on_event(event_name, name) for each change of the file, or of the folder and what is directly in it.
 --   name: In the folder, or "" for path itself. event_name: "made", "removed", "changed" (written to), "finished" (closed after writing),
 --   "named" (metadata changed), "came" and "went" (moved), "gone" (path no longer exists, no events follow) or "lost" (events were lost, so

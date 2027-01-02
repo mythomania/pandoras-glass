@@ -24,7 +24,7 @@ local function bytes(family, port, rest)
 	return memory.view(string.char(family, 0, math.floor(port / 256), port % 256) .. rest)
 end
 
--- A client: a socket of linux.sockets, or nil and the reason.
+-- A client: a socket of linux.socket_event_loop, or nil and the reason.
 local function connect(port, family)
 	family = family or c.AF_INET
 	local fd = assert(c.socket(family, c.SOCK_STREAM + c.SOCK_CLOEXEC, 0))

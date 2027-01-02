@@ -7,7 +7,7 @@ local memories = require("bind.memory")
 local proc_and_sys = require("linux.proc_and_sys")
 local results = require("results")
 local services = require("dbus.service")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local udisks = require("disks.udisks")
 
 --: extends(proc_and_sys.FileSystemSpace, disks.VolumeSpace)
@@ -15,7 +15,7 @@ local udisks = require("disks.udisks")
 --: DisksDependencies = {
 --:   c = libc.Library,
 --:   memory = memories.Memory,
---:   socket_event_loop = sockets.SocketEventLoop,
+--:   socket_event_loop = socket_event_loops.SocketEventLoop,
 --:   now_ms = Function({}, { Number }),
 --:   connect_to_system_bus = Function({}, { services.Bus }),
 --: }

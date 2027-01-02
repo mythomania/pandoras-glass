@@ -8,10 +8,10 @@ local connections = require("linux.connections")
 local dns = require("net.dns")
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local streams = require("net.streams")
 
---: TcpClientDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }) }
+--: TcpClientDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random_bytes = Function({ Number }, { String }) }
 -- Gets the addresses as bytes, or nil and an error message.
 --: ResolveCallback = Function({ Optional(List(String)), Optional(String) }, {})
 -- create_tcp_connector(host, port, is_address_allowed): Only connects when open is called. host: A name or an IP address.

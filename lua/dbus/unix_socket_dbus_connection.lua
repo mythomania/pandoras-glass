@@ -4,7 +4,7 @@ local dbus_bus_constructors = require("dbus.dbus_bus_constructor")
 local libc = require("c.libc")
 local messages = require("dbus.messages")
 local problems = require("dbus.call_errors")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local values = require("dbus.variant_values")
 local wire = require("dbus.marshaling")
 
@@ -572,7 +572,7 @@ function M.create_unix_socket_dbus_connection(dependencies)
 	-- The first socket of an address that can be reached, or nil and why none can.
 	local function reach(address)
 		--: is(address, String)
-		--: returns(Optional(sockets.Socket), Optional(String))
+		--: returns(Optional(socket_event_loops.Socket), Optional(String))
 		local reasons = {}
 		for entry in address:gmatch("[^;]+") do
 			local kind, rest = entry:match("^([^:]*):(.*)$")
@@ -608,7 +608,7 @@ function M.create_unix_socket_dbus_connection(dependencies)
 		waiting = waiting, listening = listening, owners = owners, states = states, soon = later, sending = sending, fds = fds, parts = parts,
 		serve = nil, go_on = function() end, run_soon = function() end }, Connection)
 	--: is(self.passes_fds, Optional(Boolean))
-	--: is(self.socket, Optional(sockets.Socket))
+	--: is(self.socket, Optional(socket_event_loops.Socket))
 	--: is(self.serve, Optional(Serve))
 	function self.run_soon()
 		local list = self.soon

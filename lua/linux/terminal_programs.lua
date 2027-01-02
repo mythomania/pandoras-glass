@@ -4,7 +4,7 @@ local libc = require("c.libc")
 local linux_descriptors = require("linux.descriptors")
 local linux_files = require("linux.files")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local starting = require("terminals.starting")
 local termination_signals = require("linux.termination_signals")
 
@@ -13,7 +13,7 @@ local termination_signals = require("linux.termination_signals")
 --: local ExitStatus = starting.ExitStatus
 --: local TerminalProcessListener = starting.TerminalProcessListener
 -- watch_process: That of linux.watcher. Programs whose end it can't notify of are polled.
---: TerminalProcessDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = sockets.SocketEventLoop, now_ms = Function({}, { Number }), watch_process = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
+--: TerminalProcessDependencies = { c = libc.Library, memory = memories.Memory, socket_event_loop = socket_event_loops.SocketEventLoop, now_ms = Function({}, { Number }), watch_process = Function({ Number, Function({}, {}) }, { Optional(Function({}, {})), Optional(String) }) }
 
 local READ_BUFFER_BYTES = 65536
 -- If the program doesn't read, write returns false once this much input is waiting.

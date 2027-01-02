@@ -111,7 +111,7 @@ local function create_object_reference(self, path)
 	--: is(self, AtspiServer)
 	--: is(path, Optional(String))
 	--: returns(dbus_value.ItemsValue)
-	return dbus_value.items({ dbus_value.text(path and self.connection.unique_name or ""), dbus_value.text(path or NULL_PATH) })
+	return dbus_value.items({ dbus_value.text(path and self.connection.unique_dbus_connection_name or ""), dbus_value.text(path or NULL_PATH) })
 end
 
 local function get_atspi_role(control)
@@ -1191,7 +1191,7 @@ end
 -- Must be called after anything in the windows may have changed. Sends events for the changes if a client is registered for any.
 function AtspiServer:report_changes()
 	--: returns()
-	if self.listener_count == 0 or self.connection.disconnect_reason then return end
+	if self.listener_count == 0 or self.connection.dbus_disconnect_reason then return end
 	for _, window in ipairs(self.windows) do
 		local is_active = window.element_tree.tree_state.is_window_active
 		if is_active ~= window.was_reported_active then
@@ -1236,7 +1236,7 @@ function M.new(connection, application_name)
 	connection:set_method_call_handler(function(call) return handle_call(self, call) end)
 	connection:set_readable_callback(function()
 		while connection:read_and_dispatch(0) do end
-		if connection.disconnect_reason then connection:set_readable_callback(nil) end
+		if connection.dbus_disconnect_reason then connection:set_readable_callback(nil) end
 	end)
 	connection:subscribe_to_signal({ sender_name = nil, interface_name = REGISTRY_NAME, signal_name = "EventListenerRegistered" },
 		function() self.listener_count = self.listener_count + 1 end)
@@ -1299,7 +1299,7 @@ end
 function AtspiServer:close()
 	--: returns()
 	self.connection:set_readable_callback(nil)
-	self.connection:close()
+	self.connection:close_polled_dbus_connection()
 end
 
 M.AtspiServer = AtspiServer

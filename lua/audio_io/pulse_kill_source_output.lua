@@ -3,10 +3,10 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local pulse_protocol = require("audio_io.pulse_protocol")
 local results = require("results")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 
 -- connect, read_cookie, watch, app_name, app_id: as in audio_io.pulse_sound_output.
---: Options = { connect = Function({}, { Optional(sockets.Socket), Optional(String) }), read_cookie = Function({}, { Optional(String) }), memory = memories.Memory, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), event_loop = results.EventLoop, app_name = String, app_id = String }
+--: Options = { connect = Function({}, { Optional(socket_event_loops.Socket), Optional(String) }), read_cookie = Function({}, { Optional(String) }), memory = memories.Memory, watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}), event_loop = results.EventLoop, app_name = String, app_id = String }
 
 local TIMEOUT_MS = 5000
 

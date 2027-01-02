@@ -164,7 +164,7 @@ function InputMethodClient:watch_connection(connection)
 	connection:set_readable_callback(function()
 		connection:read_and_dispatch(0)
 		self:send_pending_update()
-		if connection.disconnect_reason then self:discard_input_context(connection) end
+		if connection.dbus_disconnect_reason then self:discard_input_context(connection) end
 	end)
 end
 
@@ -175,12 +175,12 @@ function InputMethodClient:discard_input_context(connection)
 	--: is(connection, Optional(Bus))
 	--: returns()
 	if connection then
-		connection:close()
+		connection:close_polled_dbus_connection()
 		if connection == self.session_connection then self.session_connection = nil end
 		if connection == self.ibus_connection then self.ibus_connection = nil end
 	end
 	local input_context = self.input_context
-	if input_context and not input_context.connection.disconnect_reason then
+	if input_context and not input_context.connection.dbus_disconnect_reason then
 		for _, unsubscribe in ipairs(input_context.unsubscribe_functions) do unsubscribe() end
 	end
 	self.input_context, self.is_searching = nil, false
@@ -214,7 +214,7 @@ end
 function InputMethodClient:try_ibus()
 	--: returns()
 	if self.ibus_connection then
-		self.ibus_connection:close()
+		self.ibus_connection:close_polled_dbus_connection()
 		self.ibus_connection = nil
 	end
 	local connection = self.dependencies.connect_ibus()
@@ -642,8 +642,8 @@ function InputMethodClient:close()
 		input_context.connection:call_method(IBUS_NAME, input_context.object_path, "org.freedesktop.IBus.Service", "Destroy", "", {})
 	end
 	self.input_context = nil
-	if self.session_connection then self.session_connection:close() end
-	if self.ibus_connection then self.ibus_connection:close() end
+	if self.session_connection then self.session_connection:close_polled_dbus_connection() end
+	if self.ibus_connection then self.ibus_connection:close_polled_dbus_connection() end
 	self.session_connection, self.ibus_connection = nil, nil
 end
 

@@ -160,7 +160,7 @@ Run it again after a large update of Windows.
 
 ## What still names one system above the interfaces
 
-- `lua/linux/sockets.lua` gives types to `apart`, `dbus`, `dbus/polled_connection.lua` and `sound`, with descriptors that go along with bytes; `linux/proc_and_sys.lua` to `processes/processes.lua`.
+- `lua/linux/socket_event_loop.lua` gives types to `apart`, `dbus`, `dbus/polled_connection.lua` and `sound`, with descriptors that go along with bytes; `linux/proc_and_sys.lua` to `processes/processes.lua`.
 - `lua/apart/*`: libraries of the system as ELF, limits by Landlock. `lua/gpu/drivers.lua`: ELF, glibc's loader, manifests in `/usr/share`.
 - `lua/input/*`: xkb keymaps, compose files in `/usr/share/X11`, IBus.
 - Paths written out: `media/ffmpeg_live_media.lua`, `pages/chromium.lua`, `pages/webkit.lua`.

@@ -3,17 +3,17 @@
 -- The protocol is only specified by PipeWire's source, here version 1.6: the frames in src/modules/module-protocol-native/connection.c, and the methods and events in protocol-native.c there and in the extensions.
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local sockets = require("linux.sockets")
+local socket_event_loops = require("linux.socket_event_loop")
 local spa_pod = require("audio_io.spa_pod")
 
 --: local View = memories.View
 -- on_event(opcode, arguments)
 --: EventCallback = Function({ Number, spa_pod.Reader }, {})
--- socket: connected to the server. watch: as in linux.sockets. close_descriptor: for descriptors that the server sends.
+-- socket: connected to the server. watch: as in linux.socket_event_loop. close_descriptor: for descriptors that the server sends.
 -- client_properties: what the server shows to other programs, such as "application.name".
 -- on_disconnected(reason): not called after close().
 --: PipewireConnectionOptions = {
---:   socket = sockets.Socket,
+--:   socket = socket_event_loops.Socket,
 --:   watch = Function({ libc.Descriptor, Optional(Function({}, {})), Optional(String) }, {}),
 --:   memory = memories.Memory,
 --:   close_descriptor = Function({ libc.Descriptor }, {}),
