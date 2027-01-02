@@ -484,7 +484,13 @@ function Field:is_byte_offset_in_source_code(byte_offset)
 		end
 	end
 	-- Highlighting alone doesn't tell: within a fence that names a language it's that language's.
-	return markdown_code.is_end_of_text_inside_markdown_code(self.edited_text:get_text_range(0, byte_offset))
+	return markdown_code.is_byte_offset_inside_markdown_code(self.edited_text.content, byte_offset)
+end
+
+-- Reads the whole text, so that is_byte_offset_in_source_code() doesn't have to while something is typed. For when the text is opened.
+function Field:prepare_source_code_detection()
+	--: returns()
+	markdown_code.prepare_markdown_fence_summaries(self.edited_text.content)
 end
 
 -- At least this much of the caret's line is handed to a replacer, as writing.typed_text_replacer says.

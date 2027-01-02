@@ -1,5 +1,8 @@
 -- Suggests emoji while a shortcode is typed (writing.language_assistant): after ":" and at least two characters of a shortcode. Finds no problems.
+--
+-- It takes changes as edits and keeps the text as a text.piece_tree, so neither a change nor a suggestion costs more in a longer text.
 local language_assistants = require("writing.language_assistant")
+local pieces = require("text.piece_tree")
 local results = require("results")
 local emoji_shortcode_lists = require("writing.emoji_shortcode_list")
 
@@ -17,11 +20,11 @@ local MIN_TYPED_EMOJI_SHORTCODE_BYTE_COUNT = 2
 --: extends(EmojiShortcodeAssistantDependencies, results.EventLoop)
 
 local function list_emoji_shortcode_completions(dependencies, relative_path, content, byte_offset)
-	--: is(dependencies, EmojiShortcodeAssistantDependencies); is(relative_path, String); is(content, String); is(byte_offset, Number)
+	--: is(dependencies, EmojiShortcodeAssistantDependencies); is(relative_path, String); is(content, pieces.PieceTree); is(byte_offset, Number)
 	--: returns(List(language_assistants.Completion))
 	local completions = {} --: is(completions, List(language_assistants.Completion))
 	local line_start = math.max(0, byte_offset - 200)
-	local text_before_colon, typed_shortcode_start = content:sub(line_start + 1, byte_offset):match("^(.*):([%w_+%-]*)$")
+	local text_before_colon, typed_shortcode_start = pieces.get_text_range(content, line_start, byte_offset):match("^(.*):([%w_+%-]*)$")
 	if not text_before_colon or not typed_shortcode_start or #typed_shortcode_start < MIN_TYPED_EMOJI_SHORTCODE_BYTE_COUNT or not emoji_shortcode_lists.can_emoji_shortcode_follow_text(text_before_colon) then return completions end
 	local colon_byte_offset = byte_offset - #typed_shortcode_start - 1
 	if dependencies.is_byte_offset_in_source_code(colon_byte_offset) then return completions end
@@ -53,28 +56,41 @@ function M.create_emoji_shortcode_language_assistant(dependencies)
 	--: is(dependencies, EmojiShortcodeAssistantDependencies)
 	--: returns(language_assistants.LanguageAssistant)
 	local is_closed = false
-	local function create_open_text(text_to_open)
-		--: is(text_to_open, language_assistants.TextToOpen)
+	local function create_open_text(relative_path, content)
+		--: is(relative_path, String); is(content, pieces.PieceTree)
 		--: returns(language_assistants.OpenText)
 		local is_outdated = false
-		local relative_path, content = text_to_open.relative_path, text_to_open.content
-		return { relative_path = relative_path, content = content, list_problems = function(callback)
+		local function deliver_open_text_with_new_content(new_content, callback)
+			--: is(new_content, pieces.PieceTree); is(callback, results.ResultCallback(language_assistants.OpenText))
+			--: returns(results.Operation)
+			is_outdated = true
+			return results.deliver_later(dependencies, callback, results.success(create_open_text(relative_path, new_content)))
+		end
+		return { relative_path = relative_path, content = nil, list_problems = function(callback)
 			return results.deliver_later(dependencies, callback, results.success({}))
 		end, replace_content = function(new_content, callback)
 			if is_outdated or is_closed then return results.deliver_later(dependencies, callback, results.failed("this text was changed or closed since")) end
-			is_outdated = true
-			return results.deliver_later(dependencies, callback, results.success(create_open_text({ relative_path = relative_path, content = new_content })))
+			return deliver_open_text_with_new_content(pieces.from_text(new_content), callback)
+		end, apply_text_edits = function(text_edits, callback)
+			if is_outdated or is_closed then return results.deliver_later(dependencies, callback, results.failed("this text was changed or closed since")) end
+			-- All refer to the content before the first, so the last one is applied first.
+			local new_content = content
+			for i = #text_edits, 1, -1 do
+				local text_edit = text_edits[i]
+				if text_edit then new_content = pieces.replace_text_range(new_content, text_edit.start_byte, text_edit.end_byte, text_edit.new_text) end
+			end
+			return deliver_open_text_with_new_content(new_content, callback)
 		end, complete = function(byte_offset, callback)
 			if is_outdated or is_closed then return results.deliver_later(dependencies, callback, results.failed("this text was changed or closed since")) end
 			return results.deliver_later(dependencies, callback, results.success(list_emoji_shortcode_completions(dependencies, relative_path, content, byte_offset)))
 		end, close = function(callback)
 			is_outdated = true
 			return results.deliver_later(dependencies, callback, results.success_without_value)
-		end, apply_text_edits = nil, find_definitions = nil, find_references = nil, explain = nil, rename = nil }
+		end, find_definitions = nil, find_references = nil, explain = nil, rename = nil }
 	end
 	return { open = function(text_to_open, callback)
 		if is_closed then return results.deliver_later(dependencies, callback, results.failed("it's closed")) end
-		return results.deliver_later(dependencies, callback, results.success(create_open_text(text_to_open)))
+		return results.deliver_later(dependencies, callback, results.success(create_open_text(text_to_open.relative_path, pieces.from_text(text_to_open.content))))
 	end, close = function(callback)
 		is_closed = true
 		return results.deliver_later(dependencies, callback, results.success_without_value)

@@ -39,6 +39,7 @@ end
 -- One version of a text. Doesn't change files. All functions return "not now" without retry_after_ms if the assistant has lost the text,
 -- for example because a server has ended. The text has to be opened again then. Functions that an assistant doesn't support are nil.
 --
+-- content: nil if the assistant doesn't keep the text as one string.
 -- list_problems(callback): In the order of the text. Returns "not now" while the assistant is still checking. Some assistants can't tell
 -- that there are no problems, and keep returning "not now".
 -- replace_content(content, callback): Returns an OpenText with the new content. Requests to the previous one fail from then on. If this
@@ -51,7 +52,7 @@ end
 -- rename(request, callback): Returns the edits that rename the thing at this place everywhere.
 local OpenText = {} --: is_interface(OpenText)
 OpenText.relative_path = {} --: is_interface_field(OpenText.relative_path, String)
-OpenText.content = {} --: is_interface_field(OpenText.content, results.Content(String))
+OpenText.content = {} --: is_interface_field(OpenText.content, Optional(results.Content(String)))
 function OpenText.list_problems(on_open_text_list_problems_result)
 	--: is(on_open_text_list_problems_result, results.ResultCallback(List(TextProblem)))
 	--: returns(results.Operation)

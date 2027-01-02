@@ -32,6 +32,7 @@ return function(sys, settings, shipped, path_of, folder_at, root)
 			return no_typed_text_replacers
 		end)
 		if not field.code_options then
+			field:prepare_source_code_detection()
 			text_help(around, event_loop, field, "text"):add_assistant(emoji_shortcode_implementations.create_emoji_shortcode_assistant(function(byte_offset) return field:is_byte_offset_in_source_code(byte_offset) end))
 		end
 	end

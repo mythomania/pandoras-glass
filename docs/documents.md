@@ -54,6 +54,8 @@ JoyPixels' as emojibase-data has them, which are close to Discord's (`writing/fr
   space after an abbreviation or the ">" of "->". Shortcodes are `writing.emoji_shortcode_replacer` and `writing.emoji_shortcode_assistant`, a `writing.language_assistant`. Only
   `pdog/startup/text_assistance.lua` chooses them, so they can be removed or replaced there.
 - Nothing is replaced or suggested in code: files in a programming or data language, and in prose the text between fences or "`" (`text/markdown_code_detection.lua`).
+- Neither costs more in a longer text. The suggestions' assistant takes changes as edits and keeps the text as a piece tree. What the fences of each part of the text do is kept with the tree, so all of the text is read
+  once, when the file is opened.
 - The opening colon mustn't follow a letter, a digit or ":", so that `key:value:` and IPv6 addresses stay as typed.
 - The setting `typing_help.replace_text_while_typing` turns replacing off, and `typing_help.completion_suggestions` the suggestions.
 
