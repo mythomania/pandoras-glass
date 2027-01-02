@@ -73,11 +73,23 @@ local function value_of(begin)
 end
 
 local failures = 0
+-- The folder that is being checked: its texts as they are now, and as they were saved at first. The files of a repository folder
+-- that still are as saved aren't printed.
+local current_texts_by_path, saved_texts_by_path, is_folder_of_repository_files = {}, {}, false
+local function print_current_program()
+	local paths = {}
+	for path, text in pairs(current_texts_by_path) do
+		if not is_folder_of_repository_files or text ~= saved_texts_by_path[path] then paths[#paths + 1] = path end
+	end
+	table.sort(paths)
+	for _, path in ipairs(paths) do outside.print("=== " .. path .. "\n" .. current_texts_by_path[path]) end
+end
 local function fail(...)
 	failures = failures + 1
 	if failures < 10 then
 		outside.print("FAIL seed " .. seed .. ": " .. table.concat({ ... }, "\n  "))
 	end
+	if failures == 1 then print_current_program() end
 end
 
 local function shown_places(places)
@@ -149,6 +161,7 @@ local function check_folder(saved, paths, most_names)
 	for path, text in pairs(saved) do
 		files[path], now[path] = text, text
 	end
+	current_texts_by_path, saved_texts_by_path = now, saved
 	local helper, texts = start(files)
 	local was_changed = texts.was_changed
 	local opened = {}
@@ -321,7 +334,16 @@ for path in pairs(own) do
 	paths[#paths + 1] = path
 end
 table.sort(paths)
-check_folder(own, paths, 6)
+-- Also prints the program if the checker or this test raises an error.
+local function check_folder_and_print_on_error(...)
+	local ran, problem = pcall(check_folder, ...)
+	if not ran then
+		outside.print("seed " .. seed .. ": an error with these files")
+		print_current_program()
+		error(problem, 0)
+	end
+end
+check_folder_and_print_on_error(own, paths, 6)
 
 -- These, and all that they require.
 local ours = { "lua/net/json_rpc_peer.lua", "lua/writing/language_assistant.lua", "lua/results.lua", "lua/net/streams.lua", "lua/net/json_schema.lua" }
@@ -335,7 +357,8 @@ while #left > 0 do
 		end
 	end
 end
-check_folder(real, ours, 8)
+is_folder_of_repository_files = true
+check_folder_and_print_on_error(real, ours, 8)
 
 outside.print(("the checker as a helper: %d changes, %d of %d answers about unfinished lines, %d failures"):format(2 * count, answered, asked, failures))
 return failures == 0

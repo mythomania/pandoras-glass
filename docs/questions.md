@@ -870,15 +870,9 @@ again", so it is kept and run. `lua/annotated_lua/javascript/tests/` came back a
 misreading: the user doesn't want tests that assert that the feature is the feature. `lua/annotated_lua/all.lua` runs `lua/pdog_tests/*_test.lua`; `lua/pdog_tests/all.lua` runs what is slow or needs
 the development shell, by hand. `lua/annotated_lua/tests/attacks.lua` is the
 collection of programs written to get something unsound past the type checker; `docs/types.md`, "Implementation and tests", says
-how it is run and what the first run after the restoring found. Open: what of it runs with every `lua/annotated_lua/all.lua`. Taken until that is
-settled: the programs that attack it, those with a known outcome, and the guard of what it keeps between runs and of its processes
-(`tests/attack_test.lua`, `tests/known_test.lua`, `tests/kept_test.lua`; together under a second more for a run that finds everything
-kept). `bin/pdog start=annotated_lua.run tests/all.lua` takes minutes, so `lua/annotated_lua/all.lua` doesn't run it, but fails until it has passed with the current
-checker (`docs/types.md`, "Implementation and tests").
-
-Also open: the mistakes that `bin/pdog start=annotated_lua.run tests/plant.lua` plants in `kept.lua`, `uses.lua`, `workers.lua` and `check.lua` and that only cost
-time, or that an error elsewhere hides, are not in `unnoticed.txt`, so a run with another seed can name one. Taken: none was added
-there; whether they are listed is the user's to say.
+how it is run and what the first run after the restoring found. `lua/annotated_lua/all.lua` runs the written test cases; the tests on randomly generated programs
+run every night on GitHub. Open: where the tests belong that aren't random but take too long for every run (`places.lua`, `tests/moments_test.lua`,
+`tests/deep_test.lua`, `tests/kept.lua`). Until that is settled, `tests/all.lua` runs them with the random ones.
 
 `lua/annotated_lua/javascript/tests/`, the guard of the compiler from Lua to JavaScript, is back as well. It was the only thing that ran TypeScript over
 what the compiler makes. Asked whether that should come back, the user said (as the coordinating agent passed it on): "yeah although it
@@ -965,8 +959,8 @@ Open:
 ## GitHub CI (December 28, 2026)
 The user: "not on push eww", "i mean see fucking crescent master ci". Three workflows after crescent's (`.github/workflows/`), none of which has run:
 "Build vendored binaries" builds what of `bin/` and `native/` has another pin than the recorded one and commits it; "CI" is `lua/annotated_lua/all.lua` and the claims
-comparison; "CI (full)" is those and `bin/pdog start=annotated_lua.run tests/all.lua` on Linux x86-64, Linux aarch64 and Windows, and `bin/pdog start=annotated_lua.run javascript/tests/all.lua` with the tools of
-`flake.nix`. Taken by the agent that wrote them, not settled by the user:
+comparison; "CI (full)" is those on Linux x86-64, Linux aarch64 and Windows, and `bin/pdog start=annotated_lua.run javascript/tests/all.lua` with the tools of
+`flake.nix`. "Random tests" came later and runs `tests/all.lua` every night on the same three platforms. Taken by the agent that wrote them, not settled by the user:
 
 - **Nothing runs on a push.** crescent's "CI" runs on each push and pull request to master, and its build of binaries on each push that changes a
   vendored source. Taken: all three only by hand ("Run workflow"); the triggers of crescent are in `ci.yml` and `build-vendored.yml` as comments. Open:

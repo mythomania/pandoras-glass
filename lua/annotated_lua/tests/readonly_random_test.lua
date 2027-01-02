@@ -397,14 +397,14 @@ for number = seed, seed + count - 1 do
 		readonly.mode = nil
 		if outcome.broken then
 			holes = holes + 1
-			outside.print(("%d, %s: the checker failed: %s"):format(number, what, outcome.broken))
+			outside.print(("%d, %s: the checker failed: %s\n%s\n-- main\n%s"):format(number, what, outcome.broken, sources.other or "", sources.main))
 		elseif #outcome.errors == 0 then
 			accepted = accepted + 1
 			local problem = problem_of(made, outside.random(number))
 			if problem then
 				holes = holes + 1
 				outside.print(("%d, %s: %s"):format(number, what, problem))
-				if shows then outside.print((sources.other or "") .. "\n-- main\n" .. sources.main) end
+				outside.print((sources.other or "") .. "\n-- main\n" .. sources.main)
 			end
 			return true
 		elseif problem_of(made, outside.random(number)) then

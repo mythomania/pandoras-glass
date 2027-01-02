@@ -82,7 +82,7 @@ From December 30. Quotes are the user's, the rest is the assistant's.
      A function that is written where it's handed over is "fully contextually typed" and needs nothing. A separate one has its signature and says what it is, as in `is(title_comes_before, SongOrder)`; that its signature fits isn't enough.
    - Names in files without types are compared with the types they are used on (docs/types.md, "Files without types"). Not yet in the 13 tests that `unchecked_names` in `lua/pdog/conventions.lua` lists as not gone through, and in the checker's own files.
    - The methods of a resource are found by their names as text (`remote_methods.cancel` in `lua/web/resource_server.lua`), so an old one isn't noticed.
-   - Planted mistakes that nothing noticed are gone through. Edge cases for Lua's own functions are written by hand (below).
+   - Edge cases for Lua's own functions are written by hand (below).
 3. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
    - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".
    - PNG only when it's saved, pasted or dragged out: "shouldnt we encode only at the end", "png is too slow". With a faster encoder: rows as differences to the row above, matches only with the previous pixel, one Huffman table.
@@ -315,8 +315,7 @@ might as well think carefully about it".
     The assistant's: each operation is described once, and plain Lua and the vector versions are generated from that, with the same results. The app chooses at startup by what the processor supports.
     Useful where many files are processed ("batch"): encoding and decoding images, resizing, checksums.
   - **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". The type checker trusts `lua/annotated_lua/lua_library.lua`, and `library_test.lua` compares it with LuaJIT by calls with random arguments.
-    Of 284 mistakes planted there, the tests missed 36 (`data/tests/annotated_lua/unnoticed.txt`), mostly in `assert`, `string.match`, `gmatch` and `gsub`. Nobody has checked how many of those are harmless.
-    The assistant's: arguments chosen by hand from the manual and LuaJIT's source, in addition to the random ones; the expected result always comes from running LuaJIT. Then the same mistakes are planted again, and each one still missed is looked at.
+    The assistant's: arguments chosen by hand from the manual and LuaJIT's source, in addition to the random ones; the expected result always comes from running LuaJIT.
   - **Array accesses proven in range by the type checker,** as in Wuffs (the user's example). Today each access to a `bind.memory` is checked at runtime. The assistant's: number types with ranges, facts from conditions and loops, memories with their size in the type;
     the checker doesn't search for proofs, so it stays fast. A mistake in the checker or in `lua_library.lua` would then corrupt memory and break the sandbox. So the runtime checks stay in at first, and one that fails on a proven access shows a mistake in the checker.
     To consider: numbers that aren't integers, NaN, facts about values that change, shared memory that another process shrinks. Not measured yet: what the runtime checks cost.
@@ -665,7 +664,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   next libraries need: memory that C allocates and Lua has to free, and a pointer that C both reads and moves forward.
 - The type checker's nine causes of unsoundness are closed by general rules, and no program is known that it accepts and that then fails.
   Still refused though correct: `pairs` stored under an annotated function type, and using `b` after testing only `a` in
-  `local a, b = s:match(...)`. What the guard doesn't notice is listed in `data/tests/annotated_lua/unnoticed.txt`.
+  `local a, b = s:match(...)`.
 - The tests that can catch a mistake are back (report a66197f05a51e15bc): the quick ones run in `lua/annotated_lua/all.lua`, the others with
   `lua/pdog_tests/all.lua`. Still out: Unicode's own test files, the keymaps compared with libxkbcommon, and what needs a program that the
   development shell doesn't have. Page layout differs from Chromium in 47 of 150 random pages, not all causes known
