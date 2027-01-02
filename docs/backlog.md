@@ -355,7 +355,7 @@ Still being discussed ("we're not done"), nothing built.
   sounds let listeners work out passwords. Shipping a pack or two (CC BY 4.0): "maybe yeah".
 - **Multiple people at once** (others' pointers drawn as windows, multi-seat); a small menu carried by the pointer as a "temp clipboard".
 - Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things the app thinks are friction)", MIDI controllers and rigging (low priority).
-- Bugs: notification windows open below the edge of a full screen and can expire unseen; "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
+- Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
 
 ## Kinds of things and features
 
