@@ -361,6 +361,37 @@ function T.the_chosen_placements_stay_the_same_while_nothing_moves()
 	eq(distinct_computed_count > control_count, true)
 end
 
+function T.the_controls_of_two_windows_do_not_wake_each_other_forever()
+	local clock_ms, listing_count = 1000, 0
+	local function create_bars_without_controls()
+		return adjacent_controls.new({ gap_px = GAP_PX, list_controls = function()
+			listing_count = listing_count + 1
+			return {}
+		end, now_ms = function() return clock_ms end, compute_popup_placement = function() error("there is no control") end, on_popup_placement_chosen = function() end,
+			find_inner_row = function() return nil end, has_open_popup = function() return false end, on_pointer_event = function() end,
+			find_adjacent_control_line_width_limit_px = function() return nil end, open_popup = function() return nil end, released_adjacent_control_popups = nil,
+			replace_popup_content = function() return nil end })
+	end
+	local first_bars, second_bars = create_bars_without_controls(), create_bars_without_controls()
+	first_bars:show_popups()
+	-- So that they are refreshed at different times.
+	clock_ms = clock_ms + 2
+	second_bars:show_popups()
+	-- As the main loop does it: each pass is for all windows, and it waits for the earliest of them.
+	local pass_count = 0
+	while pass_count < 100 do
+		first_bars:show_popups()
+		second_bars:show_popups()
+		pass_count = pass_count + 1
+		local first_ms, second_ms = first_bars:get_ms_until_next_event(), second_bars:get_ms_until_next_event()
+		if not first_ms and not second_ms then break end
+		clock_ms = clock_ms + math.ceil(math.min(first_ms or math.huge, second_ms or math.huge))
+	end
+	assert(pass_count <= 3, pass_count .. " passes")
+	-- Each was listed again after the last time that something could have changed.
+	eq(listing_count, 4)
+end
+
 function T.little_is_asked_while_nothing_moves()
 	local desk = create_desktop(HOME_X, HOME_Y, { does_tell_positions = true })
 	desk.run(3000)

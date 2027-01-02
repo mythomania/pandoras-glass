@@ -112,7 +112,9 @@ local ROW_RELEASE_DELAY_MS = 400
 -- last listed version of each. pointer_left_at_ms: nil while the pointer is in the row.
 --: FrozenRow = { row_key = String, control_keys = List(String), last_controls = Map(String, AdjacentControl), pointer_left_at_ms = Optional(Number) }
 
--- The main loop can run thousands of times per second, and listing the controls takes up to a millisecond.
+-- The main loop can run thousands of times per second, and listing the controls takes up to a millisecond. They are listed once between two
+-- multiples of this time, which are the same for all windows: each pass of the main loop is for all of them, so with times of their own, the
+-- refresh of one window would make that of another one pending, and the other way round, without end.
 local MIN_REFRESH_INTERVAL_MS = 16
 
 -- The rows that start at the left.
@@ -633,7 +635,7 @@ function AdjacentControls:update()
 	local previous_row_boxes, previous_undrawn_rows = self.row_boxes, self.undrawn_rows --: is(previous_row_boxes, Map(String, popups.DeviceRect)); is(previous_undrawn_rows, Set(String))
 	local now_ms = self.options.now_ms()
 	if now_ms >= self.next_refresh_at_ms then
-		self.controls, self.next_refresh_at_ms, self.is_refresh_pending = self.options.list_controls(), now_ms + MIN_REFRESH_INTERVAL_MS, false
+		self.controls, self.next_refresh_at_ms, self.is_refresh_pending = self.options.list_controls(), (floor(now_ms / MIN_REFRESH_INTERVAL_MS) + 1) * MIN_REFRESH_INTERVAL_MS, false
 	else self.is_refresh_pending = true end
 	local frozen, hovered_control_key = self.frozen_row, self.hovered_control_key
 	if frozen and (is_open or self.is_hidden or frozen.pointer_left_at_ms and now_ms - frozen.pointer_left_at_ms >= ROW_RELEASE_DELAY_MS) then release_row(self) end
