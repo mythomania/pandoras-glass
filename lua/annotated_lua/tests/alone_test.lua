@@ -17,8 +17,14 @@ local function files_errors(sources, order)
 	table.sort(paths)
 	local check, found = checker({ provided = outside.names, annotation_names = require("pdog.conventions").annotation_names,
 		module_roots = { { "", "" } }, unrestricted_files = {} }, outside.names, paths, function(path) return sources[path:sub(1, -5)] end), {}
-	for _, name in ipairs(order) do
-		check(name .. ".lua")
+	local ran, problem = pcall(function()
+		for _, name in ipairs(order) do
+			check(name .. ".lua")
+		end
+	end)
+	if not ran then
+		for _, path in ipairs(paths) do outside.print("-- " .. path .. "\n" .. sources[path:sub(1, -5)]) end
+		error(problem, 0)
 	end
 	for _, one in ipairs(check.errors()) do
 		local name = one.file:sub(1, -5)

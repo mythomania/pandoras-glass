@@ -1,0 +1,36 @@
+name: Random tests
+
+# The type checker's tests on randomly generated programs, with other programs every night. A failure prints SEED and the program.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Also on Windows, where the checks are started by the same shell scripts.
+    shell: bash
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+          - os: ubuntu-24.04-arm
+          - os: windows-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      # The checker reads the files byte by byte, so they have to be as they are in the repository.
+      - name: Keep line endings
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Test
+        # The time in seconds: a night later it is larger by more than the number of seeds that one run uses.
+        run: SEED=$(date +%s) bin/pdog start=annotated_lua.run tests/all.lua

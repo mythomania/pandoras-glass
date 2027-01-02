@@ -22,7 +22,7 @@ for number = 1, count do
 					return outcome.broken and again.broken ~= nil or not again.broken and #again.errors == 0 and again.crash ~= nil
 				end).main
 			end
-			outside.print("FAIL " .. number .. ": " .. (outcome.broken or outcome.crash) .. "\n" .. source)
+			outside.print(("FAIL seed %d, variant %d: %s\n%s"):format(seed, number, outcome.broken or outcome.crash, source))
 		end
 	end
 end

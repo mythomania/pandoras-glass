@@ -158,7 +158,7 @@ for number = seed, seed + count - 1 do
 	crashed = crashed + (outcome.crash and 1 or 0)
 	if outcome.broken or is_accepted and outcome.crash then
 		failures = failures + 1
-		outside.print("FAIL " .. number .. ": " .. (outcome.broken or outcome.crash))
+		outside.print("FAIL " .. number .. ": " .. (outcome.broken or outcome.crash) .. "\n" .. source)
 	end
 	if outside.arguments[3] == "show" then
 		outside.print(source .. "\n" .. (outcome.broken or outcome.text or "") .. "\n" .. tostring(outcome.failed))

@@ -23,11 +23,22 @@ local ROOT = "/a folder/with é"
 local ROOT_URI = "file:///a%20folder/with%20%C3%A9"
 
 local failures = 0
+-- The files and the open texts of the editor that is being checked.
+local current_files_by_path, current_open_texts_by_path = {}, {}
+local function print_current_program()
+	for _, one in ipairs({ { "file", current_files_by_path }, { "open in the editor", current_open_texts_by_path } }) do
+		local paths = {}
+		for path in pairs(one[2]) do paths[#paths + 1] = path end
+		table.sort(paths)
+		for _, path in ipairs(paths) do outside.print(("=== %s (%s)\n%q"):format(path, one[1], one[2][path])) end
+	end
+end
 local function fail(...)
 	failures = failures + 1
 	if failures < 10 then
 		outside.print("FAIL seed " .. seed .. ": " .. table.concat({ ... }, "\n  "))
 	end
+	if failures == 1 then print_current_program() end
 end
 local function same(found, wanted, what)
 	if found ~= wanted then
@@ -217,6 +228,7 @@ local function check_editor(line_end)
 	for path, text in pairs(FILES) do
 		files[path] = text:gsub("\n", line_end)
 	end
+	current_files_by_path, current_open_texts_by_path = files, texts
 	local over, registered
 	local kept = ""
 	local say
@@ -463,7 +475,14 @@ end
 
 local told = 0
 for _, line_end in ipairs({ "\n", "\r\n", "\r" }) do
-	told = told + check_editor(line_end)
+	-- Also prints the program if the server or this test raises an error.
+	local ran, places_or_problem = pcall(check_editor, line_end)
+	if not ran then
+		outside.print("seed " .. seed .. ": an error with these files")
+		print_current_program()
+		error(places_or_problem, 0)
+	end
+	told = told + places_or_problem
 end
 do
 	local over

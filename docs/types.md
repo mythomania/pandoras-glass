@@ -796,13 +796,14 @@ Inference is Simple-sub (Parreaux, "The Simple Essence of Algebraic Subtyping", 
 Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the sources of the individual rules. No proof covers the combination.
 "Filled first" is checked by itself, after the types (`filled.lua`), from names and the order of the code only.
 
-`bin/pdog start=annotated_lua.run tests/all.lua` runs all tests, on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix` (`nix develop`, or `.envrc` with nix-direnv) has it. Many of the tests generate random programs, run the accepted ones and fail if a value has the wrong type.
-`bin/pdog start=annotated_lua.run tests/plant.lua` tests the tests: it plants bugs in the checker and reports those that no test detects. Known undetected ones are in `unnoticed.txt`.
-`tests/all.lua` plants 24. They are chosen by a hash of the mistake, so a change to the checker leaves the choice as it is, except for mistakes in the changed code.
+`lua/annotated_lua/all.lua` runs the written test cases of `lua/annotated_lua/tests/` every time, beside checking the repository. They have to stay within seconds.
 
-`lua/annotated_lua/all.lua` fails until `tests/all.lua` has passed with the current checker. When all tests pass, `tests/all.lua` writes a digest of the checker and its tests to
-`data/tests/annotated_lua/tested_checker_digest.txt`, which is committed with the change. `lua/annotated_lua/tests/tested_checker_digest.lua` compares it with the current files (0.1 s) and says what the digest
-covers. After a merge of two changes to the checker, the tests have to run again, as neither digest fits the merged files.
+Tests on randomly generated programs run only on GitHub, every night (`.github/workflows/random-tests.yml`), with a new seed each time. Many of them run the
+accepted programs and fail if a value has the wrong type. A failure prints the seed and the program, so that it can become a written test case. The seed also gives
+the same programs again: `SEED=<seed> bin/pdog start=annotated_lua.run tests/all.lua`, or one test with the arguments that are printed with its failure.
+`tests/all.lua` runs on at most a quarter of the cores. Beside the repository's LuaJIT it needs only `git`, which it finds on `PATH`; the shell of `flake.nix`
+(`nix develop`, or `.envrc` with nix-direnv) has it. It also runs `places.lua`, `moments_test.lua`, `deep_test.lua` and `kept.lua`, which aren't random but take too
+long for `lua/annotated_lua/all.lua`.
 
 `lua/annotated_lua/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,131 programs written to get something unsound past it, each with the
 outcome it must have, and `attacks.txt` with the errors of the refused ones. `bin/pdog start=annotated_lua.run tests/attack_test.lua` runs them all in about 3 seconds.
@@ -830,9 +831,5 @@ while many processes use one database at once, some are killed, and its pages ar
 has to be found (3 s, only when the checker or the folders are others). `lua/annotated_lua/all.lua` also counts the files itself and compares that with how many were checked for names and for types, and `check.lua`
 fails if a file that it was to check has no result.
 
-`lua/annotated_lua/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `lua/annotated_lua/javascript/tests/`, came back after it: docs/javascript.md, "Tests"). The whole of
-`bin/pdog start=annotated_lua.run tests/all.lua` then passed: every test without a failure, and 24 planted mistakes all noticed, in 374 seconds one test at a time on four cores.
-`lua/annotated_lua/all.lua` runs six of them each time: `conventions_test.lua`, `undeclared_functions_test.lua`, `interfaces_test.lua`, `attack_test.lua`, `known_test.lua` and `kept_test.lua` with 6 random steps. That adds about 2 seconds to a run
-that keeps nothing (35 to 38 s on three cores) and under a second to one that finds everything kept (7.4 to 8.0 s), as they fill cores that are idle while
-the types are checked. `bin/pdog start=annotated_lua.run tests/plant.lua` also plants its mistakes in `check.lua`, `interface.lua`, `kept.lua`, `uses.lua` and `workers.lua`.
+`lua/annotated_lua/tests/` was removed with the other tests on December 28, 2026 and restored the same day, as a guard that is to be run (the compiler's, `lua/annotated_lua/javascript/tests/`, came back after it: docs/javascript.md, "Tests").
 
