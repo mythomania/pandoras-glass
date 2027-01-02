@@ -371,7 +371,6 @@ The design and the order of work are in [notes.md](notes.md); no UI is built. Ge
 
 - **Renaming a file turns its other views into plain ones:** with the metadata or the settings of a picture open, renaming the picture makes that window show the picture. Windows should keep their view.
 - **Settings for windows that aren't files or folders,** such as the list of running programs, have no view that shows the layers.
-
 - **Blending in:** "by default we should blend in invisibly when possible, same applies with light vs dark mode". Order: app settings, portal, GTK settings, `kdeglobals`. Missing: GTK and KDE
   for light/dark and animations, a `reduced_animations` setting (`"system"`), fewer animations on Windows, desktop double-click time (fixed 400 ms), icon theme, accent color; fonts, cursor,
   scroll speed not looked at.
