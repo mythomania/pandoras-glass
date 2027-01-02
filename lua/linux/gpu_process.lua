@@ -1,14 +1,18 @@
 -- Starts and controls the process that uses the graphics card (gpu/gpu_process_start.lua), which draws all windows of the program. While
 -- there is none, because it isn't ready yet or the driver has crashed, the CPU draws, so nobody waits.
 local drivers = require("gpu.drivers")
+local gpu_image_sharing = require("linux.gpu_image_sharing")
 local gpu_list = require("gpu.gpu_list")
 local gpu_painter = require("draw.gpu_painter")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+--: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local libc = require("c.libc")
 local libraries = require("library_process.libraries")
 local linux_files = require("linux.files")
 local luajit_processes = require("linux.luajit_processes")
 local memories = require("bind.memory")
 local protocol = require("library_process.protocol")
+local shared_gpu_images = require("draw.shared_gpu_image")
 local socket_event_loops = require("linux.socket_event_loop")
 local triangle_pipeline = require("gpu.triangle_pipeline")
 
@@ -16,13 +20,12 @@ local triangle_pipeline = require("gpu.triangle_pipeline")
 --: CommandsCallback = Function({ Boolean }, {})
 -- A memory file with drawing commands. Reused after the process has read them.
 --: CommandFile = { fd = libc.Descriptor, size = Number }
---: SubmittedCommands = { callback = CommandsCallback, command_file = CommandFile }
--- The halves of a DRM format modifier (drm_fourcc.h).
---: FormatModifier = { modifier_hi = Number, modifier_lo = Number }
--- fd: A dma-buf, which the receiver has to close. offset, pitch: In bytes. max_width_px, max_height_px: The largest image with this
---   modifier.
---: ExportedImage = { fd = libc.Descriptor, offset = Number, pitch = Number, modifier = FormatModifier, max_width_px = Number, max_height_px = Number }
---: ExportCallback = Function({ Optional(ExportedImage) }, {})
+-- read_shared_images: With a reference to each, which is removed when the process has run the commands.
+--: SubmittedCommands = { callback = CommandsCallback, command_file = CommandFile, read_shared_images = List(shared_gpu_images.SharedGpuImage) }
+--: local ExportedImage = gpu_image_sharing.ExportedImage
+--: local FormatModifier = gpu_image_sharing.FormatModifier
+--: local ImageExportedCallback = gpu_image_sharing.ImageExportedCallback
+--: local ImageImportedCallback = gpu_image_sharing.ImageImportedCallback
 -- Creates drawing commands in place of draw.gpu_painter, in a GpuProcess that doesn't draw windows.
 --: CommandWriter = { finish = Method({}, { List(memories.Bytes) }) }
 -- get_shader_cache_path: Returns the folder for shaders that the driver has compiled, or nil to not store them.
@@ -45,7 +48,9 @@ local triangle_pipeline = require("gpu.triangle_pipeline")
 --:   on_unusable = Function({ String, Boolean }, {}),
 --:   create_command_writer = Optional(Function({ triangle_pipeline.Costs }, { CommandWriter })),
 --:   first_start_delay_ms = Optional(Number),
+--:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
 --: }
+--: extends(GpuProcessOptions, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
 --: is_data_type(GpuProcessOptions)
 --: extends(GpuProcessOptions, luajit_processes.LuajitProcessDependencies)
 
@@ -183,7 +188,14 @@ function GpuProcess:end_process(error_message, failure)
 	local options, connection, submitted_commands, export_callbacks = self.options, self.connection, self.submitted_commands, self.export_callbacks
 	if not connection then return end
 	connection:close()
-	self.connection, self.painter, self.command_writer, self.submitted_commands, self.export_callbacks, self.shared_nodes = nil, nil, nil, {}, {}, nil
+	local painter, import_callbacks = self.painter, self.import_callbacks
+	self.connection, self.painter, self.command_writer, self.submitted_commands, self.export_callbacks, self.import_callbacks, self.shared_nodes = nil, nil, nil, {}, {}, {}, nil
+	for _, image_id in pairs(self.imported_image_ids) do self:release_image_id(image_id) end
+	self.importable_format_modifiers, self.imported_image_ids = {}, {}
+	for _, shared_gpu_image in ipairs(painter and painter:take_read_shared_images() or {}) do shared_gpu_image:remove_reference() end
+	for _, submitted in ipairs(submitted_commands) do
+		for _, shared_gpu_image in ipairs(submitted.read_shared_images) do shared_gpu_image:remove_reference() end
+	end
 	for _, fd in ipairs(self.received_descriptors) do options.c.close(fd) end
 	self.received_descriptors = {}
 	options.socket_event_loop.schedule(self.on_timeout, nil)
@@ -196,6 +208,7 @@ function GpuProcess:end_process(error_message, failure)
 		if self.attempt_count >= MAX_ATTEMPTS then self:give_up("The GPU failed repeatedly") end
 	end
 	for _, callback in ipairs(export_callbacks) do callback(nil) end
+	for _, callback in ipairs(import_callbacks) do callback(false) end
 	for _, command_file in ipairs(self.unused_command_files) do options.c.close(command_file.fd) end
 	self.unused_command_files = {}
 	for _, submitted in ipairs(submitted_commands) do options.c.close(submitted.command_file.fd) end
@@ -249,6 +262,15 @@ local function read_shared_nodes(fields)
 	return nodes
 end
 
+local function read_format_modifiers(value)
+	--: is(value, Optional(Value))
+	--: returns(List(FormatModifier))
+	local format_modifiers = {} --: is(format_modifiers, List(FormatModifier))
+	local halves = type(value) == "table" and value.discriminator == "items" and value.items or {}
+	for index = 1, #halves, 2 do format_modifiers[#format_modifiers + 1] = { modifier_hi = read_number(halves[index]), modifier_lo = read_number(halves[index + 1]) } end
+	return format_modifiers
+end
+
 local function read_costs(fields)
 	--: is(fields, Map(String, Value))
 	--: returns(triangle_pipeline.Costs)
@@ -268,7 +290,8 @@ function GpuProcess:receive()
 	for _, message in ipairs(self.decode(received.data) or {}) do
 		local fields = read_message_fields(message)
 		if message.word == "ready" then
-			self.painter, self.shared_nodes, self.ready_at_ms = gpu_painter.new(self.options.memory), read_shared_nodes(fields), self.options.now_ms()
+			self.painter, self.shared_nodes, self.ready_at_ms = gpu_painter.new(self.options.memory, self.options.blend_premultiplied_pixels_source_over), read_shared_nodes(fields), self.options.now_ms()
+			self.importable_format_modifiers, self.ready_process_count = read_format_modifiers(fields.importable_format_modifiers), self.ready_process_count + 1
 			local create_command_writer = self.options.create_command_writer
 			self.command_writer = create_command_writer and create_command_writer(read_costs(fields))
 		elseif message.word == "exported" then
@@ -277,6 +300,14 @@ function GpuProcess:receive()
 				callback({ fd = fd, offset = read_number(fields.offset), pitch = read_number(fields.pitch), modifier = { modifier_hi = read_number(fields.high), modifier_lo = read_number(fields.low) },
 					max_width_px = read_number(fields.most_w), max_height_px = read_number(fields.most_h) })
 			end
+		elseif message.word == "not exported" then
+			local callback = table.remove(self.export_callbacks, 1)
+			self.options.log("graphics card: can't export an image: " .. message.name)
+			if callback then callback(nil) end
+		elseif message.word == "imported" or message.word == "not imported" then
+			local callback = table.remove(self.import_callbacks, 1)
+			if message.word == "not imported" then self.options.log("graphics card: can't import an image: " .. message.name) end
+			if callback then callback(message.word == "imported") end
 		elseif message.word == "cannot" then
 			return self:end_process(message.name, self.painter == nil and "start_failed" or "crashed")
 		elseif message.word == "done" then
@@ -285,6 +316,7 @@ function GpuProcess:receive()
 			if submitted then
 				self.has_drawn = true
 				self.unused_command_files[#self.unused_command_files + 1] = submitted.command_file
+				for _, shared_gpu_image in ipairs(submitted.read_shared_images) do shared_gpu_image:remove_reference() end
 				submitted.callback(true)
 			end
 		end
@@ -358,12 +390,12 @@ function GpuProcess:can_share_images(major, minor)
 end
 
 -- Creates an image that other programs can display. image_id: From allocate_image_id. Commands can use it immediately. modifiers: The ones
--- that the receiver supports. Calls back with nil if it fails, in which case the process is ended, and otherwise before the callbacks of
+-- that the receiver supports. Calls back with nil if it fails, in which case commands that use it fail, too, and otherwise before the callbacks of
 -- the commands that use the image.
 function GpuProcess:export_image(image_id, width_px, height_px, modifiers, callback)
 	--: is(image_id, Number); is(width_px, Number); is(height_px, Number)
 	--: is(modifiers, List(FormatModifier))
-	--: is(callback, ExportCallback)
+	--: is(callback, ImageExportedCallback)
 	--: returns()
 	if not self.painter then return callback(nil) end
 	local modifier_halves = {}
@@ -377,6 +409,54 @@ function GpuProcess:export_image(image_id, width_px, height_px, modifiers, callb
 	self.export_callbacks[#self.export_callbacks + 1] = callback
 	self:send_message("export", image_id, { { discriminator = "fields", fields = fields } }, nil)
 end
+
+-- Returns nil if there is no process now, or if it can't share images.
+function GpuProcess:find_running_process()
+	--: returns(Optional(gpu_image_sharing.RunningGpuProcess))
+	local nodes = self.shared_nodes
+	if not self.painter or not nodes then return nil end
+	return { gpu_process_run_number = self.ready_process_count, device_numbers = nodes }
+end
+
+-- Lets the painter paint from an image that another process exported on the same graphics card. Calls back with whether this has succeeded.
+-- Takes over the descriptor of the export.
+function GpuProcess:import_image(shared_gpu_image, exported_image, callback)
+	--: is(shared_gpu_image, shared_gpu_images.SharedGpuImage); is(exported_image, ExportedImage); is(callback, ImageImportedCallback)
+	--: returns()
+	local painter = self.painter
+	if not painter then
+		self.options.c.close(exported_image.fd)
+		return callback(false)
+	end
+	local image_id = self:allocate_image_id()
+	local fields = { w = shared_gpu_image.width, h = shared_gpu_image.height, offset = exported_image.offset, pitch = exported_image.pitch, high = exported_image.modifier.modifier_hi, low = exported_image.modifier.modifier_lo }
+	--: is(fields, Map(String, Value))
+	local finish_import = function(has_succeeded)
+		if has_succeeded then
+			painter:add_shared_image(shared_gpu_image, image_id)
+			self.imported_image_ids[shared_gpu_image] = image_id
+		else
+			self:release_image_id(image_id)
+		end
+		callback(has_succeeded)
+	end
+	--: is(finish_import, ImageImportedCallback)
+	self.import_callbacks[#self.import_callbacks + 1] = finish_import
+	self:send_message("import", image_id, { { discriminator = "fields", fields = fields } }, { exported_image.fd })
+	self.options.c.close(exported_image.fd)
+end
+
+function GpuProcess:release_imported_image(shared_gpu_image)
+	--: is(shared_gpu_image, shared_gpu_images.SharedGpuImage)
+	--: returns()
+	local painter, image_id = self.painter, self.imported_image_ids[shared_gpu_image]
+	if not painter or not image_id then return end
+	self.imported_image_ids[shared_gpu_image] = nil
+	painter:remove_shared_image(shared_gpu_image)
+	self:release_image(image_id)
+	self:release_image_id(image_id)
+end
+
 -- Frees the image, but not its ID.
 function GpuProcess:release_image(image_id)
 	--: is(image_id, Number)
@@ -444,7 +524,7 @@ function GpuProcess:submit_commands(target, callback)
 		chunk_offset = chunk_offset + chunk_size
 	end
 	self.submission_count = self.submission_count + 1
-	local submitted = { callback = callback, command_file = command_file }
+	local submitted = { callback = callback, command_file = command_file, read_shared_images = painter:take_read_shared_images() }
 	--: is(submitted, SubmittedCommands)
 	self.submitted_commands[#self.submitted_commands + 1] = submitted
 	options.socket_event_loop.schedule(self.on_timeout, options.now_ms() + COMMANDS_TIMEOUT_MS)
@@ -458,8 +538,33 @@ function GpuProcess:close()
 	--: returns()
 	self.is_closed = true
 	if not self.connection then return end
-	self.export_callbacks = {}
+	self.export_callbacks, self.import_callbacks = {}, {}
 	self:end_process("", "none")
+end
+
+-- get_gpu_process: Returns nil before it's created. allocate_exported_image_id: Returns an ID that no commands of the current process use yet.
+function M.create_gpu_image_exporter(get_gpu_process, allocate_exported_image_id)
+	--: is(get_gpu_process, Function({}, { Optional(GpuProcess) })); is(allocate_exported_image_id, Function({}, { Number }))
+	--: returns(gpu_image_sharing.GpuImageExporter)
+	return { find_running_process = function()
+		local gpu_process = get_gpu_process()
+		return gpu_process and gpu_process:find_running_process() or nil
+	end, allocate_exported_image_id = allocate_exported_image_id, export_image = function(image_id, width_px, height_px, modifiers, on_exported)
+		local gpu_process = get_gpu_process()
+		if not gpu_process then return on_exported(nil) end
+		gpu_process:export_image(image_id, width_px, height_px, modifiers, on_exported)
+	end, release_exported_image = function(image_id)
+		local gpu_process = get_gpu_process()
+		if gpu_process then gpu_process:release_image(image_id) end
+	end }
+end
+
+function M.create_gpu_image_importer(get_gpu_process)
+	--: is(get_gpu_process, Function({}, { GpuProcess }))
+	--: returns(gpu_image_sharing.GpuImageImporter)
+	return { find_running_process = function() return get_gpu_process():find_running_process() end, list_importable_format_modifiers = function() return get_gpu_process().importable_format_modifiers end,
+		import_image = function(shared_gpu_image, exported_image, on_imported) get_gpu_process():import_image(shared_gpu_image, exported_image, on_imported) end,
+		release_imported_image = function(shared_gpu_image) get_gpu_process():release_imported_image(shared_gpu_image) end }
 end
 
 function M.create_gpu_process(options)
@@ -473,13 +578,15 @@ function M.create_gpu_process(options)
 	end, getenv = options.getenv, architecture = options.architecture })
 	local started_processes = luajit_processes.create_luajit_processes({ c = options.c, memory = options.memory, architecture = options.architecture, root = options.root, socket_event_loop = options.socket_event_loop, now_ms = options.now_ms })
 	-- driver_errors: Why the drivers before driver_index can't be used. gpu: The one that selected_gpu means. nil for "software".
-	-- received_descriptors: Not yet assigned to an export. export_callbacks, submitted_commands: In the order of the requests.
+	-- received_descriptors: Not yet assigned to an export. export_callbacks, import_callbacks, submitted_commands: In the order of the requests.
+	-- importable_format_modifiers: Of the images that the process can import. ready_process_count: How many processes have been ready so far.
 	local self = setmetatable({ options = options, driver_finder = driver_finder, started_processes = started_processes, driver_paths = {}, driver_errors = {}, driver_index = 1, selected_gpu = "none", gpu = nil, is_compositor_gpu_set = false, compositor_major = nil, compositor_minor = nil,
 		first_start_delay_ms = options.first_start_delay_ms, is_first_start_scheduled = false, has_drawn = false, ready_at_ms = 0, process_id = 0, connection = nil, decode = protocol.reader(), painter = nil, command_writer = nil, shared_nodes = nil, received_descriptors = {}, export_callbacks = {}, submitted_commands = {},
-		unused_command_files = {}, used_image_ids = {}, submission_count = 0, attempt_count = 0, restart_at_ms = 0, is_closed = false, on_readable = function() end, on_timeout = function() end }, GpuProcess)
+		unused_command_files = {}, import_callbacks = {}, importable_format_modifiers = {}, imported_image_ids = {}, ready_process_count = 0, used_image_ids = {}, submission_count = 0, attempt_count = 0, restart_at_ms = 0, is_closed = false, on_readable = function() end, on_timeout = function() end }, GpuProcess)
 	--: is(self.gpu, Optional(gpu_list.Card)); is(self.compositor_major, Optional(Number)); is(self.compositor_minor, Optional(Number))
 	--: is(self.connection, Optional(socket_event_loops.Socket)); is(self.painter, Optional(gpu_painter.GpuPainter)); is(self.command_writer, Optional(CommandWriter))
-	--: is(self.shared_nodes, Optional(List(List(Number)))); is(self.received_descriptors, List(libc.Descriptor)); is(self.export_callbacks, List(ExportCallback))
+	--: is(self.shared_nodes, Optional(List(List(Number)))); is(self.received_descriptors, List(libc.Descriptor)); is(self.export_callbacks, List(ImageExportedCallback))
+	--: is(self.import_callbacks, List(ImageImportedCallback)); is(self.importable_format_modifiers, List(FormatModifier)); is(self.imported_image_ids, Map(shared_gpu_images.SharedGpuImage, Number))
 	--: is(self.submitted_commands, List(SubmittedCommands)); is(self.unused_command_files, List(CommandFile)); is(self.used_image_ids, Set(Number)); is(self.driver_paths, List(String)); is(self.driver_errors, List(String))
 	--: is(self.on_readable, Function({}, {})); is(self.on_timeout, Function({}, {}))
 	self.on_readable = function() self:receive() end

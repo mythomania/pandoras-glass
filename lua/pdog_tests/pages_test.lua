@@ -174,4 +174,18 @@ function tests.addresses_within_addresses()
 	eq(addresses.parse_url("http://user:pass@a/").host, "a")
 end
 
+function tests.relative_urls_between_addresses()
+	for _, case in ipairs({
+		{ "http://a/b/c", "http://a/b/d", "d" }, { "http://a/b/c", "http://a/b/c", "c" }, { "http://a/b/c", "http://a/b/", "./" }, { "http://a/b/c", "http://a/", "../" }, { "http://a/b/c", "http://a/b", "../b" }, { "http://a/", "http://a/b/c", "b/c" },
+		{ "http://a/b/c/d", "http://a/b/e/f", "../e/f" }, { "http://a/b/", "http://a/bc/d", "../bc/d" }, { "http://a/b/c", "http://a/b/d?x#y", "d?x#y" }, { "http://a/b/c", "http://a/b/c#y", "#y" }, { "http://a/b/c?q", "http://a/b/c#y", "c#y" }, { "http://a/b/c?q#z", "http://a/b/c?q#y", "#y" },
+		{ "http://a/b/c", "http://a/b/x:y", "./x:y" }, { "http://a/b/c", "http://a/b//d", ".//d" }, { "http://a/b//c", "http://a/b/d", "../d" }, { "http://a/b", "https://a/b", "https://a/b" }, { "http://a/b", "http://a:81/b", "http://a:81/b" },
+		{ "http://a/b", "mailto:x@y", "mailto:x@y" }, { "mailto:x@y", "mailto:z@y", "mailto:z@y" }, { "file:///a/b", "file:///a/c%20d", "c%20d" },
+	}) do
+		local base, target = addresses.parse_url(case[1]), addresses.parse_url(case[2])
+		local relative_url = addresses.create_relative_url(base, target)
+		eq(relative_url, case[3], case[1] .. " to " .. case[2])
+		eq(addresses.serialize_url(addresses.resolve_reference(base, relative_url)), case[2], "it leads back to " .. case[2])
+	end
+end
+
 return tests

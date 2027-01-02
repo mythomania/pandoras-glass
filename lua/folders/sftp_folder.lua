@@ -12,6 +12,7 @@
 --   A new file that appears between reading and setting the executable permission. Its permission is set.
 -- To rename without overwriting, OpenSSH creates a hard link with the new name before it removes the old one. For folders it only checks
 -- beforehand.
+local folder_error_messages = require("folders.error_messages")
 local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
@@ -211,6 +212,10 @@ return function(options)
 		if error_message then
 			local error_result = results.failed(error_message)
 			event_loop.schedule(function() on_error(error_result) end, event_loop.now_ms())
+			return { cancel = function() end }
+		end
+		if file_type_from_attributes(expected_attributes) == DIRECTORY_TYPE and new_path:sub(1, #path + 1) == path .. "/" then
+			event_loop.schedule(function() on_error(results.failed(folder_error_messages.FOLDER_MOVED_INTO_ITSELF)) end, event_loop.now_ms())
 			return { cancel = function() end }
 		end
 		local operation_sequence = results.create_operation_sequence()

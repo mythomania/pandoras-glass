@@ -245,8 +245,8 @@ local function new_node(tree_state, parent, key, element)
 	-- Scrolling creates thousands of nodes, and a table with more than 32 fields needs twice as much memory.
 	local node = setmetatable({ tree_state = tree_state, parent = parent, key = key, path = path, name = name, element = element, children = create_empty_node_list(),
 		x = 0, y = 0, width = 0, height = 0, measured_for_width = -1, measured_for_height = -1, is_size_valid = false, min_content_width = -1, max_content_width = -1, text_layout = nil, display_list = nil,
-		change_reader = nil, view_state = nil, text_view_state = nil, drawn_position = nil, picture = nil, clipped_drawings = nil, fill_number = 0, focus_path_before_overlay = nil, drawn_x = -huge, drawn_y = 0, visible_box = nil }, Node)
-	--: is(node.visible_box, Optional(controls.Box))
+		change_reader = nil, view_state = nil, text_view_state = nil, drawn_position = nil, picture = nil, clipped_drawings = nil, fill_number = 0, focus_path_before_overlay = nil, drawn_x = -huge, drawn_y = 0, visible_box = nil, visible_box_scale = nil }, Node)
+	--: is(node.visible_box, Optional(controls.Box)); is(node.visible_box_scale, Optional(Number))
 	local older_node = tree_state.nodes_by_path[path]
 	-- Usually, the old node is removed right after this. update() checks that.
 	if older_node then tree_state.nodes_with_same_path[#tree_state.nodes_with_same_path + 1] = { older_node = older_node, newer_node = node } end
@@ -2372,8 +2372,8 @@ local function collect_drawings(tree_state, drawing_pass, node, owner, x, y, x0,
 			local left, top = max(0, x0 / scale - x), max(0, y0 / scale - y)
 			local previous_visible_box = node.visible_box
 			visible_box = { x = left, y = top, width = max(0, min(node.width, x1 / scale - x) - left), height = max(0, min(node.height, y1 / scale - y) - top) }
-			if not previous_visible_box or previous_visible_box.x ~= visible_box.x or previous_visible_box.y ~= visible_box.y or previous_visible_box.width ~= visible_box.width or previous_visible_box.height ~= visible_box.height then node.display_list = nil end
-			node.visible_box = visible_box
+			if not previous_visible_box or previous_visible_box.x ~= visible_box.x or previous_visible_box.y ~= visible_box.y or previous_visible_box.width ~= visible_box.width or previous_visible_box.height ~= visible_box.height or node.visible_box_scale ~= scale then node.display_list = nil end
+			node.visible_box, node.visible_box_scale = visible_box, scale
 		end
 		local display_list = node.display_list
 		local fresh = not display_list

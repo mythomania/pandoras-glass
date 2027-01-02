@@ -45,7 +45,7 @@ ListBox.__index = ListBox
 function M.new(options)
 	--: is(options, ListBoxOptions)
 	--: returns(ListBox)
-	return setmetatable({ list_options = options, type_ahead = type_ahead.new(), is_focus_requested = false, keys_selected_before_frame = {} }, ListBox)
+	return setmetatable({ list_options = options, type_ahead = type_ahead.new(), is_focus_requested = false, does_list_have_focus = false, keys_selected_before_frame = {} }, ListBox)
 end
 
 local function get_current_active_key(self)
@@ -101,6 +101,13 @@ function ListBox:request_focus()
 	--: returns()
 	self.is_focus_requested = true
 	self.list_options.list_selection.changes:record_change("active")
+end
+
+-- For a view that shows something else instead of the list, such as that there are no items. If the list had the focus, it gets it again
+-- once it's shown again. Elements that are removed aren't told that they lose the focus.
+function ListBox:restore_list_focus_when_list_reappears()
+	--: returns()
+	if self.does_list_have_focus then self.is_focus_requested, self.does_list_have_focus = true, false end
 end
 
 -- Returns the selected items that are currently in the list, in its order.
@@ -169,6 +176,7 @@ function ListBox:get_list_control()
 		-- Only if the focus was moved with the keyboard. A press on an item already determines the start, and the list must not scroll
 		-- under the pointer.
 		on_focus_change = function(focus_change)
+			self.does_list_have_focus = focus_change.is_focused
 			if focus_change.is_focused then self.is_focus_requested = false end
 			if not focus_change.is_focused or not focus_change.is_by_keyboard or choice.active_key then return end
 			options.source_queries.list_existing_keys(list_individually_selected_keys(self), function(keys)

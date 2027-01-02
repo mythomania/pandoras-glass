@@ -31,8 +31,9 @@ Operation.subscribe_to_progress = {} --: is_interface_field(Operation.subscribe_
 -- content: User-written text that identifies it. It must not be repeated in lost_item_description or reason, so that logs can omit it.
 -- changes_missing_since_unix_seconds: Only changes since then can be missing.
 -- recognized_cause: For losses that callers react to. "unlisted folder": A folder couldn't be listed; identifying_content is its path.
---   "unsearched contents": Files were only searched by name. nil for all others.
---: DataLoss = { recognized_cause = Optional(OneOf("unlisted folder", "unsearched contents")), lost_item_description = String, identifying_content = Optional(Content(String)), reason = String, changes_missing_since_unix_seconds = Optional(Number) }
+--   "unsearched contents": Files were only searched by name. "uncopied file": A file wasn't copied; identifying_content is its path. nil for
+--   all others.
+--: DataLoss = { recognized_cause = Optional(OneOf("unlisted folder", "unsearched contents", "uncopied file")), lost_item_description = String, identifying_content = Optional(Content(String)), reason = String, changes_missing_since_unix_seconds = Optional(Number) }
 --: function WithDataLosses(T) return { value = T, data_losses = List(DataLoss) } end
 -- The functions from Content to Key mark types in annotations. The type checker treats each as its argument.
 -- lua/web/codecs_from_annotations reads them, but not those on functions, whose effects it takes from InterfaceFunctionEffects.

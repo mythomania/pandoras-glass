@@ -37,9 +37,15 @@ local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
+local json_codec_types = require("web.json_codec_types")
 
---: Options = { tools = zips.ZipFormatDependencies, open_database = Optional(Function({ String }, { sqlite.DatabaseClient })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
+--: Options = { tools = zips.ZipFormatDependencies, open_database = Optional(Function({ String }, { sqlite.DatabaseClient })), create_database_copy_with_edits = Optional(CreateDatabaseCopyWithEdits), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
 --: is_data_type(Options)
+-- create_database_copy_with_edits(database_path, table_edits, on_copy_read): the bytes of a database file with what the database
+-- holds now and these changes. The file itself isn't changed.
+--: CreateDatabaseCopyWithEdits = Function({ String, List(tables.TableChanges), results.ResultCallback(String) }, {})
+--: DatabaseCopyWithEditsDependency = { create_database_copy_with_edits = Optional(CreateDatabaseCopyWithEdits) }
+--: is_data_type(DatabaseCopyWithEditsDependency); extends(Options, DatabaseCopyWithEditsDependency)
 --: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.GridView, choosers = Function({}, { List(choosers.Chooser) }) }
 -- How the user wants a table to be read, where the file doesn't specify it. reads: "number" or "text", by column id
 --: Choice = { has_names = Optional(Boolean), reads = Map(String, String) }
@@ -167,8 +173,9 @@ local function choices_to(choices)
 	return { discriminator = "object", fields = out }
 end
 
-return function(o)
-	--: is(o, Options)
+return function(data_loss_json_codec, file_byte_range_codec, o)
+	--: is(data_loss_json_codec, json_codec_types.DataLossJsonCodec)
+	--: is(file_byte_range_codec, json_codec_types.FileByteRangeCodec); is(o, Options)
 	local tools = o.tools
 
 	-- at(): the current address of the file. nil: this kind isn't supported here
@@ -200,7 +207,7 @@ return function(o)
 			--: returns(String)
 			return of.at
 		end
-		local file = file_at.new({ reach = of.reach, types = of.types, shows = "files.file.File", at = at })
+		local file = file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = of.reach, types = of.types, shows = "files.file.File", at = at })
 		local look = file.look
 		if kind == "csv" then
 			local id = text_files.recognized(begins, o.coloring.language, way.BEGINS)
@@ -242,7 +249,7 @@ return function(o)
 		around.begins(function(begins)
 			local kind = begins.discriminator == "done" and kind_of(around.resource.name, begins.value, o.coloring.language) or nil
 			if not kind then return told(nil) end
-			local file = file_at.new({ reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
+			local file = file_at.new(data_loss_json_codec, file_byte_range_codec, { reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
 			local own = fields_in(around.saved_state)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
 			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.discriminator == "done" and begins.value or "" })
@@ -630,6 +637,11 @@ return function(o)
 					return
 				end
 				local caught = nil --: is(caught, Optional(String))
+				if kind == "sqlite" then
+					local create_copy, database_path = o.create_database_copy_with_edits, o.path_of(around.get_address())
+					if not create_copy or not database_path then return told_content(results.failed("databases can't be copied with unsaved changes here")) end
+					return create_copy(database_path, coming, told_content)
+				end
 				local copy = tables_of(kind, around.resource.name, function(hear)
 					return look(function(found)
 						if found.discriminator ~= "done" then return hear(found) end
@@ -642,7 +654,7 @@ return function(o)
 					end)
 				end, around.get_address)
 				local change = copy and copy.change
-				if not change then return end
+				if not change then return told_content(results.failed("this file is read-only")) end
 				change(coming, function(result)
 					local bytes = caught
 					if result.discriminator ~= "done" then return told_content(result) end
@@ -1053,6 +1065,24 @@ return function(o)
 					local own_text = text
 					if is_text and own_text then return own_text.unsaved() end
 					return count() > 0 or drafts.text() ~= nil
+				end, given = function()
+					local own_text = text
+					if is_text and own_text then return own_text.tell_unsaved_text_content() end
+					each(function(one) one.shown:finish_cell_edit() end)
+					local draft_text = drafts.text()
+					if count() == 0 and not draft_text then return nil end
+					local edits_by_table = {} --: is(edits_by_table, Map(String, json.Json))
+					each(function(one) if one.changed:count() > 0 then edits_by_table[one.name] = one.changed:serialize_state() end end)
+					local unsaved_content = { discriminator = "object", fields = { text = draft_text and text_files.digest(draft_text) or "", edits = { discriminator = "object", fields = edits_by_table } } } --: is(unsaved_content, json.Json)
+					local media_type = kind == "sqlite" and "application/vnd.sqlite3" or kind == "xlsx" and "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" or "text/csv"
+					local told = { name = around.resource.name, type = media_type, unsaved_content_identifier = "table " .. json.serialize_surrogateescape(unsaved_content), write = function(give)
+						content(function(made)
+							if made.discriminator == "done" then return give(kind == "csv" and encoding.bytes(made.value) or made.value) end
+							wrong("Can't copy the unsaved changes: " .. results.error_message_from_result(made))
+							give(nil)
+						end)
+					end } --: is(told, way.Given)
+					return told
 				end, get_status_message = function()
 					noted:record_read("unsaved")
 					noted:record_read("page")

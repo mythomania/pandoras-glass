@@ -13,6 +13,7 @@
 --     ("If").
 --   Where a server can't rename folders: content that is added between checking and removing. It's removed too.
 local dav = require("services.dav")
+local folder_error_messages = require("folders.error_messages")
 local files = require("files.file")
 local folders = require("folders.folder")
 local hash = require("web.hash")
@@ -169,6 +170,10 @@ return function(options)
 		if error_message then
 			local error_result = results.failed(error_message)
 			event_loop.schedule(function() on_error(error_result) end, event_loop.now_ms())
+			return { cancel = function() end }
+		end
+		if expected_item.is_folder and new_path:sub(1, #path) == path then
+			event_loop.schedule(function() on_error(results.failed(folder_error_messages.FOLDER_MOVED_INTO_ITSELF)) end, event_loop.now_ms())
 			return { cancel = function() end }
 		end
 		local operation_sequence = results.create_operation_sequence()

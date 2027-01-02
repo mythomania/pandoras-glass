@@ -70,7 +70,7 @@ function M.new(o)
 			told(results.success(file_of(result.value, path)))
 		end
 		local given = { is_same_as = function(other) return file.is_same_as(own_files[other] or other) end, size_bytes = file.size_bytes, changed_at_unix_seconds = file.changed_at_unix_seconds, version = file.version,
-			is_program = file.is_program, unpacked_bytes_before_start = file.unpacked_bytes_before_start, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties } --: is(given, files.File)
+			is_program = file.is_program, unpacked_bytes_before_start = file.unpacked_bytes_before_start, data_losses_on_change = file.data_losses_on_change, read = file.read, read_part = file.read_part, list_properties = file.list_properties, list_conversion_data_losses = file.list_conversion_data_losses } --: is(given, files.File)
 		if change and replace then
 			local keep = change.keep
 			given.replace = function(content, told)
@@ -326,7 +326,6 @@ function M.new(o)
 			if found.discriminator ~= "done" then return told(found) end
 			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.EntryDestination)
 			if one.discriminator ~= "folder" and one.discriminator ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
-			if one.discriminator == "folder" and (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
 			local running = change.copy(one, place, function(result)
 				if result.discriminator ~= "done" then return told(result) end
 				local copied = { losses = result.value.data_losses } --: is(copied, remote_files.Copied)

@@ -217,6 +217,7 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 - **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
 - The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
 - **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
+- Undo defects seen in the app: undoing a copy to an SFTP server leaves the copied file there; after pdog restarts, undoing something done before the restart fails.
 - Undo goes to an earlier value everywhere, as settled.md says. Some code still has each change know its own way back (`take_back`). The log is planned in [program.md](program.md), "Planned: the log". An ending program or a mounted drive has no Undo.
 
 ## The UI is Lua that can be changed on the screen
@@ -344,6 +345,10 @@ Still being discussed ("we're not done"), nothing built.
   their purpose (`content_tags` or similar); others' tags stay under a plain name.
 - "Unsorted notes" and "Not written yet" are saved views. **Every way of looking at notes** ("we need to support everything"): link graph, folder tree, canvas, daily notes.
 - A vault is a saved view ("'saved views'..."); what must be truly separate goes in another instance.
+- **Serving folders** ("static http server when btw"; the least it has to do: the user's ~/git/lua/cli/http_static.lua, and "copyparty as other floor", https://github.com/9001/copyparty). One feature: a
+  folder from any storage, what each visitor may do with it, and the protocols it's served over. What a visitor may do is the object that the server is handed (read, only known addresses, only upload,
+  change), not a check in the server. First: everyone may read, over HTTP, at an origin of its own, because scripts in the served pages must not act as pdog's page.
+  Later, from copyparty: accounts, links that expire, uploads that resume, folders as ZIP, WebDAV, SFTP and FTP, finding it in the local network, HTTPS of its own. Screens wait for the UI design.
 - **Permissions belong to the place** ("if it's in x it has x permissions in x"), never combined; the owner sees where else a thing is and who can change it there, and the effect of putting it
   somewhere. In several places it's the same thing, or forked (separate, or following until changed). Drag keys ("ok possibly"): none moves, Alt shares, Ctrl copies, Ctrl+Alt copies and
   follows. The store must give access to a group without linked titles outside it.
@@ -361,10 +366,10 @@ Still being discussed ("we're not done"), nothing built.
 
 - **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
 - **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
-- **Open immediately** ("the take a screenshot action is way too slow"; today a PNG is encoded in Lua first, blocking). Show captured pixels from shared memory (also combine screens there);
-  another process stores the unsaved screenshot as QOI (raw 33 MB at 4K is "too big"). PNG only when saved, pasted or dragged out ("shouldnt we encode only at the end", "png is too slow"),
-  with a faster encoder (row differences, previous-pixel matches, one Huffman table). Standard QOI ("idk if it's worth violating spec"). Measured, one core, 4K: app window PNG 0.91 s, fast
-  PNG 0.35 s, QOI 0.06 s; photo 4.66, 1.42, 0.15 s.
+- **Open immediately** ("the take a screenshot action is way too slow"): the window shows the screenshot before it's encoded ([capture.md](capture.md)). The rest of the time goes
+  into creating the draft file, opening the window and starting the image decoder.
+- **Copies with unsaved changes** ([program.md](program.md)): left: a file picked again in the clipboard history's own window is copied without them, and so is a file that is copied
+  in a web page.
 - Capture and portal work still open is in [capture.md](capture.md).
 
 ## Windows and desktop
@@ -397,8 +402,7 @@ Still being discussed ("we're not done"), nothing built.
   the whole screen covered while moving, turning and zooming; interactive shaders; pausing what nobody can see.
 - **Interactive shaders are "user code"**: the shader and what dragging, the wheel and time do to its inputs. A draggable panorama is an example that people can write themselves, as in the user's Quickshell
   setup (`widget/PanoramaViewer.qml`, `shader/hdri.frag`), not a viewer built into pdog. Needs a shader compiler, and a shader that never ends must not freeze the desktop (trial on `image-fields`).
-- **3D models:** "light sources & stuff for 3d models and background colors" and "manip at full res". Today one directional and one ambient light, and fewer pixels while the view moves if a frame takes too
-  long. The file's own lights aren't drawn ([models.md](models.md)).
+- **3D models:** "light sources & stuff for 3d models and background colors". Today one directional and one ambient light. The file's own lights aren't drawn ([models.md](models.md)).
 - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
   a password.
 - **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key
@@ -428,6 +432,9 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
   - rescribe: PowerPoint, then RTF, LaTeX and others, with its sample files. unshape: color adjustments, removing objects, simplifying lines. normalize: finding duplicated code, syntax queries. tiltshift: a view
     for unknown files. interface: one id for a thing known to several services, picture operations whose loops always end. scribble: editing code as a structure. crescent (`master`): editing together, formulas.
     step-experiments: the grammar of names, stopping jobs. composer: ways to check the type checker. fractal and server-less: command line and MCP server from function descriptions.
+- **Declared state** ([declared_state.md](declared_state.md)): the engine and configuration files are built, but nothing uses them yet. Missing: screens, creating the engine at startup, package
+  managers and NixOS as targets, finding out which programs overwrite their file and whether they are running. Not tried with running programs. On file systems that can't exchange two names in one
+  step, such as NFS, what another program writes right before the file is replaced is lost: the preview has to say so, as settled.md requires.
 - **Managing a whole computer:** "why cant we edit and manage every os' settings/packages"; "if we dont do it who will". ~/git/rhizone/run-game is "super niche so fine to not move up".
 - **Other people's computers:** "it stuff like managing installs on other people's computers (and recovery/robustness against bad upgrades)", family and companies. A bad upgrade rolls back by
   itself unless the new version proves itself in time. Open: data already converted.
@@ -508,7 +515,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
   "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
   objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
   `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
-  links to things, navigation from a list, page descriptions, writing a folder, joined doc comments. The home page text is undecided.
+  links to things, joined doc comments. A website is a program that combines functions of the library ([converting.md](converting.md), "Converting many files into a folder"); one for `docs` was tried outside the repository. The home page text is undecided.
 - **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
   "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do
   i browse my folder history", "how do i undo/manage deleted files and other actions without losing track of all of them in trash", "how do i undo a saved edited image".
@@ -520,7 +527,14 @@ client?": what is open is kept on the computer and can be listed and brought bac
   random programs. Unboxed 64-bit integers in tables and out of traces.
 - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit" (later than the December 29 plan of compiler vectors), "for all vector ops obviously we'd need vanilla as
   fallback": describe each operation once, generate plain Lua and vector versions with equal results, choose at startup. For image encoding, resizing, checksums, and drawing on the CPU (soft
-  picture at 1080p: 4.9 ms now, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+  picture at 1080p: 4.9 ms in Lua without vectors, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+  `lua/vector_operations/` has the first part: operations on rows of 32-bit pixels, with SSE2 on x86-64, used for drawing pictures with transparent parts on the processor. Not built:
+  other drawing on the processor (groups with opacity, coverage of one color, filters, distortion), operations with several inputs per pixel or other element types, AVX2, NEON, and a
+  compiler in worker and sandboxed processes.
+- **pdog doesn't run where the system refuses executable memory to the whole process** (Linux: `PR_SET_MDWE`), seen in January 2027, also before vector operations existed. With
+  the compiler of LuaJIT on, LuaJIT ends the process ("runtime code generation failed, restricted kernel?"). Started with `-joff`, which the processes that pdog starts don't get,
+  the process for disk access ends, and pdog crashes with a core dump before it shows the picture that it was started with. Vector operations themselves use plain Lua when
+  they're refused memory.
 - Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
 - Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
 - **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).

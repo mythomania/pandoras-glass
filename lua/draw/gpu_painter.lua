@@ -19,9 +19,11 @@ local glyph_rasterizers = require("text.glyph_rasterizer")
 local painters = require("draw.painter")
 local paints = require("draw.paint")
 local pixel_images = require("draw.pixel_image")
+local shared_gpu_images = require("draw.shared_gpu_image")
 local video_frame_planes = require("draw.video_frame_planes")
 local movable_groups = require("draw.movable_group")
 local raster = require("draw.raster")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
 local changed_pixels = require("draw.changed_pixels")
 local resampled_images = require("draw.resampled_image")
 local resampling = require("draw.resampling")
@@ -55,7 +57,9 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 -- The recorded part of a movable group.
 -- x0, y0, x1, y1: the part, in the coordinates of the group.
 -- layer_image_ids: images for the groups in it.
--- change_counts_by_movable, versions_by_change_tracker: of the movables and image pyramids in it, when it was recorded.
+-- change_counts_by_movable, versions_by_change_tracker: of the movables, image pyramids and externally rendered images in it, when it
+--   was recorded.
+-- shared_images: those that its items read.
 -- has_approximations: some images in it are drawn with a faster scaling than requested.
 -- is_moving: the group was moving when the scene was last drawn.
 -- epoch: that of the GpuPainter when it was recorded.
@@ -63,7 +67,7 @@ local floor, ceil, min, max, huge = math.floor, math.ceil, math.min, math.max, m
 --:   pieces = List(ScenePiece), content_identity = painters.ContentIdentity, placement = painters.ContentPlacement,
 --:   x0 = Number, y0 = Number, x1 = Number, y1 = Number, layer_image_ids = List(Number),
 --:   change_counts_by_movable = Map(movable_groups.MovableTransform, Number), versions_by_change_tracker = Map(change_tracking.ChangeLog, Number),
---:   has_approximations = Boolean, is_moving = Boolean, epoch = Number, last_used_order = Number,
+--:   has_approximations = Boolean, is_moving = Boolean, epoch = Number, last_used_order = Number, shared_images = List(shared_gpu_images.SharedGpuImage),
 --: }
 -- A group that stopped moving, and is being recorded for its final position, in bands of SCENE_BAND_ROWS rows. Until all of them are
 -- finished, the scene from the movement is shown.
@@ -143,8 +147,8 @@ GpuPainter.__index = GpuPainter
 local RenderTarget = {}
 RenderTarget.__index = RenderTarget
 
-function M.new(memory)
-	--: is(memory, memories.Memory)
+function M.new(memory, blend_premultiplied_pixels_source_over)
+	--: is(memory, memories.Memory); is(blend_premultiplied_pixels_source_over, vector_operation_interface.PixelRowOperationFunction)
 	--: returns(GpuPainter)
 	local mask_placements, image_placements, standalone_images, color_table_offsets, weight_offsets = weak_map(), weak_map(), {}, weak_map(), weak_map()
 	--: is(weight_offsets, Map(resampling.Taps, Number))
@@ -162,6 +166,8 @@ function M.new(memory)
 	local upload_offset_indexes = {} --: is(upload_offset_indexes, List(Number))
 	local video_frame_uploads = {} --: is(video_frame_uploads, List(VideoFrameUpload))
 	local converted_video_frames = weak_map() --: is(converted_video_frames, Map(Pixels, Map(Number, ConvertedVideoFrame)))
+	local identity_image_by_shared_image = weak_map() --: is(identity_image_by_shared_image, Map(shared_gpu_images.SharedGpuImage, PixelImage))
+	-- identity_image_by_shared_image: images whose pixels only identify the shared image, as in ConvertedVideoFrame.
 	-- records, items: where they are currently written, which can be a scene. words: what is sent with this order.
 	-- pixel_uploads: sent after the words. uploaded_pixel_count: how many they are in total.
 	-- upload_offset_indexes: the indexes in setup_steps of positions that are relative to the end of the words.
@@ -169,9 +175,48 @@ function M.new(memory)
 	-- next_video_frame: likely drawn next, with next_frame_width and next_frame_height pixels.
 	-- height_by_image_id, is_completely_drawn_by_image_id: only for images that callers created.
 	-- epoch: incremented when something is released that scenes can refer to.
-	return setmetatable({ memory = memory, scenes_by_movable = scenes_by_movable, pending_scene_by_movable = pending_scene_by_movable, epoch = 0, float_words = memory.Floats(#gpu_interface.reals), bit_words = memory.UInt32s(#gpu_interface.reals), paint_renderer = paints.new(memory), mask_placements = mask_placements, image_placements = image_placements, pages_by_kind = pages_by_kind, standalone_images = standalone_images, color_table_offsets = color_table_offsets, weight_offsets = weight_offsets,
+	return setmetatable({ memory = memory, blend_premultiplied_pixels_source_over = blend_premultiplied_pixels_source_over, scenes_by_movable = scenes_by_movable, pending_scene_by_movable = pending_scene_by_movable, epoch = 0, float_words = memory.Floats(#gpu_interface.reals), bit_words = memory.UInt32s(#gpu_interface.reals), paint_renderer = paints.new(memory), mask_placements = mask_placements, image_placements = image_placements, pages_by_kind = pages_by_kind, standalone_images = standalone_images, color_table_offsets = color_table_offsets, weight_offsets = weight_offsets,
 		words = words, records = words, items = create_word_buffer(memory, INITIAL_ITEM_WORD_COUNT), reusable_buffers = { words = create_word_buffer(memory, INITIAL_WORD_COUNT), items = create_word_buffer(memory, INITIAL_ITEM_WORD_COUNT) }, setup_steps = {}, drawing_steps = {}, uploaded_change_counts = uploaded_change_counts, pixel_uploads = pixel_uploads, uploaded_pixel_count = 0, upload_offset_indexes = upload_offset_indexes, video_frame_uploads = video_frame_uploads, converted_video_frames = converted_video_frames, next_id = M.FIRST_INTERNAL_IMAGE_ID, order_number = 1, coverage_factory = nil,
-		unfinished_targets = {}, released_image_ids = {}, coverage_factory_width = 0, height_by_image_id = {}, is_completely_drawn_by_image_id = {}, next_video_frame = nil, next_frame_width = 0, next_frame_height = 0 }, GpuPainter)
+		unfinished_targets = {}, released_image_ids = {}, coverage_factory_width = 0, height_by_image_id = {}, is_completely_drawn_by_image_id = {}, next_video_frame = nil, next_frame_width = 0, next_frame_height = 0,
+		identity_image_by_shared_image = identity_image_by_shared_image, read_shared_images = {} }, GpuPainter)
+end
+
+-- Lets the painter paint frames that are in this image. image_id: what commands call it. It was created by the caller, and has an id below
+-- FIRST_INTERNAL_IMAGE_ID.
+function GpuPainter:add_shared_image(shared_gpu_image, image_id)
+	--: is(shared_gpu_image, shared_gpu_images.SharedGpuImage); is(image_id, Number)
+	--: returns()
+	local width, height, identity_pixels = shared_gpu_image.width, shared_gpu_image.height, self.memory.UInt32s(1)
+	local page = { id = image_id, width = width, height = height, shelves = {}, bottom = height } --: is(page, AtlasPage)
+	self.image_placements[identity_pixels], self.uploaded_change_counts[identity_pixels] = { page = page, x = 0, y = 0, width = width, height = height }, 0
+	local identity_image = { pixels = identity_pixels, width = width, height = height } --: is(identity_image, PixelImage)
+	self.identity_image_by_shared_image[shared_gpu_image] = identity_image
+end
+
+-- Call this before the image is released. A cached scene that still contains it has to be outdated by then.
+function GpuPainter:remove_shared_image(shared_gpu_image)
+	--: is(shared_gpu_image, shared_gpu_images.SharedGpuImage)
+	--: returns()
+	self.identity_image_by_shared_image[shared_gpu_image] = nil
+end
+
+-- The commands that are being recorded read the image. Keeps a reference to it until whoever called take_read_shared_images removes it.
+function GpuPainter:mark_shared_image_read(shared_gpu_image)
+	--: is(shared_gpu_image, shared_gpu_images.SharedGpuImage)
+	--: returns()
+	for _, read_image in ipairs(self.read_shared_images) do
+		if read_image == shared_gpu_image then return end
+	end
+	shared_gpu_image:add_reference()
+	self.read_shared_images[#self.read_shared_images + 1] = shared_gpu_image
+end
+
+-- Returns the shared images that the commands read which finish_order returned last, or that would have been returned next.
+function GpuPainter:take_read_shared_images()
+	--: returns(List(shared_gpu_images.SharedGpuImage))
+	local read_shared_images = self.read_shared_images
+	self.read_shared_images = {}
+	return read_shared_images
 end
 
 function GpuPainter:create_image_id()
@@ -827,7 +872,7 @@ function RenderTarget:stroke(points, line_width, color)
 	local width, height, moved_points = x1 - x0, y1 - y0, {}
 	--: is(moved_points, List(Number))
 	for index, value in ipairs(points) do moved_points[index] = value - (index % 2 == 1 and x0 or y0) end
-	local surface, coverage = raster.create_surface(gpu_painter.memory, width, height), gpu_painter.memory.Bytes(width * height)
+	local surface, coverage = raster.create_surface(gpu_painter.memory, width, height, gpu_painter.blend_premultiplied_pixels_source_over), gpu_painter.memory.Bytes(width * height)
 	raster.draw_polyline(surface, moved_points, line_width, 0xffffffff)
 	for index = 0, width * height - 1 do coverage:set(index, surface.pixels:get(index) % 256) end
 	local placement = gpu_painter:put_mask(coverage, width, height, false)
@@ -957,6 +1002,9 @@ function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 	if scene and paint.discriminator == "image_pyramid" then
 		local change_tracker = paint.image_pyramid.changes
 		scene.versions_by_change_tracker[change_tracker] = change_tracker.version
+	elseif scene and paint.discriminator == "externally_rendered_image" then
+		local change_log = paint.externally_rendered_image.change_log
+		scene.versions_by_change_tracker[change_log] = change_log.version
 	else
 		-- Others don't change.
 	end
@@ -979,6 +1027,22 @@ function RenderTarget:fill_coverage_with_paint(source, paint, from_device)
 			-- The edges have to be blended with what is behind them.
 		end
 		return self:paint_coverage(source, { kind = PAINT_KINDS.layer, offset = gpu_painter:write_record({ frame_plan.x, frame_plan.y }, ALL_INTEGERS) }, 0, 1, placement.page.id, 0)
+	end
+	if paint.discriminator == "externally_rendered_image" then
+		local latest_frame = paint.externally_rendered_image.latest_frame
+		local shared_gpu_image = latest_frame and latest_frame.shared_gpu_image
+		local identity_image = shared_gpu_image and gpu_painter.identity_image_by_shared_image[shared_gpu_image]
+		if shared_gpu_image and identity_image then
+			gpu_painter:mark_shared_image_read(shared_gpu_image)
+			if scene then scene.shared_images[#scene.shared_images + 1] = shared_gpu_image end
+			local image_plan = gpu_painter.paint_renderer:plan_gpu_image(paint, identity_image, from_device, region)
+			if not image_plan then return end
+			if image_plan.discriminator == "scaled" then return self:paint_scaled_image(source, image_plan) end
+			local placement = gpu_painter:upload_image(identity_image.pixels, identity_image.width, identity_image.height)
+			return self:paint_coverage(source, { kind = PAINT_KINDS.layer, offset = gpu_painter:write_record({ image_plan.x, image_plan.y }, ALL_INTEGERS) }, 0, 1, placement.page.id, 0)
+		end
+	else
+		-- Plans of the others are created in the same way.
 	end
 	local plan = gpu_painter.paint_renderer:create_plan(paint, from_device, region)
 	if not plan then return end
@@ -1183,6 +1247,7 @@ function GpuPainter:combine_finished_bands(pending_scene)
 	--: returns(Optional(RecordedScene))
 	local pieces, layer_image_ids, change_counts_by_movable, versions_by_change_tracker, has_approximations = {}, {}, {}, {}, false
 	--: is(pieces, List(ScenePiece)); is(layer_image_ids, List(Number))
+	local shared_images = {} --: is(shared_images, List(shared_gpu_images.SharedGpuImage))
 	--: is(change_counts_by_movable, Map(movable_groups.MovableTransform, Number)); is(versions_by_change_tracker, Map(change_tracking.ChangeLog, Number))
 	for index = 1, pending_scene.band_count do
 		local scene = pending_scene.finished_bands[index]
@@ -1191,9 +1256,10 @@ function GpuPainter:combine_finished_bands(pending_scene)
 		for _, id in ipairs(scene.layer_image_ids) do layer_image_ids[#layer_image_ids + 1] = id end
 		for key, count in pairs(scene.change_counts_by_movable) do change_counts_by_movable[key] = count end
 		for key, version in pairs(scene.versions_by_change_tracker) do versions_by_change_tracker[key] = version end
+		for _, shared_gpu_image in ipairs(scene.shared_images) do shared_images[#shared_images + 1] = shared_gpu_image end
 		has_approximations = has_approximations or scene.has_approximations
 	end
-	local scene = { pieces = pieces, content_identity = pending_scene.content_identity, placement = pending_scene.placement, x0 = pending_scene.x0, y0 = pending_scene.y0, x1 = pending_scene.x1, y1 = pending_scene.y1, layer_image_ids = layer_image_ids, change_counts_by_movable = change_counts_by_movable, versions_by_change_tracker = versions_by_change_tracker,
+	local scene = { shared_images = shared_images, pieces = pieces, content_identity = pending_scene.content_identity, placement = pending_scene.placement, x0 = pending_scene.x0, y0 = pending_scene.y0, x1 = pending_scene.x1, y1 = pending_scene.y1, layer_image_ids = layer_image_ids, change_counts_by_movable = change_counts_by_movable, versions_by_change_tracker = versions_by_change_tracker,
 		has_approximations = has_approximations, is_moving = false, epoch = self.epoch, last_used_order = self.order_number }
 	--: is(scene, RecordedScene)
 	return scene
@@ -1208,7 +1274,7 @@ function GpuPainter:record_scene(content_identity, placement, x0, y0, x1, y1, to
 	--: returns(RecordedScene)
 	local new_piece = { id = self:create_image_id(), first_item_offset = 0, draw_words = {} }
 	--: is(new_piece, ScenePiece)
-	local scene = { pieces = {}, content_identity = content_identity, placement = placement, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layer_image_ids = {}, change_counts_by_movable = {}, versions_by_change_tracker = {}, has_approximations = false, is_moving = false, epoch = self.epoch,
+	local scene = { shared_images = {}, pieces = {}, content_identity = content_identity, placement = placement, x0 = x0, y0 = y0, x1 = x1, y1 = y1, layer_image_ids = {}, change_counts_by_movable = {}, versions_by_change_tracker = {}, has_approximations = false, is_moving = false, epoch = self.epoch,
 		last_used_order = self.order_number }
 	--: is(scene, RecordedScene)
 	-- end_draw looks up the piece in the scene while the contents are drawn.
@@ -1367,6 +1433,7 @@ function RenderTarget:draw_movable_group(movable, content_identity, to_device, p
 	gpu_painter.scenes_by_movable[movable] = recorded_scenes
 	if not scene then return end
 	scene.last_used_order, scene.is_moving = gpu_painter.order_number, not placement_at_rest
+	for _, shared_gpu_image in ipairs(scene.shared_images) do gpu_painter:mark_shared_image_read(shared_gpu_image) end
 	self:end_draw()
 	local scene_to_target, scene_pixels_per_target_pixel = IDENTITY, 0
 	if placement_at_rest then

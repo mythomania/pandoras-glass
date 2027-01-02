@@ -328,7 +328,7 @@ function M.new(o)
 				local one = drawn
 				if one then one.close() end
 				text.close(tell)
-			end, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, notes = function()
+			end, closing = text.closing, is_shared = text.is_shared, unsaved = text.unsaved, given = text.given, notes = function()
 				noted:record_read("as")
 				local notes = text.notes
 				if not is_text or not notes then return nil, false end

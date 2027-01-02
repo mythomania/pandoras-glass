@@ -828,6 +828,7 @@ lua/draw/paint.lua RadialGradient: discriminator x y color_stops is_repeating ra
 lua/draw/paint.lua ConicGradient: discriminator x y angle color_stops
 lua/draw/paint.lua ImagePaint: discriminator image x y width height scaling is_tiled
 lua/draw/paint.lua VideoFramePaint: discriminator planes x y width height scaling
+lua/draw/paint.lua ExternallyRenderedImagePaint: discriminator
 lua/draw/paint.lua PaintRows: is_opaque write_row
 lua/draw/paint.lua LinearGradientPlan: discriminator color_table is_repeating
 lua/draw/paint.lua RadialGradientPlan: discriminator color_table from_device is_repeating
@@ -987,7 +988,7 @@ lua/pdog/file_search.lua Found: path name content matches
 lua/pdog/file_search.lua Options: tools folder most_bytes index
 lua/pdog/file_search.lua Place: index below
 lua/pdog/remote_file_transfer.lua Options: reach folder place
-lua/pdog/remote_file_transfer.lua Side: open names written
+lua/pdog/remote_file_transfer.lua Side: open names
 lua/pdog/local_file_operations.lua Options: between packing open_inside room wake now_ms entry_transfers reach folder trash
 lua/pdog/command_palette.lua Known: at name is_folder note
 lua/pdog/command_palette.lua SearchableList: title help nothing ask
@@ -1003,7 +1004,7 @@ lua/pdog/folder_neighbors.lua How: at sort filter
 lua/pdog/folder_neighbors.lua Options: list clock follow read
 lua/pdog/folder_neighbors.lua PlaceOptions: at_of seen
 lua/pdog/folder_neighbors.lua Places: read named
-lua/pdog/folder_watcher.lua Options: resource_client path_from_address now_ms schedule
+lua/pdog/folder_watcher.lua Options: resource_client now_ms schedule
 lua/pdog/folder_watcher.lua Folder: by_name names is_due waiting count running
 lua/pdog/path_watcher.lua Options: files follow at_of
 lua/pdog/font_inspector.lua Options: confirm say name_of shown
@@ -1365,7 +1366,7 @@ lua/pdog/treemap.lua -: x y unit
 lua/pdog/startup/action_results.lua Options: serve path wake now_ms log read_input
 lua/pdog/startup/action_results.lua Answers: stop
 lua/pdog/startup/action_results.lua One: result heard is_gone who known
-lua/pdog/startup/bookmarks.lua Options: files random_bytes open_database cache home config tools properties kept store path_of
+lua/pdog/startup/bookmarks.lua Options: files open_database home config tools properties kept store path_of
 lua/pdog/startup/run_action.lua Options: c memory source log exit environment execute read_input write
 lua/pdog/startup/text_checkers.lua Options: settings languages path_of
 lua/pdog/startup/checking_names.lua Options: log look settings home say
@@ -1447,7 +1448,7 @@ lua/pdog/resource_window.lua Apart: saved_state opened
 lua/pdog/resource_window.lua ViewRequest: view views
 lua/pdog/resource_window.lua Program: travel steps_in tabs open_inside compare is_draft sample unpack mount_image pack list measure follow_link move delete trash restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut_state stop_copying clock share link_to resource_client types viewers people bindings follow can_cut file_with create_file edited texts adopt buttons layout find_thumbnail refresh_thumbnails usage slots person_of now_ms log save open_with open switch choose folders offer find_accepted_media_type quit changes offers groups
 lua/pdog/resource_window.lua Offered: id what
-lua/pdog/resource_window.lua Lent: content make
+lua/pdog/resource_window.lua Lent: make
 lua/pdog/resource_window.lua Typed: at is_wide label field got
 lua/pdog/resource_window.lua -: actions run x y
 lua/pdog/address_resolution.lua Found: discriminator name thing why
@@ -1866,7 +1867,7 @@ lua/font/font_face.lua VariationAxis: is_hidden
 lua/font/font_face.lua FaceDescription: version description character_count ascender descender family_name style_name units_per_em
 lua/font/font_thumbnail.lua PlacedGlyphOutline: glyph x y
 lua/font/font_thumbnail.lua Bounds: x0 y0 x1 y1
-lua/font/font_metadata.lua FontMetadataOptions: reader path_from_address
+lua/font/font_metadata.lua FontMetadataOptions: reader
 lua/font/properties.lua Tools: memory
 lua/font/properties.lua TablePosition: at size packed
 lua/font/font_reader.lua LaidOutText: height_px
@@ -2192,7 +2193,7 @@ lua/linux/termination_signals.lua TerminationSignals: set_termination_deferred
 lua/linux/desktops.lua Desktops: get_desktop_window_service set_windows_hidden list_desktop_windows
 lua/linux/gpu_process.lua CommandFile: fd size
 lua/linux/gpu_process.lua SubmittedCommands: callback
-lua/linux/gpu_process.lua ExportedImage: fd offset pitch modifier max_width_px
+lua/linux/gpu_image_sharing.lua ExportedImage: fd offset pitch modifier max_width_px
 lua/linux/gpu_process.lua CommandWriter: finish
 lua/linux/gpu_process.lua GpuProcessOptions: log files getenv
 lua/linux/kwin_desktop.lua KwinScriptDependencies: script files process_id schedule now_ms
@@ -4538,8 +4539,7 @@ lua/tray/tray.lua TrayItem: item_id
 lua/computer/platform_interface.lua PreviewStoreOptions: permanent_drives
 lua/image/batch_conversion.lua ConvertedCopy: data_loss_message error_message
 lua/image/batch_conversion.lua ImageConverter: find_images close
-lua/image/batch_conversion.lua BatchConverterOptions: random_bytes log
-lua/image/batch_conversion.lua ConversionJob: image
+lua/image/batch_conversion.lua BatchConverterOptions: random_bytes
 lua/image/convertible_files.lua CopyFolder: write_error
 lua/image/convertible_files.lua FolderToSearch: folder_path
 lua/image/convertible_files.lua CurrentConversion: is_canceled

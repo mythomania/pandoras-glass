@@ -4,6 +4,9 @@
 --   asks.new(options) -> Asks
 --     path_of(at): the path of the thing there, or nil. read_file(path). place_text(path): a folder's path as people read it, such as with "~"
 --     forget(own): what its window keeps of unsaved changes is in the thing now, so none of it is to come back
+--     is_answered_with_exported_file(path): the thing's own file isn't what the asker gets, as of an unsaved screenshot, which is stored in a format that few programs read. Its unsaved changes stay
+--       unsaved, and the asker gets what export_file(path, own, on_exported) makes: on_exported({ path, content }, ""), or on_exported(nil, why). own: with the unsaved changes that this window
+--       shows; nil: without them
 --     changed(): an ask began or ended, or something that is said about one is different. now_unix_seconds, now_ms, wake: as in linux.system
 --   Asker: whoever started the action, as pdog.startup.action_results has it. input(): what it had on its standard input, or nil
 --     who(): the program that it is, as the system says, or nil while or if that isn't known. known(heard): heard() once who() says something
@@ -63,11 +66,14 @@ end
 --:   is_settling = Boolean,
 --:   was_seen = Boolean,
 --: }
+--: ExportedFile = { exported_file_path = String, exported_file_content = String }
 --: Options = {
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
 --:   place_text = Function({ String }, { String }),
 --:   forget = Function({ Own }, {}),
+--:   is_answered_with_exported_file = Function({ String }, { Boolean }),
+--:   export_file = Function({ String, Optional(Own), Function({ Optional(ExportedFile), String }, {}) }, {}),
 --:   write_out = Function({ String, String }, { Optional(String) }),
 --:   changed = Function({}, {}),
 --:   now_unix_seconds = Function({}, { Number }),
@@ -111,26 +117,43 @@ function M.new(o)
 		for i, one in ipairs(order) do if one == ask then table.remove(order, i) break end end
 		o.changed()
 	end
-	-- The thing as it is in its file now: its path, or all of it. Accepted, something for a path where nothing was is written there first; why, if that fails: then nothing is answered.
-	local function finish(ask, status)
-		--: is(ask, Ask); is(status, Number)
-		--: returns(Optional(String))
+	-- The thing as it is in its file now: its path, or all of it. Accepted, something for a path where nothing was is written there first. own: see export_file above.
+	-- told(nil), or told(why): then nothing is answered.
+	local function finish(ask, status, own, told)
+		--: is(ask, Ask); is(status, Number); is(own, Optional(Own)); is(told, Function({ Optional(String) }, {}))
+		--: returns()
+		if o.is_answered_with_exported_file(ask.path) then
+			ask.is_settling = true
+			if own then own.show_message("Creating a PNG file…") end
+			o.changed()
+			return o.export_file(ask.path, own, function(exported, why)
+				ask.is_settling = false
+				if by_path[ask.path] ~= ask then return told(nil) end
+				if not exported then
+					o.changed()
+					return told(why)
+				end
+				ask.asker.finish(status, ask.how.returns == "content" and exported.exported_file_content or exported.exported_file_path .. "\n")
+				drop(ask)
+				told(nil)
+			end)
+		end
 		local to = ask.how.writes_to
 		local text = (to or ask.path) .. "\n"
 		if ask.how.returns == "content" then text = o.read_file(ask.path) or "" end
 		if to and status == starts.EXIT.accepted then
 			local why = o.write_out(ask.path, to)
-			if why then return why end
+			if why then return told(why) end
 		end
 		ask.asker.finish(status, text)
 		drop(ask)
-		return nil
+		told(nil)
 	end
 	-- told(nil) once nothing of it is unsaved, or told(why it can't be saved).
 	local function settle(ask, own, told)
 		--: is(ask, Ask); is(own, Own); is(told, Function({ Optional(String) }, {}))
 		--: returns()
-		if not own.is_unsaved() then return told(nil) end
+		if not own.is_unsaved() or o.is_answered_with_exported_file(ask.path) then return told(nil) end
 		ask.is_settling = true
 		local function tell(why)
 			--: is(why, Optional(String))
@@ -188,9 +211,10 @@ function M.new(o)
 			settle(ask, own, function(why)
 				if why then return own.show_message("Not accepted: " .. why .. ".") end
 				if by_path[ask.path] ~= ask then return end
-				local trouble = finish(ask, starts.EXIT.accepted)
-				if trouble then return own.show_message("Not accepted: " .. trouble .. ".") end
-				own.close()
+				finish(ask, starts.EXIT.accepted, own, function(trouble)
+					if trouble then return own.show_message("Not accepted: " .. trouble .. ".") end
+					own.close()
+				end)
 			end)
 		end, give_up = function(own)
 			--: is(own, Own)
@@ -213,10 +237,20 @@ function M.new(o)
 		elseif closing == "accepts" then
 			-- What can't be saved is as it was closed: neither answer.
 			return settle(ask, own, function(why)
-				if by_path[ask.path] == ask and (why or finish(ask, starts.EXIT.accepted)) then finish(ask, starts.EXIT.closed) end
-				go_on()
+				if by_path[ask.path] ~= ask then return go_on() end
+				local function finish_as_closed()
+					--: returns()
+					finish(ask, starts.EXIT.closed, nil, function() go_on() end)
+				end
+				if why then return finish_as_closed() end
+				finish(ask, starts.EXIT.accepted, own, function(trouble) if trouble then finish_as_closed() else go_on() end end)
 			end)
-		elseif closing ~= "waits" then finish(ask, starts.EXIT.closed) end
+		elseif closing ~= "waits" then finish(ask, starts.EXIT.closed, nil, function(why)
+			-- Nobody is left who could do something about it, and the asker mustn't wait forever.
+			if not why or by_path[ask.path] ~= ask then return end
+			ask.asker.finish(starts.EXIT.closed, "")
+			drop(ask)
+		end) end
 		go_on()
 	end, seen = function(at)
 		--: is(at, String)

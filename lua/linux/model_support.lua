@@ -8,14 +8,18 @@ local file_system = require("files.file_system")
 local gpu_process = require("linux.gpu_process")
 local media_source = require("video.media_source")
 local memories = require("bind.memory")
+local gpu_image_sharing = require("linux.gpu_image_sharing")
 
 --: extends(card_writer.Writer, gpu_process.CommandWriter)
--- gpu_process_options: Without create_command_writer. initial_gpu: See select_gpu. get_compositor_gpu: As in linux.gpu_process.
+-- gpu_process_options: Without create_command_writer. initial_gpu: See select_gpu.
+-- get_compositor_gpu: As in linux.gpu_process.
+-- create_image_pool_for_exporter: For images that the process which draws the windows can paint from.
 --: ModelSupportOptions = {
 --:   gpu_process_options = gpu_process.GpuProcessOptions,
 --:   create_shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }),
 --:   initial_gpu = String,
 --:   get_compositor_gpu = Function({}, { Optional(Number), Optional(Number) }),
+--:   create_image_pool_for_exporter = Function({ gpu_image_sharing.GpuImageExporter }, { card_drawer.SharedGpuImagePool }),
 --:   model_files = file_system.FileSystem,
 --:   reader_options = create_model_reader.ModelReaderOptions,
 --: }
@@ -50,7 +54,7 @@ function M.create_model_support(options)
 	local function get_gpu_process()
 		--: returns(gpu_process.GpuProcess)
 		if started_gpu_process then return started_gpu_process end
-		local own_gpu_process = gpu_process.create_gpu_process({ c = process_options.c, memory = memory, architecture = process_options.architecture, root = process_options.root, socket_event_loop = process_options.socket_event_loop, now_ms = process_options.now_ms, log = process_options.log, files = process_options.files,
+		local own_gpu_process = gpu_process.create_gpu_process({ blend_premultiplied_pixels_source_over = process_options.blend_premultiplied_pixels_source_over, c = process_options.c, memory = memory, architecture = process_options.architecture, root = process_options.root, socket_event_loop = process_options.socket_event_loop, now_ms = process_options.now_ms, log = process_options.log, files = process_options.files,
 			getenv = process_options.getenv, get_shader_cache_path = process_options.get_shader_cache_path, on_unusable = function(error_message, has_drawn)
 				process_options.on_unusable(error_message, has_drawn)
 				local failed_gpu_process = started_gpu_process
@@ -85,6 +89,12 @@ function M.create_model_support(options)
 			if shared_memory then shared_memory:free() end
 			callback(has_succeeded, pixels)
 		end)
+	end, create_image_pool_for_model_frames = function()
+		return options.create_image_pool_for_exporter(gpu_process.create_gpu_image_exporter(function() return started_gpu_process end, function()
+			local current_command_writer = command_writer
+			if not current_command_writer then error("there is no GPU process for models", 0) end
+			return current_command_writer:new_id()
+		end))
 	end }
 	--: is(model_gpu_process, card_drawer.Card)
 	local model_reader = create_model_reader(reader_options)

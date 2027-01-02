@@ -18,8 +18,8 @@ function M.TextProperty(_)
 	local function write(value, path)
 		--: is(value, property.TextProperty)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"text\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "text" }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "text", json_field_value = codec.content.write(value.text, path .. "/text") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -40,17 +40,17 @@ function M.UnreadText(endpoint)
 	local function write(value, path)
 		--: is(value, property.UnreadText)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = UnreadText_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_function = value.read
 		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
 			return codec.serve_call(read_function, codec.optional(codec.content), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "search.property.UnreadText", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "search.property.UnreadText", codec.create_json_object_without_null_fields({ { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") } }), remote_methods)
 		UnreadText_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -81,8 +81,8 @@ function M.NumberProperty(_)
 	local function write(value, path)
 		--: is(value, property.NumberProperty)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"number\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("number", codec.number.write(value.number, path .. "/number")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "number" }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "number", json_field_value = codec.number.write(value.number, path .. "/number") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -103,8 +103,8 @@ function M.TimeProperty(_)
 	local function write(value, path)
 		--: is(value, property.TimeProperty)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"time\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("unix_seconds", codec.number.write(value.unix_seconds, path .. "/unix_seconds")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "time" }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "unix_seconds", json_field_value = codec.number.write(value.unix_seconds, path .. "/unix_seconds") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -125,8 +125,8 @@ function M.BooleanProperty(_)
 	local function write(value, path)
 		--: is(value, property.BooleanProperty)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"yes or no\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("is_true", codec.boolean.write(value.is_true, path .. "/is_true")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "yes or no" }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "is_true", json_field_value = codec.boolean.write(value.is_true, path .. "/is_true") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -147,7 +147,7 @@ function M.Property(endpoint)
 	local function write(value, path)
 		--: is(value, property.Property)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		if value.discriminator == "text" then return M.TextProperty(endpoint).write(value, path) end
 		if value.discriminator == "number" then return M.NumberProperty(endpoint).write(value, path) end
 		if value.discriminator == "time" then return M.TimeProperty(endpoint).write(value, path) end
@@ -180,8 +180,8 @@ function M.PropertyExists(_)
 	local function write(value, path)
 		--: is(value, property.PropertyExists)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"has\""), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "has" }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -202,8 +202,8 @@ function M.TextContains(_)
 	local function write(value, path)
 		--: is(value, property.TextContains)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"text has\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "text has" }, { json_field_name = "name", json_field_value = codec.optional(codec.text).write(value.name, path .. "/name") }, { json_field_name = "text", json_field_value = codec.content.write(value.text, path .. "/text") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -224,8 +224,8 @@ function M.TextEquals(_)
 	local function write(value, path)
 		--: is(value, property.TextEquals)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"text is\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "text is" }, { json_field_name = "name", json_field_value = codec.optional(codec.text).write(value.name, path .. "/name") }, { json_field_name = "text", json_field_value = codec.content.write(value.text, path .. "/text") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -246,8 +246,8 @@ function M.NumberInRange(_)
 	local function write(value, path)
 		--: is(value, property.NumberInRange)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"number from to\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("min_number", codec.optional(codec.number).write(value.min_number, path .. "/min_number")), codec.serialize_field("max_number", codec.optional(codec.number).write(value.max_number, path .. "/max_number")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "number from to" }, { json_field_name = "name", json_field_value = codec.optional(codec.text).write(value.name, path .. "/name") }, { json_field_name = "min_number", json_field_value = codec.optional(codec.number).write(value.min_number, path .. "/min_number") }, { json_field_name = "max_number", json_field_value = codec.optional(codec.number).write(value.max_number, path .. "/max_number") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -268,8 +268,8 @@ function M.TimeInRange(_)
 	local function write(value, path)
 		--: is(value, property.TimeInRange)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"time from before\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("from_unix_seconds", codec.optional(codec.number).write(value.from_unix_seconds, path .. "/from_unix_seconds")), codec.serialize_field("before_unix_seconds", codec.optional(codec.number).write(value.before_unix_seconds, path .. "/before_unix_seconds")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "time from before" }, { json_field_name = "name", json_field_value = codec.optional(codec.text).write(value.name, path .. "/name") }, { json_field_name = "from_unix_seconds", json_field_value = codec.optional(codec.number).write(value.from_unix_seconds, path .. "/from_unix_seconds") }, { json_field_name = "before_unix_seconds", json_field_value = codec.optional(codec.number).write(value.before_unix_seconds, path .. "/before_unix_seconds") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -290,8 +290,8 @@ function M.BooleanEquals(_)
 	local function write(value, path)
 		--: is(value, property.BooleanEquals)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"is so\""), codec.serialize_field("name", codec.optional(codec.text).write(value.name, path .. "/name")), codec.serialize_field("is_true", codec.boolean.write(value.is_true, path .. "/is_true")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "is so" }, { json_field_name = "name", json_field_value = codec.optional(codec.text).write(value.name, path .. "/name") }, { json_field_name = "is_true", json_field_value = codec.boolean.write(value.is_true, path .. "/is_true") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -312,8 +312,8 @@ function M.Not(endpoint)
 	local function write(value, path)
 		--: is(value, property.Not)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"not\""), codec.serialize_field("condition", M.Condition(endpoint).write(value.condition, path .. "/condition")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "not" }, { json_field_name = "condition", json_field_value = M.Condition(endpoint).write(value.condition, path .. "/condition") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -334,8 +334,8 @@ function M.AnyOf(endpoint)
 	local function write(value, path)
 		--: is(value, property.AnyOf)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"any of\""), codec.serialize_field("conditions", codec.list(M.Condition(endpoint), endpoint).write(value.conditions, path .. "/conditions")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "discriminator", json_field_value = "any of" }, { json_field_name = "conditions", json_field_value = codec.list(M.Condition(endpoint), endpoint).write(value.conditions, path .. "/conditions") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -356,7 +356,7 @@ function M.Condition(endpoint)
 	local function write(value, path)
 		--: is(value, property.Condition)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		if value.discriminator == "has" then return M.PropertyExists(endpoint).write(value, path) end
 		if value.discriminator == "text has" then return M.TextContains(endpoint).write(value, path) end
 		if value.discriminator == "text is" then return M.TextEquals(endpoint).write(value, path) end

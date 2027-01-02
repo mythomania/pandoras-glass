@@ -1,6 +1,7 @@
 -- Buffers in the memory of the graphics card that the compositor can use directly (linux-dmabuf-v1), so that nothing has to be read back.
 -- The formats that the compositor supports are tested once with a small image before they're used.
 local cards = require("linux.gpu_process")
+local gpu_image_sharing = require("linux.gpu_image_sharing")
 local connections = require("wayland.connection")
 local libc = require("c.libc")
 local wire = require("wayland.wire_format")
@@ -9,7 +10,7 @@ local floor = math.floor
 local u32, read_u32 = wire.u32, wire.read_u32
 
 --: local Descriptor = libc.Descriptor
---: local Modifier = cards.FormatModifier
+--: local Modifier = gpu_image_sharing.FormatModifier
 --: TestImage = { card = cards.GpuProcess, id = Number }
 --: TestState = OneOf("untested", "testing", "passed", "failed")
 
@@ -128,7 +129,7 @@ end
 
 -- Returns the id of a zwp_linux_buffer_params_v1. Closes the export's descriptor.
 function Dmabuf:create_buffer_params(export)
-	--: is(export, cards.ExportedImage)
+	--: is(export, gpu_image_sharing.ExportedImage)
 	--: returns(Number)
 	local connection, modifier = self.connection, export.modifier
 	local params_id = connection:new_id()
@@ -141,7 +142,7 @@ end
 
 -- Returns the id of a wl_buffer for an exported image. Closes the export's descriptor.
 function Dmabuf:create_buffer(export, width, height, is_translucent, on_release)
-	--: is(export, cards.ExportedImage); is(width, Number); is(height, Number); is(is_translucent, Boolean); is(on_release, Function({}, {}))
+	--: is(export, gpu_image_sharing.ExportedImage); is(width, Number); is(height, Number); is(is_translucent, Boolean); is(on_release, Function({}, {}))
 	--: returns(Number)
 	local connection = self.connection
 	local params_id = self:create_buffer_params(export)

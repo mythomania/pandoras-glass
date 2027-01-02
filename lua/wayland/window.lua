@@ -15,6 +15,8 @@ local data_exchange = require("window.data_exchange")
 local descriptors = require("linux.descriptors")
 local display_lists = require("draw.display_list")
 local glyph_images = require("text.glyphs")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+--: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 local hyprland_ipc = require("wayland.hyprland_ipc")
 local input_method_clients = require("input.dbus_input_method")
 local input_methods = require("input.input_method")
@@ -67,7 +69,9 @@ local u32, read_u32, read_i32, read_fixed = wire.u32, wire.read_u32, wire.read_i
 --:   card = Optional(cards.GpuProcess), read_keymap = Function({ String }, { Optional(Keyboard), Optional(String) }),
 --:   load_cursor_image = Function({ String, Number }, { Optional(cursor_theme.CursorImage) }),
 --:   create_input_method = Function({ input_method_clients.InputMethodCallbacks }, { input_method_clients.InputMethodClient }),
+--:   blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction,
 --: }
+--: extends(WaylandWindowSystem, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
 --: is_data_type(WaylandWindowSystem)
 -- What the next poll() returns and calls.
 --: EventQueue = { events = List(WindowEvent), callbacks = List(Function({}, {})) }
@@ -191,7 +195,8 @@ local function create_window(system, options, window_role)
 	local surface_context = { connection = connection, compositor_id = compositor_id, compositor_version = compositor_version, shm_id = shm_id,
 		fractional_scale_manager_id = fractional_scale_manager_id, viewporter_id = viewporter_id, outputs = outputs, memory = system.memory,
 		create_shared_memory = create_shared_memory, glyph_images = system.glyph_images, card = system.card,
-		dmabuf = system.card and create_dmabuf(connection, system.descriptors.read_file_and_close, system.descriptors.close) }
+		dmabuf = system.card and create_dmabuf(connection, system.descriptors.read_file_and_close, system.descriptors.close),
+		blend_premultiplied_pixels_source_over = system.blend_premultiplied_pixels_source_over }
 	--: is(surface_context, create_surface.SurfaceContext)
 	local surface = create_surface(surface_context, options.width, options.height, 1, options.is_undecorated_and_transparent or false)
 	surface.frame_renderer:enable_deferred_rendering()
