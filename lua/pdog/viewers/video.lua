@@ -60,7 +60,23 @@ local kinds = require("files.file_categories")
 --:   peaks = Optional(Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Waveform) })),
 --:   shared = Optional(Function({ way.ViewerContext, spectrograms.Playing }, {})),
 --: }
---: Volumes = { first = Function({}, { Number }), master = Function({}, { Number }), set_master = Function({ Number }, {}), set_first = Function({ Number }, {}) }
+--: is_data_type(Options)
+local Volumes = {} --: is_interface(Volumes)
+function Volumes.first()
+	--: returns(Number)
+end
+function Volumes.master()
+	--: returns(Number)
+end
+function Volumes.set_master(master_volume)
+	--: is(master_volume, Number)
+	--: returns()
+end
+function Volumes.set_first(initial_volume)
+	--: is(initial_volume, Number)
+	--: returns()
+end
+
 --: Named = { title = String, language = String }
 --: extends(films.SoundTrackInfo, Named); extends(films.SubtitleTrackInfo, Named)
 -- tag: what its name has between that of the film and the ending, such as "en".

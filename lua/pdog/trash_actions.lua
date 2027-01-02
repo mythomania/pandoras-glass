@@ -29,6 +29,7 @@ M.PLACE, M.TITLE = "trash", "Trash"
 --:   show_message = Function({ String }, {}),
 --:   on_action_finished = doing.Done,
 --: }
+--: is_data_type(From)
 --: extends(From, deleting.From)
 --: Options = {
 --:   trash = trashes.Trash,
@@ -42,6 +43,7 @@ M.PLACE, M.TITLE = "trash", "Trash"
 --:   remove = Function({ List(Thing), doing.Done }, {}),
 --:   delete = Function({ List(deleting.Item), deleting.From, Optional(deleting.As) }, {}),
 --: }
+--: is_data_type(Options)
 --: TrashPlace = {
 --:   at = String,
 --:   is_in = Function({ Thing }, { Boolean }),

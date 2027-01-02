@@ -13,6 +13,7 @@ local run = require("pdog.viewers.script")
 local HISTORY = 4 * 2 ^ 20
 
 --: Options = { sys = abilities.Computer, path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

@@ -21,6 +21,7 @@ local zones = require("times.time_zones")
 --:   read = notes_source.Read,
 --:   open = Function({ String, String }, {}),
 --: }
+--: is_data_type(NoteOptions)
 
 return function(o_)
 	--: is(o_, Options)

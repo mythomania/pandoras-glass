@@ -17,6 +17,7 @@ local M = {}
 --:   app_windows = ui_windows.Windows, notification_user_preferences = elements.UserPreferences, notification_key_bindings = input_bindings.BindingIndex,
 --:   get_notification_theme = Function({}, { themes.Theme }), log_notification_window_error = Function({ String }, {}),
 --: }
+--: is_data_type(PinnedNotificationWindowDependencies)
 
 local RIGHT_GAP_PX = 12
 

@@ -27,8 +27,28 @@ local M = {}
 --: extends(Shown, shown.DocumentView)
 --: Opened = { document = pdfs.Document, shown = Shown }
 --: About = { host = String, bytes = Number }
---: Opener = { changes = changes.ChangeLog, state = Function({}, { String, Optional(String) }), about = Function({}, { Optional(About) }), fetch = Function({}, {}), stop = Function({}, {}),
---:     open = Function({ way.ViewerContext, Optional(String), Function({ Optional(Opened), Optional(String), Optional(Boolean) }, {}) }, {}), small = Function({ Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}) }
+local Opener = {} --: is_interface(Opener)
+Opener.changes = {} --: is_interface_field(Opener.changes, changes.ChangeLog)
+function Opener.state()
+	--: returns(String, Optional(String))
+end
+function Opener.about()
+	--: returns(Optional(About))
+end
+function Opener.fetch()
+	--: returns()
+end
+function Opener.stop()
+	--: returns()
+end
+function Opener.open(viewer_context, document_password, on_document_opened)
+	--: is(viewer_context, way.ViewerContext); is(document_password, Optional(String)); is(on_document_opened, Function({ Optional(Opened), Optional(String), Optional(Boolean) }, {}))
+	--: returns()
+end
+function Opener.small(max_size_px, on_thumbnail_created, thumbnail_request)
+	--: is(max_size_px, Number); is(on_thumbnail_created, Function({ Optional(way.Thumbnail) }, {})); is(thumbnail_request, way.ThumbnailRequest)
+	--: returns()
+end
 
 -- Logical pixels: the window at opening, if there's room, and while it only says something. A point is 4/3 of one at 100 %.
 local MOST_WIDE, MOST_HIGH, SAYS_W, SAYS_H, BESIDE = 900, 1000, 440, 160, 24

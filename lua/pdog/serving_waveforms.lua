@@ -12,6 +12,7 @@ local M = {}
 --:   path_of = Function({ files.File }, { Optional(String) }),
 --:   peaks_of = Function({ String, Optional(Function({}, {})) }, { Optional(films.WaveformPeaks), Boolean }),
 --: }
+--: is_data_type(Options)
 
 local floor, max, min = math.floor, math.max, math.min
 

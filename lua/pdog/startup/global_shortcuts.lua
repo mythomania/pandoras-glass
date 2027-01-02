@@ -8,6 +8,7 @@ local global_keys = require("keys.global_shortcuts")
 local programs = require("pdog.program")
 
 --: Options = { sys = abilities.Computer, source = String, is_hyprland = Boolean, can_add_entry = Function({}, { Boolean }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

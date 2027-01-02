@@ -14,6 +14,7 @@ local over_windows = require("lens.desktop_lens")
 local KINDS = { magnifier, fisheye, glass, gravity }
 
 --: Options = { sys = abilities.Computer, windows = ui_windows.Windows, person = elements.UserPreferences, settings = own_settings.Settings, log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

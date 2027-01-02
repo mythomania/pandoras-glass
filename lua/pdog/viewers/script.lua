@@ -29,6 +29,7 @@ local M = {}
 --:     read_start = Function({ String }, { Optional(String) }),
 --:     version_of = Function({ String }, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 
 -- Logical pixels: the window, and the letters in it.
 local WIDE, HIGH, LETTERS = 720, 440, 14

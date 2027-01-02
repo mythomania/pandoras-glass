@@ -18,6 +18,7 @@ local way = require("pdog.viewer")
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   ways = List(way.Viewer),
 --: }
+--: is_data_type(Options)
 
 -- What image.preview_cache keeps are PNG files.
 local PNG = "\137PNG\r\n\26\n"

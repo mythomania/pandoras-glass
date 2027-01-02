@@ -14,6 +14,7 @@ local WIDE, HIGH = 1280, 720
 local SHELLS, MOST_SHELLS = { sh = true, bash = true, dash = true, zsh = true, fish = true, ksh = true }, 8
 
 --: Options = { sys = abilities.Computer, asked_folders = Function({}, { List(String) }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

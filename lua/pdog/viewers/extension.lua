@@ -38,6 +38,7 @@ local way = require("pdog.viewer")
 --:   show_address = Function({ String, String }, {}),
 --:   address_of_path = Function({ String }, { String }),
 --: }
+--: is_data_type(ExtensionsHere)
 --: ExtensionWays = { of_files = way.Viewer, of_rows = way.Viewer }
 -- What a page is about. contents_at: the address of the folder with the extension's files.
 --: ShownExtension = { shown_package = packages.ExtensionPackage, contents_at = Optional(String), from_file = Optional(files.File) }

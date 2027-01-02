@@ -43,6 +43,7 @@ local M = {}
 --:   asks_person = Function({ confirms.Asked }, {}),
 --:   tells_person = Function({ String }, {}),
 --: }
+--: is_data_type(StartingExtensions)
 --: StartedExtensions = {
 --:   extensions_here = extension_ways.ExtensionsHere,
 --:   extension_actions = Function({ List(Thing), doing.Done }, { List(invoking.Action) }),

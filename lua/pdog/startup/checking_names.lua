@@ -7,6 +7,7 @@ local looks = require("pdog.appearance")
 local own_settings = require("pdog.settings")
 
 --: Options = { sys = abilities.Computer, log = Function({ String }, {}), look = looks.Looks, settings = own_settings.Settings, home = String, shipped_face = fonts.Face, say = Function({ String }, {}) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

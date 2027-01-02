@@ -35,6 +35,7 @@ local stores = require("object_store.store")
 --:   store = stores.Store,
 --:   path_of = Function({ String }, { Optional(String) }),
 --: }
+--: is_data_type(Options)
 
 -- A file that is larger isn't copied, as the copy is in memory once.
 local MOST_BYTES = 1024 * 1024 * 1024

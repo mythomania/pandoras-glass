@@ -22,15 +22,21 @@ local ordered = require("object_store.ordered_keys")
 local M = {}
 
 --: Value = OneOf(String, Number)
---: Contents = {
---:   keys = Function({}, { List(String) }),
---:   mark = Function({ String }, { Optional(String) }),
---: }
+local Contents = {} --: is_interface(Contents)
+function Contents.keys()
+	--: returns(List(String))
+end
+function Contents.mark(item_key)
+	--: is(item_key, String)
+	--: returns(Optional(String))
+end
+
 --: Filing = {
 --:   is_down = Boolean,
 --:   filed_of = Function({ String }, { Boolean, Optional(Value), String }),
 --:   fits = Function({ String }, { Boolean }),
 --: }
+--: is_data_type(Filing)
 --: Arranged = {
 --:   show = Function({ Contents, Filing }, {}),
 --:   came = Function({ Contents }, { List(String), List(String) }),

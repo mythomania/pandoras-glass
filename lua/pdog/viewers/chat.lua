@@ -13,6 +13,7 @@ local things = require("ui.page_description")
 local way = require("pdog.viewer")
 
 --: Options = { document = way.Viewer, view_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 -- Bytes that are read at once to find the lines; a piece ends with the line that fills it to PIECE_BYTES or PIECE_MESSAGES; a piece of more than MOST_PIECE (one
 -- message, then) isn't read.

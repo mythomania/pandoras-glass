@@ -39,6 +39,7 @@ local xlsx = require("tables.xlsx")
 local zips = require("files.formats.zip")
 
 --: Options = { tools = zips.ZipFormatDependencies, open_database = Optional(Function({ String }, { sqlite.DatabaseClient })), path_of = Function({ String }, { Optional(String) }), coloring = open_text.Coloring, view_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 --: One = { name = String, changed = changeds.Changed, grid = grids.Grid, shown = grid_shown.GridView, choosers = Function({}, { List(choosers.Chooser) }) }
 -- How the user wants a table to be read, where the file doesn't specify it. reads: "number" or "text", by column id
 --: Choice = { has_names = Optional(Boolean), reads = Map(String, String) }

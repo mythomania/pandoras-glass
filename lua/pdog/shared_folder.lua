@@ -27,6 +27,7 @@ local M = {}
 --: History = { written = Map(String, String), thrown = Map(String, Thrown), count = Number }
 --: Copy = Function({ OneOf(folders.FileEntry, folders.Subfolder), folders.EntryDestination, results.ResultCallback(results.WithDataLosses(results.NoValue)) }, { Optional(Running) })
 --: Change = { copy = Copy, only_saves = Boolean, trash = trashes.Trash, at = Function({ String }, { folders.Folder }), keep = Optional(Function({ String, String, Function({ Optional(String) }, {}) }, {})) }
+--: is_data_type(Change)
 --: Options = { folder = folders.Folder, path = String, history = History, tools = results.EventLoop, change = Optional(Change) }
 --: Shared = { folder = folders.Folder, files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), originals = Optional(editing_pictures.Originals), path_of = Function({ files.File }, { Optional(String) }) }
 --: Place = { folder = folders.Folder, path = String }

@@ -26,6 +26,7 @@ local toolbars = require("ui.toolbar")
 --:   show = Function({ String }, {}),
 --:   peaks = Function({ String, Number, Optional(Function({}, {})) }, { Optional(toolbars.Waveform) }),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

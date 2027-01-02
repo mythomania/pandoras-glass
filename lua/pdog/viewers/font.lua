@@ -29,17 +29,30 @@ local M = {}
 --: FontPreview = { create_element = Method({ String, Boolean }, { elements.Element }), scroll_bar_state = bars.ScrollBarState, searchable_content = Optional(searching.SearchableContent), has_fixed_size = Optional(Boolean), set_text = Method({ String }, {}), set = Method({ Map(String, Number), Map(String, Number) }, {}), get_error_message = Method({}, { Optional(String) }) }
 --: extends(FontPreview, shown.DocumentView)
 --: Hears = { set_axis = Function({ String, Number }, {}) }
---: Opened = {
---:   faces = Number,
---:   names = Function({ Function({ List(String) }, {}) }, {}),
---:   face = Function({ Number, Function({ Optional(faces.FaceDescription), Optional(String) }, {}) }, {}),
---:   font_preview = FontPreview,
---:   close = Function({}, {}),
---: }
---: Opener = {
---:   open = Function({ way.ViewerContext, Hears, Function({ Optional(Opened), Optional(String) }, {}) }, {}),
---:   create_thumbnail = Function({ Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {}),
---: }
+local Opened = {} --: is_interface(Opened)
+Opened.faces = {} --: is_interface_field(Opened.faces, Number)
+function Opened.names(on_face_names_read)
+	--: is(on_face_names_read, Function({ List(String) }, {}))
+	--: returns()
+end
+function Opened.face(face_index, on_face_read)
+	--: is(face_index, Number); is(on_face_read, Function({ Optional(faces.FaceDescription), Optional(String) }, {}))
+	--: returns()
+end
+Opened.font_preview = {} --: is_interface_field(Opened.font_preview, FontPreview)
+function Opened.close()
+	--: returns()
+end
+
+local Opener = {} --: is_interface(Opener)
+function Opener.open(viewer_context, font_event_handlers, on_font_opened)
+	--: is(viewer_context, way.ViewerContext); is(font_event_handlers, Hears); is(on_font_opened, Function({ Optional(Opened), Optional(String) }, {}))
+	--: returns()
+end
+function Opener.create_thumbnail(max_size_px, on_thumbnail_created, thumbnail_request)
+	--: is(max_size_px, Number); is(on_thumbnail_created, Function({ Optional(way.Thumbnail) }, {})); is(thumbnail_request, way.ThumbnailRequest)
+	--: returns()
+end
 
 -- Logical pixels.
 local WIDE, HIGH = 820, 720

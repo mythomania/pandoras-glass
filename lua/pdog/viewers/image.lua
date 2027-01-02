@@ -44,19 +44,90 @@ local way = require("pdog.viewer")
 
 --: local Json = json.Json
 --: local Part = image_orientation.ImageRectangle
---: Solid = { is_known = Function({}, { Boolean }), rects = Function({ Number, Number, Number, Number, Number, Number }, { Optional(List(display_lists.LogicalRect)) }), rects_of = Function({ Function({ Number }, { Number }), Function({ Number }, { Number }), Number, Number, List(display_lists.LogicalRect) }, { Optional(List(display_lists.LogicalRect)) }) }
+local Solid = {} --: is_interface(Solid)
+function Solid.is_known()
+	--: returns(Boolean)
+end
+function Solid.rects(image_left_px, image_top_px, image_display_scale, hit_margin_px, area_width_px, area_height_px)
+	--: is(image_left_px, Number); is(image_top_px, Number); is(image_display_scale, Number); is(hit_margin_px, Number); is(area_width_px, Number); is(area_height_px, Number)
+	--: returns(Optional(List(display_lists.LogicalRect)))
+end
+function Solid.rects_of(image_x_from_display_x, image_y_from_display_y, area_width_px, area_height_px, always_opaque_image_rectangles)
+	--: is(image_x_from_display_x, Function({ Number }, { Number })); is(image_y_from_display_y, Function({ Number }, { Number })); is(area_width_px, Number); is(area_height_px, Number); is(always_opaque_image_rectangles, List(display_lists.LogicalRect))
+	--: returns(Optional(List(display_lists.LogicalRect)))
+end
+
 -- why(): why it can't be shown, or nil
---: Showing = { large_image = shown.LargeImage, solid = Optional(Solid), get_error_message = Optional(Function({}, { Optional(String) })), stop = Function({}, {}) }
+local Showing = {} --: is_interface(Showing)
+Showing.large_image = {} --: is_interface_field(Showing.large_image, shown.LargeImage)
+Showing.solid = {} --: is_interface_field(Showing.solid, Optional(Solid))
+Showing.get_error_message = {} --: is_interface_field(Showing.get_error_message, Optional(Function({}, { Optional(String) })))
+function Showing.stop()
+	--: returns()
+end
+
 --: FilledWith = { picture = OpenedImage, part = Part, shapes = List(boards.Item), is_mirrored = Boolean }
 --: Again = { opened = Optional(OpenedImage), read_error_message = Optional(String), display_error_message = Optional(String) }
 --: Replace = Function({ Function({ Optional(Replace), String }, {}) }, {})
 --: New = { content = way.Content, read = Optional(Function({ Function({ Optional(String) }, {}) }, {})), is_png = Boolean, format = Optional(String), data_loss_message = Optional(String), replace = Optional(Replace) }
+--: is_data_type(New)
 -- problem: what of the file isn't shown as it is meant, a sentence, or nil. shows_preview: it's only a small preview of the image, so `problem` stays in sight
---: OpenedImage = { shows_preview = Optional(Boolean), problem = Optional(String), width = Number, height = Number, count = Number, has_alpha = Boolean, finest = Number, content = String, is_png = Boolean, grid = Optional(planes.PlaneGrid), can_save = Function({}, { Boolean }), formats = Function({}, { List(String) }), start_display = Function({ Optional(Part), timers.TimerQueue, Function({}, {}) }, { Showing }), fill = Function({ Optional(Part), List(boards.Item), String, Boolean, timers.TimerQueue }, { fillings.BackgroundImage }), reload = Function({ way.ViewerContext, Boolean, Function({ Again }, {}) }, {}), crop = Function({ Part, Optional(picture_formats.ImageFormatOptions), List(boards.Item), Number, Function({ Optional(New), Optional(String) }, {}) }, {}), create_copy_without_metadata = Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})), close = Function({}, {}) }
---: Opener = { keeps_small = Optional(Function({ String, String }, { Boolean })), fill_behind = on_plane.FillBehind, open_viewed_image = Function({ way.ViewerContext, Function({ Optional(OpenedImage) }, {}) }, {}), of_content = Function({ String, Function({ Optional(OpenedImage) }, {}) }, {}), create_thumbnail = Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})) }
+local OpenedImage = {} --: is_interface(OpenedImage)
+OpenedImage.shows_preview = {} --: is_interface_field(OpenedImage.shows_preview, Optional(Boolean))
+OpenedImage.problem = {} --: is_interface_field(OpenedImage.problem, Optional(String))
+OpenedImage.width = {} --: is_interface_field(OpenedImage.width, Number)
+OpenedImage.height = {} --: is_interface_field(OpenedImage.height, Number)
+OpenedImage.count = {} --: is_interface_field(OpenedImage.count, Number)
+OpenedImage.has_alpha = {} --: is_interface_field(OpenedImage.has_alpha, Boolean)
+OpenedImage.finest = {} --: is_interface_field(OpenedImage.finest, Number)
+OpenedImage.content = {} --: is_interface_field(OpenedImage.content, String)
+OpenedImage.is_png = {} --: is_interface_field(OpenedImage.is_png, Boolean)
+OpenedImage.grid = {} --: is_interface_field(OpenedImage.grid, Optional(planes.PlaneGrid))
+function OpenedImage.can_save()
+	--: returns(Boolean)
+end
+function OpenedImage.formats()
+	--: returns(List(String))
+end
+function OpenedImage.start_display(picture_part, timer_queue, on_picture_changed)
+	--: is(picture_part, Optional(Part)); is(timer_queue, timers.TimerQueue); is(on_picture_changed, Function({}, {}))
+	--: returns(Showing)
+end
+function OpenedImage.fill(picture_part, board_items, fill_mode, is_nine_patch_by_name, timer_queue)
+	--: is(picture_part, Optional(Part)); is(board_items, List(boards.Item)); is(fill_mode, String); is(is_nine_patch_by_name, Boolean); is(timer_queue, timers.TimerQueue)
+	--: returns(fillings.BackgroundImage)
+end
+function OpenedImage.reload(viewer_context, reloads_unchanged_file, on_picture_reloaded)
+	--: is(viewer_context, way.ViewerContext); is(reloads_unchanged_file, Boolean); is(on_picture_reloaded, Function({ Again }, {}))
+	--: returns()
+end
+function OpenedImage.crop(picture_part, image_format_options, board_items, enlargement_factor, on_cropped)
+	--: is(picture_part, Part); is(image_format_options, Optional(picture_formats.ImageFormatOptions)); is(board_items, List(boards.Item)); is(enlargement_factor, Number); is(on_cropped, Function({ Optional(New), Optional(String) }, {}))
+	--: returns()
+end
+OpenedImage.create_copy_without_metadata = {} --: is_interface_field(OpenedImage.create_copy_without_metadata, Optional(Function({ Optional(Part), List(boards.Item), Function({ Optional(way.Content), Boolean, String }, {}) }, {})))
+function OpenedImage.close()
+	--: returns()
+end
+
+local Opener = {} --: is_interface(Opener)
+Opener.keeps_small = {} --: is_interface_field(Opener.keeps_small, Optional(Function({ String, String }, { Boolean })))
+Opener.fill_behind = {} --: is_interface_field(Opener.fill_behind, on_plane.FillBehind)
+function Opener.open_viewed_image(viewer_context, on_picture_opened)
+	--: is(viewer_context, way.ViewerContext); is(on_picture_opened, Function({ Optional(OpenedImage) }, {}))
+	--: returns()
+end
+function Opener.of_content(picture_content, on_picture_opened)
+	--: is(picture_content, String); is(on_picture_opened, Function({ Optional(OpenedImage) }, {}))
+	--: returns()
+end
+Opener.create_thumbnail = {} --: is_interface_field(Opener.create_thumbnail, Optional(Function({ String, Function({ results.ResultCallback(String) }, {}), Number, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})))
+
 --: extends(drawings.DrawingTool, way.Tool)
 --: Draw = { palette = List(color_choosers.NamedColor), new_id = Function({}, { String }) }
+--: is_data_type(Draw)
 --: Options = { checkers = Function({ Number, Number }, { pixel_images.PixelImage }), opener = Opener, draw = Optional(Draw) }
+--: is_data_type(Options)
 
 local DRAGS = { "select area", "pan view" } --: is(DRAGS, List(String))
 -- How far from an edge a press still grabs it (logical pixels).

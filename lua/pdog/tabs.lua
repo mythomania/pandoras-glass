@@ -58,6 +58,7 @@ local M = {}
 --:   now_ms = Function({}, { Number }),
 --:   opens_in = Function({ thing.Resource, Optional(Boolean) }, { String }),
 --: }
+--: is_data_type(Options)
 --: Tabs = {
 --:   tabbing = thing_window.Tabbing,
 --:   open_at = Function({ String, String, Own, Optional(stepping.Stepping) }, {}),

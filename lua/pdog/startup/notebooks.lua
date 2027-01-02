@@ -9,6 +9,7 @@ local programs = require("pdog.program")
 --: Notebooks = { folders = Function({}, { List(note_files.Folder) }), has = Function({ String }, { Boolean }), set = Function({ String, Boolean }, { Optional(String) }), has_texts = Function({ String }, { Boolean }) }
 --: extends(Notebooks, programs.Notebooks)
 --: Options = { sys = abilities.Computer, settings = own_settings.Settings, has_index = Function({ String }, { Boolean }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

@@ -29,6 +29,7 @@ M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 --: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String), changes_without_encryption = Boolean, keeps_versions = Boolean }
 --: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), handing = Function({}, { Optional(servers.HostedSite) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.ChangeLog }
 --: Options = { settings = own_settings.Settings, read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.HostedSite), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 -- An error: they can't be used.
 local function read_settings(own)

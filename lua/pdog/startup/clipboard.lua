@@ -16,6 +16,7 @@ local zones = require("times.time_zones")
 
 
 --: Options = { sys = abilities.Computer, log = Function({ String }, {}), state = String, zone = zones.TimeZone, say = Function({ String }, {}), file_name = String }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

@@ -24,6 +24,7 @@ local ALL = { require("writing.checkers.shellcheck") }
 local HANDED = { "HOME", "XDG_CONFIG_HOME", "PATH", "LANG", "LC_ALL" }
 
 --: Options = { sys = abilities.Computer, settings = own_settings.Settings, languages = List(languages.Language), path_of = Function({ String }, { Optional(String) }) }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

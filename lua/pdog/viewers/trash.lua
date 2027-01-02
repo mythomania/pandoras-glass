@@ -42,10 +42,12 @@ local way = require("pdog.viewer")
 --:   origin = Optional(String),
 --:   elsewhere = Optional(Elsewhere),
 --: }
+--: is_data_type(Of)
 --: Elsewhere = {
 --:   things = things_at.ThingsAt,
 --:   where = Function({ String }, { String }),
 --: }
+--: is_data_type(Elsewhere)
 -- One item. folder, name: where it is. origin: the path that it had; its path, if the rows don't say where it was. called: its name there. at: its address. mark: of the row
 -- is_elsewhere: it's in no folder, and `thing` is what stands for it, once it was looked for; folder and name are "" then, and origin is its address.
 --: Item = {

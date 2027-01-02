@@ -90,6 +90,7 @@ end
 
 --: Sounds = { listing = Function({}, { sound_rows.Listing }) }
 --: Options = { sys = abilities.Computer, open = Function({ String, String }, {}), saving = savings.SaveQueue, state = String, log = Function({ String }, {}) }
+--: is_data_type(Options)
 
 local function create_sound_connection_roots(o)
 	--: is(o, Options)

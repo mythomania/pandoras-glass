@@ -92,6 +92,7 @@ local web_loading = require("pdog.web_loading")
 --:   above = Function({ String }, { Optional(String) }),
 --:   picture_of = Function({ display.DisplayList, Number, Number }, { pixel_images.PixelImage }),
 --: }
+--: is_data_type(Options)
 
 return function(o)
 	--: is(o, Options)

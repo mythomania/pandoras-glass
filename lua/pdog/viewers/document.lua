@@ -37,13 +37,74 @@ local M = {}
 --: Ready = Function({ Optional(String) }, {})
 --: extends(scopes.Done, Ready)
 --: Heading = { level = Number, name = String, id = String }
---: Drawn = { shown = shown.DocumentView, show = Function({ String, String, Ready }, {}), wear = Function({ seens.Document, Number }, {}), ask = Function({}, {}), high = Function({ Number, Number }, { Optional(Number) }), headings = Function({}, { List(Heading) }), go = Function({ String }, {}), place = Function({ Function({ fields.QuotedTextRange }, {}) }, {}), load = Function({ Boolean }, {}), close = Function({}, {}) }
---: Web = { has_file = Function({ String }, { Boolean }), can_remember_for_all_files = Boolean, allow = Function({ String, scopes.Scope, String, scopes.Done }, {}), has_own_permissions = Function({ String }, { Boolean }), forget = Function({ String, scopes.Done }, {}) }
+local Drawn = {} --: is_interface(Drawn)
+Drawn.shown = {} --: is_interface_field(Drawn.shown, shown.DocumentView)
+function Drawn.show(document_text, format_id, on_document_shown)
+	--: is(document_text, String); is(format_id, String); is(on_document_shown, Ready)
+	--: returns()
+end
+function Drawn.wear(document_theme, display_scale)
+	--: is(document_theme, seens.Document); is(display_scale, Number)
+	--: returns()
+end
+function Drawn.ask()
+	--: returns()
+end
+function Drawn.high(document_width_px, max_height_px)
+	--: is(document_width_px, Number); is(max_height_px, Number)
+	--: returns(Optional(Number))
+end
+function Drawn.headings()
+	--: returns(List(Heading))
+end
+function Drawn.go(element_id)
+	--: is(element_id, String)
+	--: returns()
+end
+function Drawn.place(on_visible_text_found)
+	--: is(on_visible_text_found, Function({ fields.QuotedTextRange }, {}))
+	--: returns()
+end
+function Drawn.load(allows_all_pictures_once)
+	--: is(allows_all_pictures_once, Boolean)
+	--: returns()
+end
+function Drawn.close()
+	--: returns()
+end
+
+local Web = {} --: is_interface(Web)
+function Web.has_file(file_path)
+	--: is(file_path, String)
+	--: returns(Boolean)
+end
+Web.can_remember_for_all_files = {} --: is_interface_field(Web.can_remember_for_all_files, Boolean)
+function Web.allow(file_path, permission_scope, web_host, on_permission_saved)
+	--: is(file_path, String); is(permission_scope, scopes.Scope); is(web_host, String); is(on_permission_saved, scopes.Done)
+	--: returns()
+end
+function Web.has_own_permissions(file_path)
+	--: is(file_path, String)
+	--: returns(Boolean)
+end
+function Web.forget(file_path, on_permissions_forgotten)
+	--: is(file_path, String); is(on_permissions_forgotten, scopes.Done)
+	--: returns()
+end
+
 -- version(): another number once another content was read.
 --: Packed = { view = way.View, content = Function({}, { String }), version = Function({}, { Number }) }
 --: Glance = Function({ String, String, Function({ Optional(way.Thumbnail) }, {}), way.ThumbnailRequest }, {})
---: Drawing = { draw = Function({ way.ViewerContext, Function({ String }, {}), Optional(String) }, { Drawn }), glance = Optional(Glance), reads = Optional(Boolean) }
+local Drawing = {} --: is_interface(Drawing)
+function Drawing.draw(viewer_context, on_web_picture_blocked, scroll_position_key)
+	--: is(viewer_context, way.ViewerContext); is(on_web_picture_blocked, Function({ String }, {})); is(scroll_position_key, Optional(String))
+	--: returns(Drawn)
+end
+Drawing.glance = {} --: is_interface_field(Drawing.glance, Optional(Glance))
+Drawing.reads = {} --: is_interface_field(Drawing.reads, Optional(Boolean))
+
 --: Options = { text = way.Viewer, drawing = Drawing, find_default_view = Function({ String }, { Optional(String) }), web = Optional(Web), format = Optional(String) }
+--: is_data_type(Options)
 
 
 -- In bytes. Up to here it's shown within about half a second, which grows with the length.

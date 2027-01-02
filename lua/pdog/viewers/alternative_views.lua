@@ -27,17 +27,23 @@ local way = require("pdog.viewer")
 --:   value = String,
 --:   label = String,
 --: }
---: AlternativeView = {
---:   view_id = String,
---:   action = String,
---:   open = Function({ way.ViewerContext, Function({ Optional(way.View) }, {}) }, {}),
---:   offers = Function({ way.ViewerContext, String, Function({ Boolean }, {}) }, {}),
---:   shares = Boolean,
---:   blocked = String,
---:   cant = String,
---:   is_initial_view = Optional(Function({ way.ViewerContext }, { Boolean })),
---:   kind = Optional(Function({ way.ViewerContext }, { Optional(Kind) })),
---: }
+local AlternativeView = {} --: is_interface(AlternativeView)
+AlternativeView.view_id = {} --: is_interface_field(AlternativeView.view_id, String)
+AlternativeView.action = {} --: is_interface_field(AlternativeView.action, String)
+function AlternativeView.open(viewer_context, on_view_opened)
+	--: is(viewer_context, way.ViewerContext); is(on_view_opened, Function({ Optional(way.View) }, {}))
+	--: returns()
+end
+function AlternativeView.offers(viewer_context, file_beginning, on_offer_decided)
+	--: is(viewer_context, way.ViewerContext); is(file_beginning, String); is(on_offer_decided, Function({ Boolean }, {}))
+	--: returns()
+end
+AlternativeView.shares = {} --: is_interface_field(AlternativeView.shares, Boolean)
+AlternativeView.blocked = {} --: is_interface_field(AlternativeView.blocked, String)
+AlternativeView.cant = {} --: is_interface_field(AlternativeView.cant, String)
+AlternativeView.is_initial_view = {} --: is_interface_field(AlternativeView.is_initial_view, Optional(Function({ way.ViewerContext }, { Boolean })))
+AlternativeView.kind = {} --: is_interface_field(AlternativeView.kind, Optional(Function({ way.ViewerContext }, { Optional(Kind) })))
+
 --: Options = {
 --:   alternative_views = List(AlternativeView),
 --:   return_action_id = String,
