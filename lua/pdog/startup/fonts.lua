@@ -1,27 +1,24 @@
 -- Which fonts there are, and who reads text with them.
 --
---   fonts({ sys, root }) -> fonts: families() -> what can be chosen as a font, the general ones first. usual(is_code) -> the name of the font without a setting. shipped_face: the program's own font.
+--   fonts(font_library, app_root_path) -> fonts: families() -> what can be chosen as a font, the general ones first. usual(is_code) -> the name of the font without a setting. shipped_face: the program's own font.
 --     person_of(seen) -> a ui.user_preferences with the fonts of what seen() gives, whatever that currently says. be_still(is_still): for all of them
-local abilities = require("computer.platform_interface")
 local data = require("pdog.viewers.data")
 local font_file = require("text.fonts")
 local seens = require("pdog.theme")
 local layouts = require("text.layout")
 
 --: extends(font_file.FontList, layouts.LayoutFonts)
---: Options = { sys = abilities.Computer, root = String }
 
-return function(o)
-	--: is(o, Options)
-	local sys, root = o.sys, o.root
+return function(font_library, app_root_path)
+	--: is(font_library, font_file.Fonts); is(app_root_path, String)
 	local lettered, choices, persons = {}, require("text.font_choice"), require("ui.user_preferences")
 	-- For what the system has no font for, or if it's chosen.
-	local shipped_face = assert((sys.fonts.load_face(root .. "/data/fonts/MPLUS1p-Regular.ttf")))
+	local shipped_face = assert((font_library.load_face(app_root_path .. "/data/fonts/MPLUS1p-Regular.ttf")))
 	-- The fonts for each choice that was made, false for those that there would be anyway.
 	local chosen_fonts = {}
 	local function fonts_for(choice, letters)
 		local key = (letters or "") .. "\0" .. choices.get_cache_key(choice)
-		if chosen_fonts[key] == nil then chosen_fonts[key] = sys.fonts.resolve_font_choice(choice, letters, shipped_face) or false end
+		if chosen_fonts[key] == nil then chosen_fonts[key] = font_library.resolve_font_choice(choice, letters, shipped_face) or false end
 		return chosen_fonts[key] or nil
 	end
 	local function letters_of(letters)
@@ -36,20 +33,20 @@ return function(o)
 	-- The name of the font without a setting.
 	local function usual_font(is_code)
 		local name = is_code and "monospace" or "sans-serif"
-		return sys.fonts.load_preferred_face({ name }, nil, nil) and name or sys.fonts.get_family_name(shipped_face)
+		return font_library.load_preferred_face({ name }, nil, nil) and name or font_library.get_family_name(shipped_face)
 	end
 	-- What can be chosen as a font: first those that the system's settings (fontconfig) have for the general names, and the program's own.
 	local known = nil --: is(known, Optional(List(data.Family)))
 	local function font_families()
 		if known then return known end
-		local shipped_name = sys.fonts.get_family_name(shipped_face)
+		local shipped_name = font_library.get_family_name(shipped_face)
 		local font_choices = {} --: is(font_choices, List(data.Family))
 		for _, name in ipairs({ "sans-serif", "serif", "monospace" }) do
-			local face = sys.fonts.load_preferred_face({ name }, nil, nil)
-			if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. sys.fonts.get_family_name(face) .. ")", is_fixed = name == "monospace", is_general = true } end
+			local face = font_library.load_preferred_face({ name }, nil, nil)
+			if face then font_choices[#font_choices + 1] = { name = name, label = name .. " (" .. font_library.get_family_name(face) .. ")", is_fixed = name == "monospace", is_general = true } end
 		end
 		font_choices[#font_choices + 1] = { name = shipped_name, label = shipped_name .. " (built-in)", is_fixed = false, is_general = true }
-		for _, one in ipairs(sys.fonts.list_families()) do
+		for _, one in ipairs(font_library.list_families()) do
 			if one.name ~= shipped_name then font_choices[#font_choices + 1] = { name = one.name, label = one.name, is_fixed = one.is_monospaced, is_general = false } end
 		end
 		known = font_choices

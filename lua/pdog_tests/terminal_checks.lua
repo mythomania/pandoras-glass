@@ -78,7 +78,8 @@ function CHECKS.types_and_presses(world, impl, eq)
 end
 
 function CHECKS.interrupts(world, impl)
-	local own = run(world, impl, [[trap 'echo stopped' INT; echo ready; read x; read y]])
+	-- A signal that arrives just before bash waits in `read` is only handled when that `read` ends, so the first one has a time limit.
+	local own = run(world, impl, [[trap 'echo stopped' INT; echo ready; read -t 0.5 x; read y]])
 	screen_with(world, own, "ready")
 	world.value(function(told) return own.press(using.with_ctrl("c"), told) end)
 	screen_with(world, own, "stopped")

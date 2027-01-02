@@ -38,7 +38,8 @@ local function app(world, programs)
 		own.settings[key] = value
 		hear()
 	end
-	local help = code_help(sys, settings, languages.list_built_in_languages(ROOT .. "/data/languages", ROOT .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz"), function(at) return at end, world.folder)
+	local help = code_help(settings, languages.list_built_in_languages(ROOT .. "/data/languages", ROOT .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz"), function(at) return at end, world.folder,
+		sys.files, { now_ms = sys.now_ms, schedule = sys.schedule }, sys.now_unix_seconds, sys.installed_programs, sys.create_command_runner, sys.cpu_architecture, sys.home_folder_path, sys.get_max_watched_folders)
 	function own.open(path, content)
 		local field = fields.new({ text = content or assert(support.files.read_file(path)), is_multiline = true, is_editable = false, now_ms = world.tools.now_ms }, nil)
 		local around = { is_derived = false, is_draft = false, get_address = function() return path end, resource = { name = path:match("[^/]*$") }, show_message = function(text) own.said[#own.said + 1] = text end,
