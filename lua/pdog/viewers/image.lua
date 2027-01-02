@@ -699,12 +699,18 @@ return function(o)
 							local how, name = picture_formats.read(given.format), around.resource.name
 							local ending = how and picture_formats.find_file_extension(false, how.format)
 							return ending and (name:match("^(.+)%.[^.]+$") or name) .. "." .. ending or name
+						end, function(name, given)
+							if picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats()) then return name end
+							return name .. ".png"
 						end)
 						local function save_to(given, context, moves)
 							--: is(given, invoking.ActionArguments); is(context, invoking.ActionContext); is(moves, Boolean)
 							--: returns()
-							local folder, written = places.location_from_json(given.to)
-							if not folder or not written then return context.finish() end
+							local folder, written, invalid_location_reason = places.location_from_json(given.to)
+							if not folder or not written then
+								around.show_message("Not saved: " .. (invalid_location_reason or ""))
+								return context.finish()
+							end
 							local name = written
 							local how = picture_formats.read(given.format) or picture_formats.by_name(name, picture.formats())
 							if not how then name, how = name .. ".png", picture_formats.read("png") end
@@ -716,7 +722,9 @@ return function(o)
 									return context.finish()
 								end
 								if moves and save_as then return save_as(name, new.content, folder, function(now) is_taken = now end, context.finish) end
-								if add_to then add_to(name, new.content, folder, false, function() context.finish() end) else context.finish() end
+								if add_to then return add_to(name, new.content, folder, false, function() context.finish() end) end
+								around.show_message("Not saved: this window can't add files to a folder.")
+								context.finish()
 							end)
 						end
 						-- A draft has no folder that a copy could go beside, and no file to save into: saving it asks for a place.

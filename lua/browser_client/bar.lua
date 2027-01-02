@@ -295,6 +295,7 @@ function M.new(picture_of)
 					if how == "enter" then text = field:get_text() end
 					if done then done(text) end
 				end }
+				if #one.lines > 0 then bar[#bar + 1] = { discriminator = "text", key = "typed_lines", style_rule = rule("bar_line"), text = table.concat(one.lines, "\n"), live_region_politeness = "status" } end
 			elseif one.id == "tabs" and one.tabs then
 				local all = {} --: is(all, List(things.PageElement))
 				for i, tab in ipairs(one.tabs) do

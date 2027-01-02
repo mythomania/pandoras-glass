@@ -16,6 +16,7 @@ local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
 local contents = require("browser_client.file_urls")
 local doing = require("pdog.undoable_actions")
+local typed_save_paths = require("pdog.typed_save_path")
 local fields = require("ui.text_field")
 local file_codec = require("files.file_codec")
 local file_types = require("files.file_types")
@@ -549,14 +550,14 @@ return function(browser, parts)
 	end
 	-- As pdog.program has it.
 	local function save_as(own, name, content, folder_at, taken, finished)
-		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({ Optional(String) }, {}))
 		--: returns()
 		local function failed(why)
 			--: is(why, String)
 			--: returns()
 			taken(false)
 			own.show_message("Not saved: " .. why)
-			finished()
+			finished(why)
 		end
 		work.create_file(name, content, folder_at, function(change, why, at)
 			local go_on = open_at
@@ -566,7 +567,12 @@ return function(browser, parts)
 			kept[to] = own.serialize_state()
 			order[#order + 1] = to
 			go_on(to, nil, function(new, trouble)
-				if not new then return failed(trouble) end
+				if not new then
+					-- The file is written, so this isn't a failure to save it.
+					taken(false)
+					own.show_message("Saved, but it can't be opened: " .. trouble)
+					return finished(nil)
+				end
 				closed.is_passing[own], closed.is_replaced[own] = true, true
 				own.close()
 				kept[from] = nil
@@ -574,7 +580,7 @@ return function(browser, parts)
 				history.replaceState(nil, "", link_to(to))
 				save()
 				new.show_message("Saved as “" .. new.resource.name .. "”")
-				finished()
+				finished(nil)
 			end, 0)
 		end)
 	end
@@ -667,6 +673,8 @@ return function(browser, parts)
 		unpack = nil, pack = nil, pack_formats = nil,
 		-- A place for something new is asked in folder windows of the desktop (actions.new_item_location).
 		save_location_prompt = nil,
+		-- A page knows neither the computer's home folder nor its paths.
+		typed_save_path_resolver = typed_save_paths.create_typed_save_path_resolver({ typed_path_resource_client = reach, typed_path_type_descriptions = types, typed_path_home_folder = nil, find_displayed_folder_path = function() return nil end }),
 		palette = shipped.palette, color_dialog = shown.colors.dialog, pick_color = shown.colors.pick_color,
 		appearance = { get_theme = seen, is_dark = look.is_dark, changes = here.changes },
 		follow_link = function(from, address, say)

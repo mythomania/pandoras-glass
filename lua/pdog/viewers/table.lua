@@ -654,9 +654,12 @@ return function(o)
 			local function save_as(given, context)
 				--: is(given, invoking.ActionArguments); is(context, invoking.ActionContext)
 				--: returns()
-				local folder, name = places.location_from_json(given.to)
+				local folder, name, invalid_location_reason = places.location_from_json(given.to)
 				local go_on = around.save_as
-				if not folder or not name or not go_on then return context.finish() end
+				if not folder or not name or not go_on then
+					wrong("Not saved: " .. (invalid_location_reason or "this window can't save a copy."))
+					return context.finish()
+				end
 				content(function(made)
 					if made.discriminator == "done" then return go_on(name, encoding.bytes(made.value), folder, function(now) is_taken = now end, context.finish) end
 					wrong("Not saved: " .. results.error_message_from_result(made))

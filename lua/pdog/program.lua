@@ -54,6 +54,7 @@ local deleting = require("pdog.permanent_deletion")
 local trash_places = require("pdog.trash_actions")
 local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
+local typed_save_paths = require("pdog.typed_save_path")
 local files_here = require("pdog.local_file_operations")
 local packings = require("files.archive_writer")
 local elements = require("ui.elements")
@@ -263,6 +264,7 @@ end
 --:   follow = following.Follow,
 --:   date_text = Function({}, { String }),
 --:   home = String,
+--:   create_typed_save_path_resolver = Function({ typed_save_paths.TypedSavePathDependencies }, { typed_save_paths.TypedSavePathResolver }),
 --:   own = Function({}, { Optional(String), Optional(String) }),
 --:   is_file = Function({ String }, { Boolean }),
 --:   read_file = Function({ String }, { Optional(String), Optional(String) }),
@@ -2351,7 +2353,7 @@ function M.new(o)
 	-- Writes a new file and goes on with it in place of this window: with its place, view, texts and their undo steps. What is unsaved here is in the new file, so nothing of it stays with
 	-- the original. taken(is_taken): whether own.out() leaves that out. The steps of the window itself, such as a rename, are about the original and don't go along.
 	local function save_as(own, name, content, folder_at, taken, finished)
-		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({}, {}))
+		--: is(own, Own); is(name, String); is(content, way.Content); is(folder_at, String); is(taken, Function({ Boolean }, {})); is(finished, Function({ Optional(String) }, {}))
 		--: returns()
 		opening = opening + 1
 		local function failed(why)
@@ -2360,7 +2362,7 @@ function M.new(o)
 			opening = opening - 1
 			taken(false)
 			own.show_message("Not saved: " .. why)
-			finished()
+			finished(why)
 		end
 		last_place = disk.path_from_address(folder_at) or last_place
 		work.create_file(name, content, folder_at, function(change, why, at)
@@ -2375,7 +2377,13 @@ function M.new(o)
 			state.at = to
 			if own.is_shared() then for field, text in pairs(done_in.texts(key_of(from))) do done_in.adopt(key_of(to), field, text) end end
 			open_at(to, new_name or name, object(state), function(new, trouble)
-				if not new then return failed(trouble) end
+				if not new then
+					-- The file is written, so this isn't a failure to save it.
+					opening = opening - 1
+					taken(false)
+					own.show_message("Saved, but it can't be opened: " .. trouble)
+					return finished(nil)
+				end
 				opening = opening - 1
 				is_deleted[own.id], is_passing[own.id] = true, true
 				own.close()
@@ -2386,7 +2394,7 @@ function M.new(o)
 					gone({ draft })
 				end
 				new.show_message("Saved as “" .. new.resource.name .. "”")
-				finished()
+				finished(nil)
 			end, nil, nil, true)
 		end)
 	end
@@ -2599,7 +2607,17 @@ function M.new(o)
 		end, file_with = function(name, content)
 			local path = o.file_with(name, content)
 			return path and percent.file_url_from_path(path)
-		end, create_file = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, save_as = save_as, save_location_prompt = { now = nil, changed = function()
+		end, create_file = function(name, content, folder_at, own, said) add(name, content, folder_at, own, nil, said) end, save_as = save_as, typed_save_path_resolver = o.create_typed_save_path_resolver({ typed_path_resource_client = reach, typed_path_type_descriptions = o.types, typed_path_home_folder = o.home, find_displayed_folder_path = function(at)
+			local path = disk.path_from_address(o.shelf.real_at(at))
+			if path then return o.shown(path) end
+			local remote = o.remote
+			return remote and remote.shown(at) or nil
+		end }), save_location_prompt = { now = nil, has_unsaved_changes = function(at)
+			local wanted_path = disk.path_from_address(at) or at
+			for _, key in ipairs(done_in.unsaved()) do if (disk.path_from_address(key) or key) == wanted_path then return true end end
+			for _, own in ipairs(all) do if own.is_unsaved() and (disk.path_from_address(own.resource.address) or own.resource.address) == wanted_path then return true end end
+			return false
+		end, changed = function()
 			for _, own in ipairs(all) do own.placing() end
 			-- The folder window that was only opened for the question.
 			local now, extra = program, asking_folder
@@ -2618,7 +2636,7 @@ function M.new(o)
 			end) end
 		end, add = function(name, content, folder_at, own, opens, told)
 			last_place = disk.path_from_address(folder_at) or last_place
-			add(name, content, folder_at, own, function(_, why) told(why == "") end, "Saved in " .. name_of(disk.path_from_address(folder_at) or ""), nil, nil, opens)
+			add(name, content, folder_at, own, function(_, why) told(why == "", why) end, "Saved in " .. name_of(disk.path_from_address(folder_at) or ""), nil, nil, opens)
 		end }, on_window_focused = function(own)
 			asked_now.seen(own.resource.address)
 			if o.versions and not has_newer then

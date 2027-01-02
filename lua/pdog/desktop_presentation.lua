@@ -318,8 +318,13 @@ local function open_window(o, options, over, is_added)
 				local text = on:get_text()
 				done(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
+		local column = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } --: is(column, List(elements.Element))
+		-- What is said about what is typed, such as where it will be saved.
+		for _, line in ipairs(now.lines) do
+			column[#column + 1] = { discriminator = "group", layout_manager = WRAPPED, control = { role = "status", name = line }, children = { { discriminator = "text", text = line, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo } } }
+		end
 		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
-			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } } } } } }
+			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = column } } } } }
 	end
 	local function copy_near()
 		--: returns(elements.Element)
