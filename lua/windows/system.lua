@@ -365,7 +365,7 @@ return function(options)
 		end,
 		connect_accessibility_bus = function() return nil end,
 		-- Not implemented for Windows. docs/windows.md describes what would provide them.
-		serve_requests = nil, create_application_list = nil, create_screen_capturer = nil, create_command_runner = nil, open_disks = nil, user_font_folder_path = nil, gpu_selector = nil, set_termination_deferred = nil, installed_programs = nil, cpu_architecture = nil, connect_global_shortcuts = nil, libarchive = nil, set_3d_model_limits = nil, list_environment = nil,
+		serve_requests = nil, create_application_list = nil, create_screen_capturer = nil, create_command_runner = nil, open_disks = nil, user_font_folder_path = nil, gpu_selector = nil, set_termination_deferred = nil, lock_directory_exclusively = nil, installed_programs = nil, cpu_architecture = nil, connect_global_shortcuts = nil, libarchive = nil, set_3d_model_limits = nil, list_environment = nil,
 		model_gpu_process = nil, open_url_with_default_app = nil, open_database = nil, pick_color = nil, create_process_listing = nil, read_3d_model = nil, set_windows_hidden = nil, sound_graph = nil, capture_all_screens = nil, create_terminal_process_starter = nil, list_desktop_windows = nil, image_encoder = nil,
 		-- Windows has one clipboard, which windows.data_exchange handles, and keeps its content when a program ends.
 		system_clipboards = nil, is_serving_clipboard = nil,

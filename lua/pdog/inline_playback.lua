@@ -324,20 +324,13 @@ function M.new(around, voices, host, stage)
 		host.redraw(key)
 		tell(now, false)
 	end
-	-- The next audio file in the shown order, or the one before: by rows, so as far as other files are between them.
+	-- The next audio file in the shown order, or the one before: by rows, so as far as other files are between them. The list keeps track of which are audio files
+	-- (list_view's is_next_or_previous_target), as this is asked for with every change that the desktop is told of.
 	local function find_audio_file_key(by)
 		--: is(by, Number)
 		--: returns(Optional(String))
-		local now, order = current, host.order()
-		local from = now and order.index_of(now.key)
-		if not from then return nil end
-		local i, count = from + by, order.count()
-		while i >= 1 and i <= count do
-			local key = order.key_at(i)
-			if key and M.is_sound(key) then return key end
-			i = i + by
-		end
-		return nil
+		local now = current
+		return now and host.order().find_next_or_previous_target_key(now.key, by) or nil
 	end
 	step = function(by, state)
 		local key = find_audio_file_key(by)
