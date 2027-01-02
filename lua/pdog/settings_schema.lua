@@ -174,6 +174,7 @@ function TypingHelp.read(at)
 		problem_markers = setting(at, "problem_markers", SWITCH, true, "Mark errors in the text."),
 		completion_suggestions = setting(at, "completion_suggestions", SWITCH, true, "Show suggestions while typing."),
 		hover_explanations = setting(at, "hover_explanations", SWITCH, true, "Show documentation on hover."),
+		replace_text_while_typing = setting(at, "replace_text_while_typing", SWITCH, true, "Replace text while typing, such as :smile: with the emoji."),
 	}, TypingHelp)
 end
 

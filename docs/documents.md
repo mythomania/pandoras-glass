@@ -45,6 +45,18 @@ has the reasons and limits that the code doesn't show.
 - Allowing more for a trusted folder isn't built. It would be a user setting per folder (extra readable folders, a writable one, network),
   never a file in the folder, which comes from the same stranger.
 
+## Emoji shortcodes and replacing text while typing
+
+Typing the closing colon of an emoji shortcode such as `:smile:` replaces it with the emoji, and undo brings back what was typed. Shortcodes are suggested after ":" and two characters. The names are
+JoyPixels' as emojibase-data has them, which are close to Discord's (`writing/from_emojibase.lua`, `licenses/emojibase.txt`). Suggestions leave out skin tones until "_t" is typed.
+
+- `writing.typed_text_replacer` is the interface for replacing text while typing. It's given the end of the caret's line after each typed text, so an implementation can act on any last character, such as the
+  space after an abbreviation or the ">" of "->". Shortcodes are `writing.emoji_shortcode_replacer` and `writing.emoji_shortcode_assistant`, a `writing.language_assistant`. Only
+  `pdog/startup/text_assistance.lua` chooses them, so they can be removed or replaced there.
+- Nothing is replaced or suggested in code: files in a programming or data language, and in prose the text between fences or "`" (`text/markdown_code_detection.lua`).
+- The opening colon mustn't follow a letter, a digit or ":", so that `key:value:` and IPv6 addresses stay as typed.
+- The setting `typing_help.replace_text_while_typing` turns replacing off, and `typing_help.completion_suggestions` the suggestions.
+
 ## Data files and settings
 
 - **The text is the only truth.** The tree and the table are read from it and every change is a text edit, so undo, saving and conflicts are

@@ -548,7 +548,7 @@ return function(outside, start)
 		open = function(at, title) app().open(at, title) end, at_of_path = function(path) return on_disk.entry_address_from_path(reach, path) end,
 		index_of = function(path) return indexes_early and indexes_early.folders.place(path) end, wave_color = function() return look.get_theme(nil, nil).colors.secondary_text_color end, log = log,
 		run_way = require("pdog.startup.script_runner")({ sys = sys, path_of = on_disk.path_from_address }),
-		text_help = require("pdog.startup.text_assistance")(sys, settings, sys.syntax_languages, on_disk.path_from_address, function(path) return disk.get_folder(path) end),
+		text_help = require("pdog.startup.text_assistance")(sys, settings, sys.syntax_languages, on_disk.path_from_address, function(path) return disk.get_folder(path) end, root),
 		repositories = require("pdog.startup.repositories")({ sys = sys, path_of = on_disk.path_from_address, log = log }),
 		above = function(at)
 			local place = (on_disk.path_from_address(at) or "/"):match("^(.*)/[^/]+$")

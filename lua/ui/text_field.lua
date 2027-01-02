@@ -11,6 +11,8 @@ local editor = require("text.editor")
 local text_edit = require("text.edit")
 local field_help = require("ui.field_help")
 local text_folding = require("text.folding")
+local markdown_code = require("text.markdown_code_detection")
+local typed_text_replacers = require("writing.typed_text_replacer")
 local text_layout = require("text.layout")
 local line_edits = require("text.line_edits")
 local virtualized_layout = require("text.virtualized_layout")
@@ -459,6 +461,75 @@ function Field:replace_range(start_byte, end_byte, text)
 	local selection = { anchor = start_byte + #text, caret = start_byte + #text } --: is(selection, text_edit.Selection)
 	edited_text:replace_ranges({ { pos = start_byte, removed = edited_text:get_text_range(start_byte, end_byte), inserted = text } }, "completion", { selection })
 	self:record_change()
+	return true
+end
+
+-- Sets what replaces text while it's typed (writing.typed_text_replacer), such as emoji shortcodes: list_typed_text_replacers() returns them, and is asked each time, so that it can
+-- follow the settings. The first one that proposes a replacement is used. nil: nothing is replaced.
+function Field:set_typed_text_replacers(list_typed_text_replacers)
+	--: is(list_typed_text_replacers, Optional(Function({}, { List(typed_text_replacers.TypedTextReplacer) })))
+	--: returns()
+	self.list_typed_text_replacers = list_typed_text_replacers
+end
+
+-- Whether the text at a position is code, where nothing is replaced or suggested for prose: a text that is edited as code, and code within prose.
+function Field:is_byte_offset_in_source_code(byte_offset)
+	--: is(byte_offset, Number)
+	--: returns(Boolean)
+	if self.code_options then return true end
+	local highlighting = self.live_highlighting
+	if highlighting then
+		for _, range in ipairs(highlighting:get_ranges_between(byte_offset, byte_offset + 1)) do
+			if range.highlight_name:find("^text%.literal") or range.highlight_name:find("^markup%.raw") then return true end
+		end
+	end
+	-- Highlighting alone doesn't tell: within a fence that names a language it's that language's.
+	return markdown_code.is_end_of_text_inside_markdown_code(self.edited_text:get_text_range(0, byte_offset))
+end
+
+-- At least this much of the caret's line is handed to a replacer, as writing.typed_text_replacer says.
+local MIN_LINE_BYTE_COUNT_FOR_TYPED_TEXT_REPLACERS = 200
+
+-- Must be called after a person has typed text. Replaces what the replacers propose at each caret, as one undo step of its own. Returns whether anything was replaced.
+function Field:apply_typed_text_replacers()
+	--: returns(Boolean)
+	local list_replacers, edited_text = self.list_typed_text_replacers, self.edited_text
+	if not list_replacers or not edited_text.can_change or edited_text.password or self.code_options then return false end
+	local replacers = list_replacers()
+	if #replacers == 0 then return false end
+	local replacements, selections_after, offset_change, previous_end_byte = {}, {}, 0, 0 --: is(replacements, List(text_edit.TextReplacement)); is(selections_after, List(text_edit.Selection))
+	local main_selection, main_index = edited_text.selected[#edited_text.selected], 1
+	for i, selection in ipairs(edited_text:list_selections_in_order()) do
+		local caret = selection.caret
+		if selection.anchor == caret then
+			local line_text_before_caret = edited_text:get_text_range(math.max(0, caret - MIN_LINE_BYTE_COUNT_FOR_TYPED_TEXT_REPLACERS), caret):match("[^\r\n]*$") or ""
+			line_text_before_caret = line_text_before_caret:gsub("^[\128-\191]+", "")
+			for _, replacer in ipairs(replacers) do
+				local typed_text_replacement = replacer.propose_typed_text_replacement(line_text_before_caret)
+				if not typed_text_replacement then continue end
+				local start_byte = caret - typed_text_replacement.replaced_byte_count_before_caret
+				if start_byte >= previous_end_byte and typed_text_replacement.replaced_byte_count_before_caret <= #line_text_before_caret and not self:is_byte_offset_in_source_code(start_byte) then
+					local replacement_text = typed_text_replacement.replacement_for_typed_text
+					replacements[#replacements + 1] = { pos = start_byte, removed = edited_text:get_text_range(start_byte, caret), inserted = replacement_text }
+					local new_caret = start_byte + offset_change + #replacement_text
+					selections_after[i] = { anchor = new_caret, caret = new_caret }
+					offset_change = offset_change + #replacement_text - (caret - start_byte)
+				end
+				break
+			end
+		end
+		selections_after[i] = selections_after[i] or { anchor = selection.anchor + offset_change, caret = caret + offset_change }
+		previous_end_byte = math.max(selection.anchor, caret)
+		if selection == main_selection then main_index = i end
+	end
+	local main_selection_after = selections_after[main_index]
+	if #replacements == 0 or not main_selection_after then return false end
+	table.remove(selections_after, main_index)
+	selections_after[#selections_after + 1] = main_selection_after
+	local help = self.help
+	if help then help:close_popup() end
+	-- A kind with a space is what the step is called where undo names it (pdog.open_text).
+	edited_text:replace_ranges(replacements, "text replacement while typing", selections_after)
 	return true
 end
 
