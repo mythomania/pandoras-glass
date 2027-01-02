@@ -218,6 +218,7 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 - A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
 - Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
 - "right click can show the context menu and seven directions": the menu takes one of eight (probably the lower), its action moves into the menu.
+- **"Show in folder" in the right-click menu** waits for the menu that can hold more than eight entries: every window's eight places are taken, Close and Copy path included.
 - Settings window with search: changed first, then by purpose, each with where it applies; shortcuts on a drawn keyboard; also from the tray.
 - Search finds actions, groups and settings by aliases ("we should have a complete set of aliases"; a check refuses actions without), with typos ("like 'trun' or 'rotte'"; not checked today).
 - Learning from wrong guesses ("we want to approach zero"): an action sought in Share and used from Edit is added to Share the first time, also after giving up. Only appends, only removes its

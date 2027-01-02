@@ -2813,7 +2813,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				end
 			end, on_drop_or_paste = function(given, at)
 				if given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] then
-					local to, add_to_shown_view = target(), new.add_folder_dragged_out_of_path
+					-- A view that isn't being edited takes it as it takes a dropped file.
+					local to, add_to_shown_view = target(), editing and new.add_folder_dragged_out_of_path or nil
 					local is_own = is_dragging_folder_out_of_own_path
 					local is_drop_ignored = is_own or to and not program.drop_actions.verb(given, to)
 					if is_drop_ignored or add_to_shown_view and not to then
