@@ -588,7 +588,7 @@ return function(outside, start)
 		sys.files, sys.memory, tools_, sys.now_unix_seconds, sys.find_app_folder_path,
 		screenshot_draft_storage.wrap_image_opener_for_screenshot_placeholders(function(image_source, on_image_opened) return sys.open_image_source(image_source, on_image_opened, nil) end))
 	local media_playback = require("pdog.startup.media_playback")(settings, disk_addresses.path_from_address, log,
-		sys.files, sys.memory, tools_, sys.now_unix_seconds, sys.find_app_folder_path, sys.get_storage_properties, sys.connect_dbus, sys.open_video, sys.play_video, sys.sound_output_device)
+		sys.files, sys.memory, tools_, sys.now_unix_seconds, sys.find_app_folder_path, sys.get_storage_properties, sys.connect_dbus, sys.open_video, sys.play_video, sys.sound_output_device, sys.getenv("XDG_RUNTIME_DIR"), sys.lock_directory_exclusively)
 	local desktop_applications = require("pdog.startup.desktop_applications").create_desktop_applications(sys.files, sys.getenv, sys.read_image)
 	local sound_connection_view_options = require("pdog.startup.sound_connections").create_viewer_options(desktop_applications.desktop_icon_files, sys.read_image, sys.list_desktop_windows)
 	local open_database = sys.open_database
@@ -974,6 +974,7 @@ return function(outside, start)
 	saving.finish()
 	-- What failed until now is part of the session: a setting that couldn't be saved, for example.
 	made_program.finish()
+	media_playback.delete_cover_art_directory()
 	clipboard.close()
 	sharing.stop()
 	indexes.close()
