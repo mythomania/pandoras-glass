@@ -42,6 +42,7 @@ local listeners = require("linux.listeners")
 local sandboxed_process = require("sandboxed_process.process")
 local linux_sandboxed_process = require("linux.sandboxed_process")
 local memories = require("bind.memory")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
 local linux_network = require("linux.network")
 local single_instance = require("linux.single_instance")
 local glyph_rasterizer = require("text.glyph_rasterizer")
@@ -93,6 +94,7 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --:   sqlite_library = Optional(c_sqlite.Library),
 --:   tls_library = Optional(c_tls.Library),
 --:   memory = memories.Memory,
+--:   vector_operation_compiler = vector_operation_interface.VectorOperationCompiler,
 --:   map_shared_memory = descriptors.MapSharedMemory,
 --:   architecture = String,
 --:   getenv = Function({ String }, { Optional(String) }),
@@ -107,6 +109,7 @@ local BUS_RESPONSE_TIMEOUT_MS = 250
 --: }
 --: extends(LinuxSystemOptions, polled_connection.PolledDbusConnectorConstructorDependency); extends(LinuxSystemOptions, socket_event_loops.SocketEventLoopConstructorDependency)
 --: extends(LinuxSystemOptions, dbus_bus_constructors.DbusBusConstructorDependency)
+--: extends(LinuxSystemOptions, platform_interface.VectorOperationCompilerHolder)
 --: extends(linux_connections.SocketConnection, web_server.Connection)
 --: extends(listeners.SocketListener, web_server.Listener)
 --: extends(inflate.Decoder, http.ContentDecoder)
@@ -459,6 +462,7 @@ function M.create_computer(options)
 		set_frequent_garbage_collection = garbage_collection.set_frequent_garbage_collection,
 		now_ms = process_functions.now_ms,
 		memory = memory,
+		vector_operation_compiler = options.vector_operation_compiler,
 		fonts = fonts,
 		glyphs = glyph_cache,
 		locale = locale,

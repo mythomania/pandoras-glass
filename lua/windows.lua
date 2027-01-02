@@ -45,6 +45,16 @@ return function(options)
 		return worker_context, requested_libraries
 	end
 	local buffer_strings = require("windows.buffer_strings")(system_options.c, system_options.memory)
+	-- A process may run new machine code if LuaJIT may compile and the system lets memory become executable.
+	local function load_vector_operation_source(source)
+		return assert(loadstring(source, "=vector operation"))()
+	end
+	local executable_memory = require("bind.raw_executable_memory")(ffi)
+	local can_run_vector_instructions = jit.arch == "x64" and jit.status() and executable_memory.load_search_code("\195") ~= nil
+	system_options.vector_operation_compiler = options.create_vector_operation_compiler(
+		{ find_byte_memory_address = binder.find_byte_memory_address, load_plain_lua_search_function_factory = load_vector_operation_source },
+		can_run_vector_instructions and { find_byte_memory_address = binder.find_byte_memory_address, load_sse2_search_function_factory = load_vector_operation_source,
+			executable_memory = executable_memory, machine_code_calling_convention = "windows_x64" } or nil)
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite, system_options.tls = requested_libraries.sqlite, requested_libraries.tls
 	system_options.root = assert(buffer_strings.path_from_native_path(options.root))

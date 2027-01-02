@@ -48,6 +48,11 @@
 --: View = { size = Method({}, { Number }), get = Method({ Number }, { Number }), text = Method({ Number, Number }, { String }),
 --:     view = Method({ Number, Number }, { View }) }
 --: extends(Bytes, View)
+--: ByteMemoryAddress = { byte_memory_address_is_opaque = Boolean }
+-- The address and size of a memory of bytes, or nil for anything else. Only for lua/vector_operations.
+--: FindByteMemoryAddress = Function({ View }, { ByteMemoryAddress, Number }, { Nil, Nil })
+--: ByteMemoryAddressFinder = { find_byte_memory_address = FindByteMemoryAddress }
+--: is_data_type(ByteMemoryAddressFinder)
 --: Memory = { Bytes = Function({ Number }, { Bytes }), Int16s = Function({ Number }, { Int16s }), UInt16s = Function({ Number }, { UInt16s }),
 --:     Int32s = Function({ Number }, { Int32s }), UInt32s = Function({ Number }, { UInt32s }), Int64s = Function({ Number }, { Int64s }),
 --:     UInt64s = Function({ Number }, { UInt64s }), Floats = Function({ Number }, { Floats }), Doubles = Function({ Number }, { Doubles }),

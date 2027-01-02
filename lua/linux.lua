@@ -11,6 +11,8 @@
 --   companion_of: returns a WorkerContext (worker_process.lua) or nil, then the libraries by name, and with the library "harfbuzz" also
 --     open_pictures, that of linux.worker_images.
 --   create_socket_event_loop: as in linux.socket_event_loop. Needed except with only_c
+--   create_vector_operation_compiler: that of pdog.startup.vector_operation_compiler_implementation. Needed except with only_c
+--     and companion_of
 --   create_database_opener: that of linux.databases. With companion_of, the WorkerContext has open_worker_database only if it's given
 --   process_name: the name that the kernel shows for this process, cut to 15 bytes (pdog.startup.process_names)
 local ffi = require("ffi")
@@ -62,6 +64,16 @@ return function(options)
 		end
 		return worker_context, requested_libraries, open_pictures
 	end
+	-- A process may run new machine code if LuaJIT may compile and the system lets memory become executable.
+	local function load_vector_operation_source(source)
+		return assert(loadstring(source, "=vector operation"))()
+	end
+	local executable_memory = require("bind.raw_executable_memory")(ffi)
+	local can_run_vector_instructions = jit.arch == "x64" and jit.status() and executable_memory.load_search_code("\195") ~= nil
+	system_options.vector_operation_compiler = options.create_vector_operation_compiler(
+		{ find_byte_memory_address = binder.find_byte_memory_address, load_plain_lua_search_function_factory = load_vector_operation_source },
+		can_run_vector_instructions and { find_byte_memory_address = binder.find_byte_memory_address, load_sse2_search_function_factory = load_vector_operation_source,
+			executable_memory = executable_memory, machine_code_calling_convention = "system_v" } or nil)
 	for key, value in pairs(options) do system_options[key] = value end
 	system_options.sqlite_library, system_options.tls_library = requested_libraries.sqlite, requested_libraries.tls
 	return require("linux.system").create_computer(system_options)

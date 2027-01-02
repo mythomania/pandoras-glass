@@ -7,7 +7,7 @@
 local root = arg[0]:match("^(.*)/lua/windows/packaged/[^/]*$") or "."
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local system = dofile(root .. "/lua/platform.lua")({ root = root, log = print })
+local system = dofile(root .. "/lua/platform.lua")({ root = root, log = print, create_vector_operation_compiler = require("pdog.startup.vector_operation_compiler_implementation").create_vector_operation_compiler })
 
 -- Lengths are in 64ths of the icon's width.
 local HALF_WIDTH, HALF_HEIGHT, CORNER_RADIUS, BEVEL_WIDTH = 12, 21, 5.5, 2.6

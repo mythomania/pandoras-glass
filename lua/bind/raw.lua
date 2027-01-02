@@ -488,6 +488,15 @@ return function(outside)
 		end
 	end
 
+	-- The address and size of a memory of Bytes, read-only ones too, for code that reads them without a wrapper of C:
+	-- lua/vector_operations. nil for anything else.
+	function raw.find_byte_memory_address(value)
+		if type(value) == "table" and value.layout == raw.plain.Bytes then
+			return value.p, value.length
+		end
+		return nil, nil
+	end
+
 	-- The methods of all layouts.
 	local function add_common(class, layout)
 		class.__index = class

@@ -233,6 +233,7 @@ Everything else relies on these being correct:
 - LuaJIT, the kernel and the libraries, and every claim.
 - The type checker (`lua/annotated_lua/`) and the sandbox (`lua/sandbox.lua`), which keeps `ffi` and `debug` away from checked code. Nothing verifies at run time that a program was checked.
 - `raw.lua`, `raw_linux.lua` and `raw_windows.lua`, the files of `lua/bind/` that use `ffi` and can't be type-checked. They only do what's impossible without it, and `core.lua` decides when. Other files that use `ffi`, such as `lua/linux.lua`, `lua/windows.lua` and those in `lua/library_process/`, are trusted as well.
+- `lua/vector_operations/`, which generates machine code, and `raw_executable_memory.lua`, which runs it: a mistake in the code generator can read or write any memory. The memory of the code is writable or executable, never both.
 - The rules in `core.lua`, `lifetimes.lua`, `call_plan_builder.lua` and `wrappers.lua`. They're type-checked, which doesn't rule out a wrong rule.
 - Floating-point numbers returned by C. LuaJIT stores other types as NaNs, so a NaN with chosen bits could forge a value. Numbers read from memory are checked; those returned directly by C can't be.
 

@@ -478,6 +478,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit" (later than the December 29 plan of compiler vectors), "for all vector ops obviously we'd need vanilla as
   fallback": describe each operation once, generate plain Lua and vector versions with equal results, choose at startup. For image encoding, resizing, checksums, and drawing on the CPU (soft
   picture at 1080p: 4.9 ms now, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+  `lua/vector_operations/` has the first part: a search for the record of bytes with the smallest integer value, with SSE2 on x86-64, used for the closest color of a palette
+  (`lua/image/closest_palette_color_search.lua`, which nothing calls yet). Not built: operations that write an array or add up values, other element types, AVX2, NEON, and a compiler
+  in worker and sandboxed processes.
 - Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
 - Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
 - **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).

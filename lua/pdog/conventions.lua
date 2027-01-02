@@ -228,6 +228,7 @@ return {
 		["lua/bind/raw.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_linux.lua"] = "calls C, whose values have no types",
 		["lua/bind/raw_windows.lua"] = "calls C, whose values have no types",
+		["lua/bind/raw_executable_memory.lua"] = "calls C, whose values have no types",
 		["lua/platform.lua"] = "takes the garbage collector and dofile from LuaJIT",
 		["lua/linux.lua"] = "takes the FFI, files and the environment from LuaJIT",
 		["lua/vulkan_loader.lua"] = "takes the FFI and a file from LuaJIT",

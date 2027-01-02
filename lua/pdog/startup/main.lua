@@ -68,12 +68,18 @@ local versions_of = require("pdog.versions")
 --: extends(files_on_disk.FileSystem, leading.WatchPathInspector); extends(files_on_disk.FileSystem, versions_of.Files); extends(files_on_disk.FileSystem, origins.Options)
 --: extends(on_disks.DiskFolders, listed_here.Disk)
 
+--: local plain_lua_vector_operation_compiler = require("vector_operations.plain_lua_vector_operation_compiler")
+--: local sse2_vector_operation_compiler = require("vector_operations.sse2_vector_operation_compiler")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+--: local vector_operation_compiler_implementation = require("pdog.startup.vector_operation_compiler_implementation")
 --: ComputerOptions = { root = String, app_id = String, mixer_name = String, name = String, log = Function({ String }, {}), libraries = List(String), index_keeping = String, process_name = String,
 --:   create_dbus_bus = Function({ dbus_bus_constructors.DbusConnectionDependencies }, { dbus_services.Bus }),
 --:   create_polled_dbus_connector = Function({ polled_connections.PolledConnectionOptions }, { polled_connections.PolledConnector }),
---:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }) }
+--:   create_socket_event_loop = Function({ libc.Library, memories.Memory, Function({ String }, {}) }, { socket_event_loops.SocketEventLoop }),
+--:   create_vector_operation_compiler = Function({ plain_lua_vector_operation_compiler.PlainLuaCompilerDependencies, Optional(sse2_vector_operation_compiler.Sse2CompilerDependencies) }, { vector_operation_interface.VectorOperationCompiler }) }
 --: extends(ComputerOptions, dbus_bus_constructors.DbusBusConstructorDependency); extends(ComputerOptions, polled_connections.PolledDbusConnectorConstructorDependency)
 --: extends(ComputerOptions, socket_event_loops.SocketEventLoopConstructorDependency)
+--: extends(ComputerOptions, vector_operation_compiler_implementation.VectorOperationCompilerConstructorDependency)
 --: Outside = {
 --:   root = String,
 --:   is_linux = Boolean,
@@ -95,7 +101,8 @@ return function(outside, start)
 	--: is(outside, Outside); is(start, passing.Start)
 	local root, source, log, own_state, on_web, dropped, named, action = outside.root, start.source, start.log, start.state, start.web, start.dropped, start.named, start.action
 	local sys = outside.computer({ root = root, app_id = "pdog", mixer_name = "Pandora's Glass", name = "pdog", log = log, libraries = { "tls", "sqlite" }, index_keeping = "pdog/index_start.lua", process_name = require("pdog.startup.process_names").name("pdog/start"), create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus,
-		create_polled_dbus_connector = require("pdog.startup.dbus").create_polled_dbus_connector, create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop })
+		create_polled_dbus_connector = require("pdog.startup.dbus").create_polled_dbus_connector, create_socket_event_loop = require("pdog.startup.socket_event_loop_implementation").create_socket_event_loop,
+		create_vector_operation_compiler = require("pdog.startup.vector_operation_compiler_implementation").create_vector_operation_compiler })
 	local home = sys.home_folder_path
 	-- Where each kind of thing is kept: on the disk, or where nothing can be written there, in memory (files.app_folders). Everything below is handed the path and works the same in either.
 	local function place_for(which)

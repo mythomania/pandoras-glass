@@ -24,6 +24,7 @@ local sandboxed_processes = require("sandboxed_process.process")
 local windows_sandboxed_processes = require("windows.sandboxed_process")
 local languages = require("writing.languages")
 local memories = require("bind.memory")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
 local mixed_sound_output = require("audio_io.mixed_sound_output")
 local net_http = require("net.http")
 local networks = require("windows.network")
@@ -69,7 +70,8 @@ local ERROR_SHARING_VIOLATION = 32
 -- root: The folder of this program, as a path of lua/path.lua.
 -- name: The name of the folder that the app stores its files in; nil if it stores none.
 -- index_keeping: The script of the worker process that maintains search indexes.
---: SystemOptions = { collector = garbage_collection.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: SystemOptions = { collector = garbage_collection.LuaCollector, getenv = Function({ String }, { Optional(String) }), index_keeping = Optional(String), c = win.Library, hb = c_harfbuzz.Library, sqlite = Optional(c_sqlite.Library), tls = Optional(c_tls.Library), memory = memories.Memory, vector_operation_compiler = vector_operation_interface.VectorOperationCompiler, root = String, app_id = String, name = Optional(String), log = Function({ String }, {}) }
+--: extends(SystemOptions, abilities.VectorOperationCompilerHolder)
 --: extends(file_system.OpenFile, font_file.FontFile)
 --: extends(inflate.Decoder, net_http.ContentDecoder)
 
@@ -246,6 +248,7 @@ return function(options)
 		now_ms = now_ms,
 		now_unix_seconds = now_unix_seconds,
 		memory = memory,
+		vector_operation_compiler = options.vector_operation_compiler,
 		fonts = all_fonts,
 		glyphs = glyph_images,
 		locale = locale,
