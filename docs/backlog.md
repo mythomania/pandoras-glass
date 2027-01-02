@@ -307,6 +307,8 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
     picks a meaning that fits both edits; the other meanings, with "only this file", are in a small menu. The default depends on all selected files: it fits as many as possible, never gives two the
     same name, and removes nothing from other names that wasn't removed in the edited one. To test on many sets of names before a screen is built.
   - Each input adds a step that works on the previous result; steps stay visible and can be changed. All new names are shown while editing, and files are renamed on Ctrl+S.
+- **Calculations and tables** wherever somebody is, without a spreadsheet: the design and the order of work are in [calculations.md](calculations.md). Also graphs, geometry and algebra. Functions with empty places that are filled by clicking things
+  are needed for automation in general.
 - **Conversion is only reachable for one open picture.** Many at once is built below the UI ([converting.md](converting.md)) and nothing calls it.
 - **Making pictures, GIFs and videos smaller or different,** "sota/best in class ux. like direct manip and the like. better than ezgif", and "everything they support" (ezgif.com, seen 2027-01-02; its video, audio
   and PDF menus weren't read completely). Waits for the image encoders and the UI design. Proposed: no separate tool. File size, dimensions and duration are changed where the window shows them, and the
