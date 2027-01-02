@@ -18,8 +18,8 @@ function M.Match(endpoint)
 	local function write(value, path)
 		--: is(value, search.Match)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("address", codec.text.write(value.address, path .. "/address")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("is_folder", codec.boolean.write(value.is_folder, path .. "/is_folder")), codec.serialize_field("parent_folder_names", codec.list(codec.text, endpoint).write(value.parent_folder_names, path .. "/parent_folder_names")), codec.serialize_field("line", codec.optional(codec.text).write(value.line, path .. "/line")), codec.serialize_field("rank", codec.number.write(value.rank, path .. "/rank")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["address"] = codec.text.write(value.address, path .. "/address"), ["name"] = codec.text.write(value.name, path .. "/name"), ["is_folder"] = codec.boolean.write(value.is_folder, path .. "/is_folder"), ["parent_folder_names"] = codec.list(codec.text, endpoint).write(value.parent_folder_names, path .. "/parent_folder_names"), ["line"] = codec.optional(codec.text).write(value.line, path .. "/line"), ["rank"] = codec.number.write(value.rank, path .. "/rank") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -40,8 +40,8 @@ function M.Wanted(_)
 	local function write(value, path)
 		--: is(value, search.Wanted)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("query", codec.text.write(value.query, path .. "/query")), codec.serialize_field("content_search_mode", codec.text.write(value.content_search_mode, path .. "/content_search_mode")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["query"] = codec.text.write(value.query, path .. "/query"), ["content_search_mode"] = codec.text.write(value.content_search_mode, path .. "/content_search_mode") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -62,8 +62,8 @@ function M.Asked(_)
 	local function write(value, path)
 		--: is(value, search.Asked)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("source", codec.text.write(value.source, path .. "/source")), codec.serialize_field("query", codec.text.write(value.query, path .. "/query")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["source"] = codec.text.write(value.source, path .. "/source"), ["query"] = codec.text.write(value.query, path .. "/query") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -84,8 +84,8 @@ function M.Row(_)
 	local function write(value, path)
 		--: is(value, search.Row)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("label", codec.text.write(value.label, path .. "/label")), codec.serialize_field("secondary_text", codec.text.write(value.secondary_text, path .. "/secondary_text")), codec.serialize_field("is_first", codec.boolean.write(value.is_first, path .. "/is_first")), codec.serialize_field("fit", codec.optional(codec.number).write(value.fit, path .. "/fit")), codec.serialize_field("address_to_open", codec.optional(codec.text).write(value.address_to_open, path .. "/address_to_open")), codec.serialize_field("copies", codec.optional(codec.text).write(value.copies, path .. "/copies")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["key"] = codec.text.write(value.key, path .. "/key"), ["label"] = codec.text.write(value.label, path .. "/label"), ["secondary_text"] = codec.text.write(value.secondary_text, path .. "/secondary_text"), ["is_first"] = codec.boolean.write(value.is_first, path .. "/is_first"), ["fit"] = codec.optional(codec.number).write(value.fit, path .. "/fit"), ["address_to_open"] = codec.optional(codec.text).write(value.address_to_open, path .. "/address_to_open"), ["copies"] = codec.optional(codec.text).write(value.copies, path .. "/copies") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -106,9 +106,9 @@ function M.Search(endpoint)
 	local function write(value, path)
 		--: is(value, search.Search)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Search_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local ask_function = value.ask
 		remote_methods["ask"] = { side_effects = "reads", call = function(json_value, result_path, callback)
@@ -120,9 +120,9 @@ function M.Search(endpoint)
 			local argument = M.Wanted(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return search_files_function(argument, on_result) end, codec.list_page(M.Match(endpoint), endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.search.Search", codec.join_fields({ codec.serialize_field("sources", codec.list(codec.text, endpoint).write(value.sources, path .. "/sources")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.search.Search", codec.create_json_object_without_null_fields({ ["sources"] = codec.list(codec.text, endpoint).write(value.sources, path .. "/sources") }), remote_methods)
 		Search_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

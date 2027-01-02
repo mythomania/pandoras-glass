@@ -27,7 +27,6 @@ local typed_sounds = require("key_sounds.typed_sounds")
 local values = require("web.json_validation")
 local way = require("pdog.viewer")
 local zip_beginning = require("key_sounds.zip_beginning")
-local json = require("web.json")
 --: local disk = require("pdog.disk")
 
 local M = {}
@@ -80,7 +79,7 @@ local function read_file_in_folder(file_byte_range_codec, context, folder_addres
 		local size_bytes = file.value.size_bytes
 		local too_large_result = results.failed("larger than " .. max_bytes / 2 ^ 20 .. " MiB")
 		if type(size_bytes) == "number" and size_bytes > max_bytes then return callback(too_large_result) end
-		context.resource_client.call(file.versioned_address, "read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = 0, byte_count = max_bytes + 1 }, "")), function(read_result)
+		context.resource_client.call(file.versioned_address, "read_part", file_byte_range_codec.write({ from_byte = 0, byte_count = max_bytes + 1 }, ""), function(read_result)
 			local bytes = read_result.discriminator == "done" and read_result.value.value or nil
 			if type(bytes) ~= "string" then return callback(results.failed("can't be read")) end
 			if #bytes > max_bytes then return callback(too_large_result) end

@@ -321,7 +321,7 @@ return function(o, of)
 			stop_levels()
 			if #keys == 0 then return end
 			followed = sign
-			local given = json.parse_surrogateescape(o.sound_connection_json_codecs.endpoint_keys_json_codec.write({ endpoint_keys = keys }, ""))
+			local given = o.sound_connection_json_codecs.endpoint_keys_json_codec.write({ endpoint_keys = keys }, "")
 			following_levels = reach.follow(reach.create_read_result_address(graph_at, "create_level_meter", given), "subscribe_to_levels", function(event)
 				if is_closed or event.discriminator ~= "heard" or followed ~= sign then return end
 				local function is_peak_level(item)
@@ -503,7 +503,7 @@ return function(o, of)
 				--: returns()
 				calls[#calls + 1] = function(go)
 					if verb == "disconnect" then keeps[ends.from], keeps[ends.to] = true, true end
-					ask(verb, json.parse_surrogateescape(o.sound_connection_json_codecs.connection_keys_json_codec.write({ source_key = ends.from, destination_key = ends.to }, "")), function(why)
+					ask(verb, o.sound_connection_json_codecs.connection_keys_json_codec.write({ source_key = ends.from, destination_key = ends.to }, ""), function(why)
 						go(why and ("Can't %s “%s” %s “%s”: %s."):format(verb, ends.from_name, verb == "connect" and "to" or "from", ends.to_name, why) or nil)
 					end)
 				end
@@ -513,7 +513,7 @@ return function(o, of)
 				--: is(kept, connection_store.SavedConnection); is(name, String)
 				--: returns()
 				calls[#calls + 1] = function(go)
-					ask(name, json.parse_surrogateescape(o.sound_connection_json_codecs.saved_connection_json_codec.write(kept, "")), function(why)
+					ask(name, o.sound_connection_json_codecs.saved_connection_json_codec.write(kept, ""), function(why)
 						go(why and ("Can't %s the connection: %s."):format(name == "forget_connection" and "forget" or "remember", why) or nil)
 					end)
 				end
@@ -525,7 +525,7 @@ return function(o, of)
 					change(one, "connect")
 					if is_first then
 						calls[#calls + 1] = function(go)
-							ask("remember_connection", json.parse_surrogateescape(o.sound_connection_json_codecs.connection_keys_json_codec.write({ source_key = one.from, destination_key = one.to }, "")), function(why, value)
+							ask("remember_connection", o.sound_connection_json_codecs.connection_keys_json_codec.write({ source_key = one.from, destination_key = one.to }, ""), function(why, value)
 								if why then return go(("Can't remember the connection: %s."):format(why)) end
 								local is_read, remembered = pcall(function() return o.sound_connection_json_codecs.remembered_connection_json_codec.read(value) end)
 								if not is_read then remembered = nil end

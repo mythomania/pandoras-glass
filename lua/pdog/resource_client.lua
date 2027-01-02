@@ -57,7 +57,7 @@ function M.create_local_client(reached, types)
 			return reached:reload_object(at, function(found)
 				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
-				local value = json.parse_surrogateescape(entry.object_json)
+				local value = json.parse_surrogateescape(json.serialize_surrogateescape(entry.object_json_value))
 				if value == nil then return told(results.failed(WRONG)) end
 				local there = { address = entry.address, type_name = entry.type_name, value = value, sensitivity = entry.sensitivity } --: is(there, Found)
 				told(results.success(there))

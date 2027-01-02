@@ -123,7 +123,7 @@ return function(file_byte_range_codec, o)
 				hear(result)
 			end)
 		end
-		reach.call(file_at, "read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = 0, byte_count = way.BEGINS }, "")), function(got)
+		reach.call(file_at, "read_part", file_byte_range_codec.write({ from_byte = 0, byte_count = way.BEGINS }, ""), function(got)
 			local begins = got.discriminator == "done" and got.value.value or nil
 			if type(begins) ~= "string" then return done() end
 			local last = 0

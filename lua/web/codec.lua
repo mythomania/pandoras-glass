@@ -1,4 +1,4 @@
--- Encodes the values of an interface as JSON and decodes them, so that a page can use the objects of the computer. Plain data is copied. An
+-- Converts the values of an interface to JSON values (web.json) and back, so that a page can use the objects of the computer. Plain data is copied. An
 -- object with functions becomes a reference to an address where its methods can be called. So does an object without functions that the
 -- method with a parameter marked results.Key finds, such as a row of search.item_list.
 -- lua/web/codecs_from_annotations/write_codecs.lua generates the codecs of each interface, such as lua/folders/folder_codec.lua. The
@@ -32,8 +32,8 @@ local M = {}
 --: RemoteMethod = { side_effects = SideEffects, item_method_name = Optional(String), can_destroy_data = Optional(Boolean), is_immutable = Optional(Boolean), call = Function({ Optional(Json), String, Function({ EncodedResult }, {}) }, { results.Operation }), subscribe_to_events = Optional(Function({ String, Function({ EncodedSubscriptionEvent }, {}) }, { results.Operation })) }
 --: is_data_type(RemoteMethod)
 -- type_name: Such as "folders.folder.Folder".
--- object_json: The complete object, with its address and the names of its methods.
---: RegisteredObject = { address = String, type_name = String, object_json = String, sensitivity = Sensitivity, remote_methods = Map(String, RemoteMethod) }
+-- object_json_value: The complete object, with its address and the names of its methods.
+--: RegisteredObject = { address = String, type_name = String, object_json_value = json.JsonObject, sensitivity = Sensitivity, remote_methods = Map(String, RemoteMethod) }
 -- types_hash: Of the result's type, or "" if the type can't change.
 --: CallRequest = { address = String, method_name = String, side_effects = SideEffects, argument_json = Optional(String), types_hash = String }
 -- type_name: Only for an object that was requested by its address.
@@ -42,15 +42,15 @@ local M = {}
 --: DecodedEvent = { discriminator = "heard", value = Json }
 --: DecodedSubscriptionEvent = OneOf(DecodedEvent, results.SubscriptionStarted, results.SubscriptionInterrupted)
 -- What differs between the computer and the page.
--- register_object(path, type_name, fields_json, remote_methods): Gives an object an address. Only on the computer. fields_json is like
---   `"name":"a","size_bytes":3`.
+-- register_object(path, type_name, object_fields, remote_methods): Gives an object an address. Only on the computer. object_fields has
+--   the object's data.
 -- find_object(address): Returns the registered object, or nil. Only on the computer.
 -- create_item_path(path, key, item_number): Returns the path of a list item. Only on the computer. The number is used if key is nil.
 -- send_request: Only in the page.
 -- subscribe_to_events(address, method_name, callback): Only in the page. nil if the page doesn't support subscriptions.
 local Endpoint = {} --: is_interface(Endpoint)
-function Endpoint.register_object(object_path, type_name, fields_json, remote_methods)
-	--: is(object_path, String); is(type_name, String); is(fields_json, String); is(remote_methods, Map(String, RemoteMethod))
+function Endpoint.register_object(object_path, type_name, object_fields, remote_methods)
+	--: is(object_path, String); is(type_name, String); is(object_fields, json.JsonObject); is(remote_methods, Map(String, RemoteMethod))
 	--: returns(RegisteredObject)
 end
 function Endpoint.find_object(object_address)
@@ -66,12 +66,12 @@ function Endpoint.send_request(call_request, on_response)
 	--: returns(results.Operation)
 end
 Endpoint.subscribe_to_events = {} --: is_interface_field(Endpoint.subscribe_to_events, Optional(Function({ String, String, Function({ DecodedSubscriptionEvent }, {}) }, { results.Operation })))
--- write(value, path): Returns the value as JSON. `path` is the path of the value, below which the objects in it get their addresses.
+-- write(value, path): Returns the value as a JSON value, which web.json turns into text. `path` is the path of the value, below which the objects in it get their addresses.
 -- read(json_value): Returns the value. Raises an error for another type, because the JSON is untrusted.
 -- key_from_value(value): Returns the field marked results.Key, or nil if the type has none.
 -- types_hash: Changes when the types change.
 -- bytes_from_value: If not nil, a result that consists only of this value is sent as these bytes instead of as JSON.
---: function JsonCodec(T) return { write = Function({ T, String }, { String }), read = Function({ Optional(Json) }, { T }), key_from_value = Function({ T }, { Optional(String) }), types_hash = String, bytes_from_value = Optional(Function({ T }, { String })) } end
+--: function JsonCodec(T) return { write = Function({ T, String }, { Json }), read = Function({ Optional(Json) }, { T }), key_from_value = Function({ T }, { Optional(String) }), types_hash = String, bytes_from_value = Optional(Function({ T }, { String })) } end
 
 local function reject_object() error("this holds a thing that isn't data", 0) end
 -- For types that only contain data, such as to save them as JSON. Raises an error if the value contains an object with functions.
@@ -87,17 +87,17 @@ function M.get_sensitivity()
 	--: returns(Sensitivity)
 	return current_sensitivity
 end
-local function serialize_content(text)
+local function write_content(text)
 	--: is(text, String)
 	--: returns(String)
 	if current_sensitivity ~= "a password" then current_sensitivity = "content" end
-	return json.serialize_surrogateescape_text(text)
+	return text
 end
-local function serialize_password(text)
+local function write_password(text)
 	--: is(text, String)
 	--: returns(String)
 	current_sensitivity = "a password"
-	return json.serialize_surrogateescape_text(text)
+	return text
 end
 
 local function no_key()
@@ -105,44 +105,42 @@ local function no_key()
 	return nil
 end
 
-M.text = { write = function(value) return json.serialize_surrogateescape_text(value) end, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.text, JsonCodec(String))
-M.number = { write = function(value) return json.serialize_number(value) end, read = json_validation.expect_number, key_from_value = no_key, types_hash = "" } --: is(M.number, JsonCodec(Number))
-M.boolean = { write = function(value) return value and "true" or "false" end, read = json_validation.expect_boolean, key_from_value = no_key, types_hash = "" } --: is(M.boolean, JsonCodec(Boolean))
-M.confidential = { write = serialize_password, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.confidential, JsonCodec(String))
-M.content = { write = serialize_content, read = json_validation.expect_text, key_from_value = no_key, types_hash = "", bytes_from_value = function(value)
-	serialize_content("")
-	return value
+M.text = { write = function(value) return value end, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.text, JsonCodec(String))
+M.number = { write = function(value) return value end, read = json_validation.expect_number, key_from_value = no_key, types_hash = "" } --: is(M.number, JsonCodec(Number))
+M.boolean = { write = function(value) return value end, read = json_validation.expect_boolean, key_from_value = no_key, types_hash = "" } --: is(M.boolean, JsonCodec(Boolean))
+M.confidential = { write = write_password, read = json_validation.expect_text, key_from_value = no_key, types_hash = "" } --: is(M.confidential, JsonCodec(String))
+M.content = { write = write_content, read = json_validation.expect_text, key_from_value = no_key, types_hash = "", bytes_from_value = function(value)
+	return write_content(value)
 end } --: is(M.content, JsonCodec(String))
-M.no_value = { write = function() return "{}" end, read = function(value)
+M.no_value = { write = function() return { discriminator = "object", fields = {} } end, read = function(value)
 	json_validation.expect_fields(value)
 	return {}
 end, key_from_value = no_key, types_hash = "" } --: is(M.no_value, JsonCodec(results.NoValue))
-M.credentials = { write = function(value) return '{"user_name":' .. json.serialize_surrogateescape_text(value.user_name) .. ',"password":' .. serialize_password(value.password) .. "}" end, read = function(value)
+M.credentials = { write = function(value) return { discriminator = "object", fields = { user_name = value.user_name, password = write_password(value.password) } } end, read = function(value)
 	local f = json_validation.expect_fields(value)
 	return { user_name = json_validation.expect_text(f.user_name), password = json_validation.expect_text(f.password) }
 end, key_from_value = no_key, types_hash = "" } --: is(M.credentials, JsonCodec(results.Credentials))
 
--- Returns the field of a JSON object, or "" if the value is nil. join_fields skips "".
-function M.serialize_field(name, value_json)
-	--: is(name, String)
-	--: is(value_json, String)
-	--: returns(String)
-	if value_json == "null" then return "" end
-	return '"' .. name .. '":' .. value_json
-end
-function M.join_fields(fields)
-	--: is(fields, List(String))
-	--: returns(String)
-	local present_fields = {} --: is(present_fields, List(String))
-	for _, field in ipairs(fields) do if field ~= "" then present_fields[#present_fields + 1] = field end end
-	return table.concat(present_fields, ",")
+local NULL = { discriminator = "null" } --: is(NULL, Json)
+
+-- Returns a JSON object with these fields, except those that are null: an absent value has no field.
+function M.create_json_object_without_null_fields(fields)
+	--: is(fields, Map(String, Json))
+	--: returns(json.JsonObject)
+	local present_fields = {} --: is(present_fields, Map(String, Json))
+	for name, value in pairs(fields) do
+		if type(value) ~= "table" then present_fields[name] = value
+		elseif value.discriminator ~= "null" then present_fields[name] = value
+		else end
+	end
+	return { discriminator = "object", fields = present_fields }
 end
 
 function M.optional(value_codec)
 	--: is(value_codec, JsonCodec(T))
 	--: returns(JsonCodec(Optional(T)))
 	return { write = function(value, path)
-		if value == nil then return "null" end
+		if value == nil then return NULL end
 		return value_codec.write(value, path)
 	end, read = function(value)
 		if json_validation.is_null_or_missing(value) then return nil end
@@ -151,9 +149,11 @@ function M.optional(value_codec)
 end
 
 M.data_loss = { write = function(value)
-	local content, since_unix_seconds = value.identifying_content, value.changes_missing_since_unix_seconds
-	local recognized_cause = value.recognized_cause
-	return '{"what":' .. json.serialize_surrogateescape_text(value.lost_item_description) .. (recognized_cause and ',"cause":' .. json.serialize_surrogateescape_text(recognized_cause) or "") .. ',"why":' .. json.serialize_surrogateescape_text(value.reason) .. (content and ',"content":' .. serialize_content(content) or "") .. (since_unix_seconds and ',"since_unix_seconds":' .. json.serialize_number(since_unix_seconds) or "") .. "}"
+	local content = value.identifying_content
+	local fields = { what = value.lost_item_description, why = value.reason } --: is(fields, Map(String, Json))
+	fields.cause, fields.since_unix_seconds = value.recognized_cause, value.changes_missing_since_unix_seconds
+	if content then fields.content = write_content(content) end
+	return { discriminator = "object", fields = fields }
 end, read = function(value)
 	local f = json_validation.expect_fields(value)
 	local content = nil --: is(content, Optional(String))
@@ -170,9 +170,9 @@ function M.list(item_codec, endpoint)
 	--: is(endpoint, Endpoint)
 	--: returns(JsonCodec(List(T)))
 	return { write = function(value, path)
-		local parts = {} --: is(parts, List(String))
-		for index, item in ipairs(value) do parts[index] = item_codec.write(item, endpoint.create_item_path(path, item_codec.key_from_value(item), index)) end
-		return "[" .. table.concat(parts, ",") .. "]"
+		local written_items = {} --: is(written_items, List(Json))
+		for index, item in ipairs(value) do written_items[index] = item_codec.write(item, endpoint.create_item_path(path, item_codec.key_from_value(item), index)) end
+		return { discriminator = "list", items = written_items }
 	end, read = function(value)
 		local items = {} --: is(items, List(T))
 		for _, json_value in ipairs(json_validation.expect_items(value)) do
@@ -188,7 +188,7 @@ function M.with_data_losses(value_codec, endpoint)
 	--: is(endpoint, Endpoint)
 	--: returns(JsonCodec(results.WithDataLosses(T)))
 	local data_losses_codec = M.list(M.data_loss, endpoint)
-	return { write = function(value, path) return '{"value":' .. value_codec.write(value.value, path) .. ',"losses":' .. data_losses_codec.write(value.data_losses, path) .. "}" end, read = function(value)
+	return { write = function(value, path) return { discriminator = "object", fields = { value = value_codec.write(value.value, path), losses = data_losses_codec.write(value.data_losses, path) } } end, read = function(value)
 		local f = json_validation.expect_fields(value)
 		return { value = value_codec.read(f.value), data_losses = data_losses_codec.read(f.losses) }
 	end, key_from_value = no_key, types_hash = value_codec.types_hash }
@@ -196,13 +196,13 @@ end
 
 -- Returns the JSON with which a page refers to an object of the computer.
 -- fields: The fields that distinguish the object's type from the others of a OneOf.
-function M.serialize_reference(address, fields)
+function M.create_json_reference(address, distinguishing_fields)
 	--: is(address, String)
-	--: is(fields, List(String))
-	--: returns(String)
-	local all_fields = { M.serialize_field("at", json.serialize_surrogateescape_text(address)) } --: is(all_fields, List(String))
-	for _, field in ipairs(fields) do all_fields[#all_fields + 1] = field end
-	return "{" .. M.join_fields(all_fields) .. "}"
+	--: is(distinguishing_fields, Map(String, Json))
+	--: returns(json.JsonObject)
+	local fields = { at = address } --: is(fields, Map(String, Json))
+	for name, value in pairs(distinguishing_fields) do fields[name] = value end
+	return { discriminator = "object", fields = fields }
 end
 
 -- Returns the set of method names from the `can` field of an object.
@@ -234,7 +234,7 @@ function M.serve_call(call, value_codec, path, callback)
 		local bytes = value_codec.bytes_from_value
 		M.reset_sensitivity()
 		if bytes then return callback({ discriminator = "bytes", bytes = bytes(result.value), sensitivity = M.get_sensitivity() }) end
-		local value_json = value_codec.write(result.value, path)
+		local value_json = json.serialize_surrogateescape(value_codec.write(result.value, path))
 		callback({ discriminator = "done", value = value_json, sensitivity = M.get_sensitivity() })
 	end)
 end
@@ -257,7 +257,7 @@ function M.serve_subscription(subscribe, event_codec, path, callback)
 	return subscribe({ on_started = function(subscription_start) callback({ discriminator = "started", can_have_missed_events = subscription_start.can_have_missed_events }) end, on_interrupted = function(error_message) callback({ discriminator = "interrupted", error_message = error_message }) end,
 		on_event = function(value)
 			M.reset_sensitivity()
-			local event_json = event_codec.write(value, path)
+			local event_json = json.serialize_surrogateescape(event_codec.write(value, path))
 			callback({ discriminator = "heard", value = event_json, sensitivity = M.get_sensitivity() })
 		end })
 end
@@ -288,15 +288,17 @@ function M.subscribe_to_remote_events(endpoint, address, name, event_codec, list
 end
 
 -- In the page: calls a method of an object on the computer.
-function M.call_remote_method(endpoint, address, name, side_effects, argument_json, value_codec, callback)
+function M.call_remote_method(endpoint, address, name, side_effects, argument, value_codec, callback)
 	--: is(endpoint, Endpoint)
 	--: is(address, String)
 	--: is(name, String)
 	--: is(side_effects, SideEffects)
-	--: is(argument_json, Optional(String))
+	--: is(argument, Optional(Json))
 	--: is(value_codec, JsonCodec(T))
 	--: is(callback, results.ResultCallback(T))
 	--: returns(results.Operation)
+	local argument_json = nil --: is(argument_json, Optional(String))
+	if argument ~= nil then argument_json = json.serialize_surrogateescape(argument) end
 	return endpoint.send_request({ address = address, method_name = name, side_effects = side_effects, argument_json = argument_json, types_hash = value_codec.types_hash }, function(decoded_result)
 		if decoded_result.discriminator ~= "done" then return callback(decoded_result) end
 		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
@@ -315,11 +317,13 @@ function M.list_page(item_codec, endpoint)
 	--: returns(JsonCodec(results.ListPage(T)))
 	local items_codec, data_losses_codec = M.list(item_codec, endpoint), M.list(M.data_loss, endpoint)
 	return { write = function(value, path)
-		local list_more, json_text = value.list_more, '{"items":' .. items_codec.write(value.items, path)
-		if #value.data_losses > 0 then json_text = json_text .. ',"losses":' .. data_losses_codec.write(value.data_losses, path) end
-		if not list_more then return json_text .. "}" end
-		local entry = endpoint.register_object(path .. "+", "", "", { list_more = { side_effects = "reads", call = function(_, _, callback) return M.serve_call(list_more, M.list_page(item_codec, endpoint), path .. "+", callback) end } })
-		return json_text .. ',"more":' .. json.serialize_surrogateescape_text(entry.address) .. "}"
+		local list_more, fields = value.list_more, { items = items_codec.write(value.items, path) } --: is(fields, Map(String, Json))
+		if #value.data_losses > 0 then fields.losses = data_losses_codec.write(value.data_losses, path) end
+		if list_more then
+			local entry = endpoint.register_object(path .. "+", "", { discriminator = "object", fields = {} }, { list_more = { side_effects = "reads", call = function(_, _, callback) return M.serve_call(list_more, M.list_page(item_codec, endpoint), path .. "+", callback) end } })
+			fields.more = entry.address
+		end
+		return { discriminator = "object", fields = fields }
 	end, read = function(value)
 		local f = json_validation.expect_fields(value)
 		local items, data_losses, list_more = items_codec.read(f.items), {}, nil

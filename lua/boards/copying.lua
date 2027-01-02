@@ -31,7 +31,7 @@ local kind = board_codec.Board(carried.DATA_ONLY_ENDPOINT)
 function M.write(board)
 	--: is(board, Board)
 	--: returns(String)
-	return saved_board.write_text(json.parse_surrogateescape(kind.write(board, "")) or error("what was just written can be read", 0))
+	return saved_board.write_text(kind.write(board, ""))
 end
 
 function M.read(text)

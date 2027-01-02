@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "cf0145f0"
+local TYPES_HASH = "fdbfd615"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local ImageTileReader_by_registered_object = weak_maps.create() --: is(ImageTileReader_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, tiles.ImageTileReader))
@@ -19,8 +19,8 @@ function M.TiledImageInfo(_)
 	local function write(value, path)
 		--: is(value, tiles.TiledImageInfo)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")), codec.serialize_field("frame_count", codec.number.write(value.frame_count, path .. "/frame_count")), codec.serialize_field("has_alpha", codec.boolean.write(value.has_alpha, path .. "/has_alpha")), codec.serialize_field("should_display_file", codec.boolean.write(value.should_display_file, path .. "/should_display_file")), codec.serialize_field("media_type", codec.text.write(value.media_type, path .. "/media_type")), codec.serialize_field("finest_mipmap_level", codec.number.write(value.finest_mipmap_level, path .. "/finest_mipmap_level")), codec.serialize_field("display_warning", codec.optional(codec.text).write(value.display_warning, path .. "/display_warning")), codec.serialize_field("shows_preview", codec.boolean.write(value.shows_preview, path .. "/shows_preview")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["width"] = codec.number.write(value.width, path .. "/width"), ["height"] = codec.number.write(value.height, path .. "/height"), ["frame_count"] = codec.number.write(value.frame_count, path .. "/frame_count"), ["has_alpha"] = codec.boolean.write(value.has_alpha, path .. "/has_alpha"), ["should_display_file"] = codec.boolean.write(value.should_display_file, path .. "/should_display_file"), ["media_type"] = codec.text.write(value.media_type, path .. "/media_type"), ["finest_mipmap_level"] = codec.number.write(value.finest_mipmap_level, path .. "/finest_mipmap_level"), ["display_warning"] = codec.optional(codec.text).write(value.display_warning, path .. "/display_warning"), ["shows_preview"] = codec.boolean.write(value.shows_preview, path .. "/shows_preview") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -41,8 +41,8 @@ function M.Tile(_)
 	local function write(value, path)
 		--: is(value, tiles.Tile)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("mipmap_level", codec.number.write(value.mipmap_level, path .. "/mipmap_level")), codec.serialize_field("column", codec.number.write(value.column, path .. "/column")), codec.serialize_field("row", codec.number.write(value.row, path .. "/row")), codec.serialize_field("frame_number", codec.number.write(value.frame_number, path .. "/frame_number")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["mipmap_level"] = codec.number.write(value.mipmap_level, path .. "/mipmap_level"), ["column"] = codec.number.write(value.column, path .. "/column"), ["row"] = codec.number.write(value.row, path .. "/row"), ["frame_number"] = codec.number.write(value.frame_number, path .. "/frame_number") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -63,8 +63,8 @@ function M.TileRequest(endpoint)
 	local function write(value, path)
 		--: is(value, tiles.TileRequest)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("tile", M.Tile(endpoint).write(value.tile, path .. "/tile")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["file"] = file_codec.File(endpoint).write(value.file, path .. "/file"), ["tile"] = M.Tile(endpoint).write(value.tile, path .. "/tile") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -85,9 +85,9 @@ function M.ImageTileReader(endpoint)
 	local function write(value, path)
 		--: is(value, tiles.ImageTileReader)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = ImageTileReader_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_info_function = value.read_info
 		remote_methods["read_info"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
@@ -104,9 +104,9 @@ function M.ImageTileReader(endpoint)
 			local argument = M.TileRequest(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return read_tile_function(argument, on_result) end, codec.content, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "image.tiles.ImageTileReader", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "image.tiles.ImageTileReader", codec.create_json_object_without_null_fields({  }), remote_methods)
 		ImageTileReader_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

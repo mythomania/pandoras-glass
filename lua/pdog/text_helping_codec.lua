@@ -17,8 +17,8 @@ function M.Kind(_)
 	--: returns(codec.JsonCodec(text_helping.Kind))
 	local function write(value)
 		--: is(value, text_helping.Kind)
-		--: returns(String)
-		return json.serialize_surrogateescape_text(value)
+		--: returns(json.Json)
+		return value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -43,8 +43,8 @@ function M.NewText(_)
 	local function write(value, path)
 		--: is(value, text_helping.NewText)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["text"] = codec.content.write(value.text, path .. "/text") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -65,8 +65,8 @@ function M.Place(_)
 	local function write(value, path)
 		--: is(value, text_helping.Place)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("at_byte", codec.number.write(value.at_byte, path .. "/at_byte")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["text"] = codec.content.write(value.text, path .. "/text"), ["at_byte"] = codec.number.write(value.at_byte, path .. "/at_byte") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -87,8 +87,8 @@ function M.Change(_)
 	local function write(value, path)
 		--: is(value, text_helping.Change)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("to_byte", codec.number.write(value.to_byte, path .. "/to_byte")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["from_byte"] = codec.number.write(value.from_byte, path .. "/from_byte"), ["to_byte"] = codec.number.write(value.to_byte, path .. "/to_byte"), ["text"] = codec.content.write(value.text, path .. "/text") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -109,8 +109,8 @@ function M.Run(_)
 	local function write(value, path)
 		--: is(value, text_helping.Run)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("how", codec.text.write(value.how, path .. "/how")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["text"] = codec.content.write(value.text, path .. "/text"), ["how"] = codec.text.write(value.how, path .. "/how") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -131,8 +131,8 @@ function M.Part(endpoint)
 	local function write(value, path)
 		--: is(value, text_helping.Part)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("kind", codec.text.write(value.kind, path .. "/kind")), codec.serialize_field("depth", codec.number.write(value.depth, path .. "/depth")), codec.serialize_field("sign", codec.content.write(value.sign, path .. "/sign")), codec.serialize_field("runs", codec.list(M.Run(endpoint), endpoint).write(value.runs, path .. "/runs")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["kind"] = codec.text.write(value.kind, path .. "/kind"), ["depth"] = codec.number.write(value.depth, path .. "/depth"), ["sign"] = codec.content.write(value.sign, path .. "/sign"), ["runs"] = codec.list(M.Run(endpoint), endpoint).write(value.runs, path .. "/runs") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -153,8 +153,8 @@ function M.Choice(endpoint)
 	local function write(value, path)
 		--: is(value, text_helping.Choice)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("label", codec.content.write(value.label, path .. "/label")), codec.serialize_field("about", codec.list(M.Part(endpoint), endpoint).write(value.about, path .. "/about")), codec.serialize_field("changes", codec.list(M.Change(endpoint), endpoint).write(value.changes, path .. "/changes")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["label"] = codec.content.write(value.label, path .. "/label"), ["about"] = codec.list(M.Part(endpoint), endpoint).write(value.about, path .. "/about"), ["changes"] = codec.list(M.Change(endpoint), endpoint).write(value.changes, path .. "/changes") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -175,8 +175,8 @@ function M.Problem(endpoint)
 	local function write(value, path)
 		--: is(value, text_helping.Problem)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("from_byte", codec.number.write(value.from_byte, path .. "/from_byte")), codec.serialize_field("to_byte", codec.number.write(value.to_byte, path .. "/to_byte")), codec.serialize_field("kind", M.Kind(endpoint).write(value.kind, path .. "/kind")), codec.serialize_field("message", codec.content.write(value.message, path .. "/message")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["from_byte"] = codec.number.write(value.from_byte, path .. "/from_byte"), ["to_byte"] = codec.number.write(value.to_byte, path .. "/to_byte"), ["kind"] = M.Kind(endpoint).write(value.kind, path .. "/kind"), ["message"] = codec.content.write(value.message, path .. "/message") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -197,8 +197,8 @@ function M.Problems(endpoint)
 	local function write(value, path)
 		--: is(value, text_helping.Problems)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("problems", codec.list(M.Problem(endpoint), endpoint).write(value.problems, path .. "/problems")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["problems"] = codec.list(M.Problem(endpoint), endpoint).write(value.problems, path .. "/problems") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -219,8 +219,8 @@ function M.Choices(endpoint)
 	local function write(value, path)
 		--: is(value, text_helping.Choices)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("choices", codec.list(M.Choice(endpoint), endpoint).write(value.choices, path .. "/choices")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["choices"] = codec.list(M.Choice(endpoint), endpoint).write(value.choices, path .. "/choices") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -241,8 +241,8 @@ function M.Explanation(endpoint)
 	local function write(value, path)
 		--: is(value, text_helping.Explanation)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("about", codec.list(M.Part(endpoint), endpoint).write(value.about, path .. "/about")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["about"] = codec.list(M.Part(endpoint), endpoint).write(value.about, path .. "/about") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -263,9 +263,9 @@ function M.TextHelping(endpoint)
 	local function write(value, path)
 		--: is(value, text_helping.TextHelping)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = TextHelping_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_problems_function = value.list_problems
 		remote_methods["list_problems"] = { side_effects = "reads", call = function(json_value, result_path, callback)
@@ -287,9 +287,9 @@ function M.TextHelping(endpoint)
 			local argument = M.Place(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return explain_function(argument, on_result) end, M.Explanation(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.text_helping.TextHelping", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.text_helping.TextHelping", codec.create_json_object_without_null_fields({  }), remote_methods)
 		TextHelping_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

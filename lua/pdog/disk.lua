@@ -48,7 +48,7 @@ function M.create_disk_addresses(disk_address_json_codecs)
 		--: is(reach, reaching.ResourceClient)
 		--: is(path, String)
 		--: returns(String)
-		return reach.create_read_result_address("open", "open_folder", json.parse_surrogateescape(disk_address_json_codecs.folder_to_open_json_codec.write({ path = path }, "")))
+		return reach.create_read_result_address("open", "open_folder", disk_address_json_codecs.folder_to_open_json_codec.write({ path = path }, ""))
 	end
 
 	local function entry_address_from_path(reach, path)
@@ -80,7 +80,7 @@ function M.create_disk_addresses(disk_address_json_codecs)
 	local function archive_folder_address_from_path(reach, path, within)
 		--: is(reach, reaching.ResourceClient); is(path, String); is(within, List(String))
 		--: returns(String)
-		return reach.create_read_result_address("open", "open_inside", json.parse_surrogateescape(disk_address_json_codecs.archive_to_open_json_codec.write({ path = path, within = within }, "")))
+		return reach.create_read_result_address("open", "open_inside", disk_address_json_codecs.archive_to_open_json_codec.write({ path = path, within = within }, ""))
 	end
 
 	local function inside_of(at)
@@ -108,7 +108,7 @@ function M.create_disk_addresses(disk_address_json_codecs)
 	local function place_at(reach, address)
 		--: is(reach, reaching.ResourceClient); is(address, String)
 		--: returns(String)
-		return reach.create_read_result_address("open", "open_place", json.parse_surrogateescape(disk_address_json_codecs.remote_place_to_open_json_codec.write({ address = address }, "")))
+		return reach.create_read_result_address("open", "open_place", disk_address_json_codecs.remote_place_to_open_json_codec.write({ address = address }, ""))
 	end
 
 	local function remote_location_from_address(at)

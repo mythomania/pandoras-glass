@@ -6,7 +6,7 @@ local json_validation = require("web.json_validation")
 local weak_maps = require("web.weak_map")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "7f539362"
+local TYPES_HASH = "a789b785"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local SentFile_by_registered_object = weak_maps.create() --: is(SentFile_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, chat.SentFile))
@@ -24,8 +24,8 @@ function M.Quoted(_)
 	local function write(value, path)
 		--: is(value, chat.Quoted)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("sender_name", codec.optional(codec.text).write(value.sender_name, path .. "/sender_name")), codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["sender_name"] = codec.optional(codec.text).write(value.sender_name, path .. "/sender_name"), ["text"] = codec.optional(codec.content).write(value.text, path .. "/text") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -46,17 +46,17 @@ function M.SentFile(endpoint)
 	local function write(value, path)
 		--: is(value, chat.SentFile)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = SentFile_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_function = value.read
 		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
 			return codec.serve_call(read_function, codec.content, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "chats.chat.SentFile", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("content_type", codec.text.write(value.content_type, path .. "/content_type")), codec.serialize_field("size_bytes", codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "chats.chat.SentFile", codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["content_type"] = codec.text.write(value.content_type, path .. "/content_type"), ["size_bytes"] = codec.optional(codec.number).write(value.size_bytes, path .. "/size_bytes") }), remote_methods)
 		SentFile_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -89,8 +89,8 @@ function M.NewFile(_)
 	local function write(value, path)
 		--: is(value, chat.NewFile)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("content_type", codec.text.write(value.content_type, path .. "/content_type")), codec.serialize_field("content", codec.content.write(value.content, path .. "/content")), codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["content_type"] = codec.text.write(value.content_type, path .. "/content_type"), ["content"] = codec.content.write(value.content, path .. "/content"), ["text"] = codec.optional(codec.content).write(value.text, path .. "/text") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -111,9 +111,9 @@ function M.Reaction(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Reaction)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Reaction_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local take_back_function = value.take_back
 		if take_back_function then
@@ -121,9 +121,9 @@ function M.Reaction(endpoint)
 				return codec.serve_call(take_back_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "chats.chat.Reaction", codec.join_fields({ codec.serialize_field("text", codec.text.write(value.text, path .. "/text")), codec.serialize_field("by_name", codec.text.write(value.by_name, path .. "/by_name")), codec.serialize_field("is_mine", codec.boolean.write(value.is_mine, path .. "/is_mine")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "chats.chat.Reaction", codec.create_json_object_without_null_fields({ ["text"] = codec.text.write(value.text, path .. "/text"), ["by_name"] = codec.text.write(value.by_name, path .. "/by_name"), ["is_mine"] = codec.boolean.write(value.is_mine, path .. "/is_mine") }), remote_methods)
 		Reaction_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -157,9 +157,9 @@ function M.Message(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Message)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Message_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local reply_function = value.reply
 		if reply_function then
@@ -188,9 +188,9 @@ function M.Message(endpoint)
 				return codec.serve_call(function(on_result) return react_function(argument, on_result) end, M.Reaction(endpoint), result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "chats.chat.Message", codec.join_fields({ codec.serialize_field("key", codec.optional(codec.text).write(value.key, path .. "/key")), codec.serialize_field("sender_name", codec.text.write(value.sender_name, path .. "/sender_name")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("said_at_unix_seconds", codec.number.write(value.said_at_unix_seconds, path .. "/said_at_unix_seconds")), codec.serialize_field("is_mine", codec.boolean.write(value.is_mine, path .. "/is_mine")), codec.serialize_field("answers", codec.optional(M.Quoted(endpoint)).write(value.answers, path .. "/answers")), codec.serialize_field("file", codec.optional(M.SentFile(endpoint)).write(value.file, path .. "/file")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "chats.chat.Message", codec.create_json_object_without_null_fields({ ["key"] = codec.optional(codec.text).write(value.key, path .. "/key"), ["sender_name"] = codec.text.write(value.sender_name, path .. "/sender_name"), ["text"] = codec.content.write(value.text, path .. "/text"), ["said_at_unix_seconds"] = codec.number.write(value.said_at_unix_seconds, path .. "/said_at_unix_seconds"), ["is_mine"] = codec.boolean.write(value.is_mine, path .. "/is_mine"), ["answers"] = codec.optional(M.Quoted(endpoint)).write(value.answers, path .. "/answers"), ["file"] = codec.optional(M.SentFile(endpoint)).write(value.file, path .. "/file") }), remote_methods)
 		Message_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -233,8 +233,8 @@ function M.Said(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Said)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"said\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["discriminator"] = "said", ["message"] = M.Message(endpoint).write(value.message, path .. "/message") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -255,8 +255,8 @@ function M.Edited(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Edited)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"edited\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["discriminator"] = "edited", ["message"] = M.Message(endpoint).write(value.message, path .. "/message") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -277,8 +277,8 @@ function M.Removed(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Removed)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"removed\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["discriminator"] = "removed", ["message"] = M.Message(endpoint).write(value.message, path .. "/message") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -299,8 +299,8 @@ function M.Reacted(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Reacted)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"reacted\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")), codec.serialize_field("reaction", M.Reaction(endpoint).write(value.reaction, path .. "/reaction")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["discriminator"] = "reacted", ["message"] = M.Message(endpoint).write(value.message, path .. "/message"), ["reaction"] = M.Reaction(endpoint).write(value.reaction, path .. "/reaction") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -321,8 +321,8 @@ function M.TakenBack(endpoint)
 	local function write(value, path)
 		--: is(value, chat.TakenBack)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("discriminator", "\"reaction taken back\""), codec.serialize_field("message", M.Message(endpoint).write(value.message, path .. "/message")), codec.serialize_field("reaction", M.Reaction(endpoint).write(value.reaction, path .. "/reaction")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["discriminator"] = "reaction taken back", ["message"] = M.Message(endpoint).write(value.message, path .. "/message"), ["reaction"] = M.Reaction(endpoint).write(value.reaction, path .. "/reaction") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -343,7 +343,7 @@ function M.Happening(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Happening)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		if value.discriminator == "said" then return M.Said(endpoint).write(value, path) end
 		if value.discriminator == "edited" then return M.Edited(endpoint).write(value, path) end
 		if value.discriminator == "removed" then return M.Removed(endpoint).write(value, path) end
@@ -379,8 +379,8 @@ function M.Person(_)
 	local function write(value, path)
 		--: is(value, chat.Person)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("shown_name", codec.optional(codec.text).write(value.shown_name, path .. "/shown_name")), codec.serialize_field("is_me", codec.boolean.write(value.is_me, path .. "/is_me")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["shown_name"] = codec.optional(codec.text).write(value.shown_name, path .. "/shown_name"), ["is_me"] = codec.boolean.write(value.is_me, path .. "/is_me") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -401,9 +401,9 @@ function M.Chat(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Chat)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Chat_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local send_text_function = value.send_text
 		remote_methods["send_text"] = { side_effects = "changes", call = function(json_value, result_path, callback)
@@ -436,9 +436,9 @@ function M.Chat(endpoint)
 				return codec.serve_call(function(on_result) return find_one_function(argument, on_result) end, codec.optional(M.Message(endpoint)), result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "chats.chat.Chat", codec.join_fields({ codec.serialize_field("can_have_lines", codec.boolean.write(value.can_have_lines, path .. "/can_have_lines")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "chats.chat.Chat", codec.create_json_object_without_null_fields({ ["can_have_lines"] = codec.boolean.write(value.can_have_lines, path .. "/can_have_lines") }), remote_methods)
 		Chat_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -475,8 +475,8 @@ function M.Several(endpoint)
 	local function write(value, path)
 		--: is(value, chat.Several)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("sent", codec.list(M.Message(endpoint), endpoint).write(value.sent, path .. "/sent")), codec.serialize_field("unclear", codec.optional(codec.text).write(value.unclear, path .. "/unclear")), codec.serialize_field("not_sent", codec.list(codec.text, endpoint).write(value.not_sent, path .. "/not_sent")), codec.serialize_field("why", codec.optional(codec.text).write(value.why, path .. "/why")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["sent"] = codec.list(M.Message(endpoint), endpoint).write(value.sent, path .. "/sent"), ["unclear"] = codec.optional(codec.text).write(value.unclear, path .. "/unclear"), ["not_sent"] = codec.list(codec.text, endpoint).write(value.not_sent, path .. "/not_sent"), ["why"] = codec.optional(codec.text).write(value.why, path .. "/why") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

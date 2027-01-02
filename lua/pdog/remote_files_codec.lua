@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local folder_codec = require("folders.folder_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "a7f4737a"
+local TYPES_HASH = "15c26829"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local RemoteFiles_by_registered_object = weak_maps.create() --: is(RemoteFiles_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, remote_files.RemoteFiles))
@@ -19,8 +19,8 @@ function M.What(endpoint)
 	local function write(value, path)
 		--: is(value, remote_files.What)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("folder", folder_codec.Folder(endpoint).write(value.folder, path .. "/folder")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("entity_tag", codec.text.write(value.entity_tag, path .. "/entity_tag")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["folder"] = folder_codec.Folder(endpoint).write(value.folder, path .. "/folder"), ["name"] = codec.text.write(value.name, path .. "/name"), ["entity_tag"] = codec.text.write(value.entity_tag, path .. "/entity_tag") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -41,8 +41,8 @@ function M.Put(_)
 	local function write(value, path)
 		--: is(value, remote_files.Put)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -63,8 +63,8 @@ function M.ToCopy(endpoint)
 	local function write(value, path)
 		--: is(value, remote_files.ToCopy)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("folder", folder_codec.Folder(endpoint).write(value.folder, path .. "/folder")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("entity_tag", codec.text.write(value.entity_tag, path .. "/entity_tag")), codec.serialize_field("to", folder_codec.Folder(endpoint).write(value.to, path .. "/to")), codec.serialize_field("to_name", codec.text.write(value.to_name, path .. "/to_name")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["folder"] = folder_codec.Folder(endpoint).write(value.folder, path .. "/folder"), ["name"] = codec.text.write(value.name, path .. "/name"), ["entity_tag"] = codec.text.write(value.entity_tag, path .. "/entity_tag"), ["to"] = folder_codec.Folder(endpoint).write(value.to, path .. "/to"), ["to_name"] = codec.text.write(value.to_name, path .. "/to_name") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -85,8 +85,8 @@ function M.Copied(endpoint)
 	local function write(value, path)
 		--: is(value, remote_files.Copied)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("losses", codec.list(codec.data_loss, endpoint).write(value.losses, path .. "/losses")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["losses"] = codec.list(codec.data_loss, endpoint).write(value.losses, path .. "/losses") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -107,9 +107,9 @@ function M.RemoteFiles(endpoint)
 	local function write(value, path)
 		--: is(value, remote_files.RemoteFiles)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = RemoteFiles_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local put_in_trash_function = value.put_in_trash
 		remote_methods["put_in_trash"] = { side_effects = "changes", call = function(json_value, result_path, callback)
@@ -121,9 +121,9 @@ function M.RemoteFiles(endpoint)
 			local argument = M.ToCopy(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return copy_function(argument, on_result) end, M.Copied(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.remote_files.RemoteFiles", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.remote_files.RemoteFiles", codec.create_json_object_without_null_fields({  }), remote_methods)
 		RemoteFiles_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

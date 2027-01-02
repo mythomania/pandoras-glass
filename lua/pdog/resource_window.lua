@@ -3008,7 +3008,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 				local size, from = now and now.value.size_bytes, 0
 				local function go_on()
 					--: returns()
-					reach.call(at, "read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = from, byte_count = text_files.PART }, "")), function(got)
+					reach.call(at, "read_part", file_byte_range_codec.write({ from_byte = from, byte_count = text_files.PART }, ""), function(got)
 						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
@@ -3038,7 +3038,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 			local at = exact_at
 			if not at then return hear(results.failed("The file hasn't been loaded.")) end
 			hear = told_saving(hear)
-			reach.call(at, "replace_in_chunks", json.parse_surrogateescape(expected_content_size_json_codec.write({ size_bytes = nil }, "")), function(begun)
+			reach.call(at, "replace_in_chunks", expected_content_size_json_codec.write({ size_bytes = nil }, ""), function(begun)
 				if begun.discriminator ~= "done" then return hear(begun) end
 				local value = begun.value.value
 				local writing = type(value) == "table" and value.discriminator == "object" and value.fields.at or nil
@@ -3204,7 +3204,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 			add_to = program.save_location_prompt and function(name, bytes, folder_at, opens, told) if program.save_location_prompt then program.save_location_prompt.add(name, bytes, folder_at, own, opens, told) end end or nil, save_as = program.save_as and own_save_as or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
 			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { input_surface = "key", position_px = nil }, nil) end, begins = function(hear)
-				reach.call(part.address, "read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = 0, byte_count = way.BEGINS }, "")), function(got)
+				reach.call(part.address, "read_part", file_byte_range_codec.write({ from_byte = 0, byte_count = way.BEGINS }, ""), function(got)
 					if got.discriminator ~= "done" then return hear(got) end
 					local value = got.value.value
 					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end

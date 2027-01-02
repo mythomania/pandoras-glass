@@ -63,7 +63,7 @@ local function file_of(data_loss_json_codec, file_byte_range_codec, reach, types
 	local version = value.version
 	local own = { is_same_as = function() return false end, size_bytes = number_of(value.size_bytes), changed_at_unix_seconds = number_of(value.changed_at_unix_seconds), version = type(version) == "string" and version or nil, is_program = nil,
 		unpacked_bytes_before_start = number_of(value.unpacked_bytes_before_start), data_losses_on_change = losses_of(data_loss_json_codec, value.data_losses_on_change), read = function(told) return bytes("read", nil, told) end,
-		read_part = function(range, told) return bytes("read_part", json.parse_surrogateescape(file_byte_range_codec.write({ from_byte = range.from_byte, byte_count = range.byte_count }, "")), told) end,
+		read_part = function(range, told) return bytes("read_part", file_byte_range_codec.write({ from_byte = range.from_byte, byte_count = range.byte_count }, ""), told) end,
 		replace = part.can.replace and function(content, told)
 			return reach.call(at, "replace", content, function(got)
 				if got.discriminator ~= "done" then return told(got) end

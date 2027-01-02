@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "b3469f7c"
+local TYPES_HASH = "0271e8f3"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local FontViews_by_registered_object = weak_maps.create() --: is(FontViews_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, font_views.FontViews))
@@ -19,8 +19,8 @@ function M.Section(_)
 	local function write(value, path)
 		--: is(value, font_views.Section)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("first", codec.number.write(value.first, path .. "/first")), codec.serialize_field("count", codec.number.write(value.count, path .. "/count")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["first"] = codec.number.write(value.first, path .. "/first"), ["count"] = codec.number.write(value.count, path .. "/count") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -41,8 +41,8 @@ function M.ToDescribe(endpoint)
 	local function write(value, path)
 		--: is(value, font_views.ToDescribe)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("index", codec.number.write(value.index, path .. "/index")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["file"] = file_codec.File(endpoint).write(value.file, path .. "/file"), ["index"] = codec.number.write(value.index, path .. "/index") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -63,8 +63,8 @@ function M.FontDescription(endpoint)
 	local function write(value, path)
 		--: is(value, font_views.FontDescription)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("faces", codec.number.write(value.faces, path .. "/faces")), codec.serialize_field("names", codec.list(codec.text, endpoint).write(value.names, path .. "/names")), codec.serialize_field("face", codec.content.write(value.face, path .. "/face")), codec.serialize_field("sections", codec.list(M.Section(endpoint), endpoint).write(value.sections, path .. "/sections")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["faces"] = codec.number.write(value.faces, path .. "/faces"), ["names"] = codec.list(codec.text, endpoint).write(value.names, path .. "/names"), ["face"] = codec.content.write(value.face, path .. "/face"), ["sections"] = codec.list(M.Section(endpoint), endpoint).write(value.sections, path .. "/sections") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -85,8 +85,8 @@ function M.Codes(endpoint)
 	local function write(value, path)
 		--: is(value, font_views.Codes)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("codes", codec.list(codec.number, endpoint).write(value.codes, path .. "/codes")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["codes"] = codec.list(codec.number, endpoint).write(value.codes, path .. "/codes") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -107,8 +107,8 @@ function M.Named(endpoint)
 	local function write(value, path)
 		--: is(value, font_views.Named)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("names", codec.list(codec.text, endpoint).write(value.names, path .. "/names")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["names"] = codec.list(codec.text, endpoint).write(value.names, path .. "/names") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -129,8 +129,8 @@ function M.Letters(_)
 	local function write(value, path)
 		--: is(value, font_views.Letters)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("text", codec.text.write(value.text, path .. "/text")), codec.serialize_field("path", codec.text.write(value.path, path .. "/path")), codec.serialize_field("left", codec.number.write(value.left, path .. "/left")), codec.serialize_field("top", codec.number.write(value.top, path .. "/top")), codec.serialize_field("width", codec.number.write(value.width, path .. "/width")), codec.serialize_field("height", codec.number.write(value.height, path .. "/height")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["text"] = codec.text.write(value.text, path .. "/text"), ["path"] = codec.text.write(value.path, path .. "/path"), ["left"] = codec.number.write(value.left, path .. "/left"), ["top"] = codec.number.write(value.top, path .. "/top"), ["width"] = codec.number.write(value.width, path .. "/width"), ["height"] = codec.number.write(value.height, path .. "/height") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -151,9 +151,9 @@ function M.FontViews(endpoint)
 	local function write(value, path)
 		--: is(value, font_views.FontViews)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = FontViews_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local describe_function = value.describe
 		remote_methods["describe"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
@@ -170,9 +170,9 @@ function M.FontViews(endpoint)
 			local argument = file_codec.File(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return letters_function(argument, on_result) end, M.Letters(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.font_views.FontViews", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.font_views.FontViews", codec.create_json_object_without_null_fields({  }), remote_methods)
 		FontViews_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

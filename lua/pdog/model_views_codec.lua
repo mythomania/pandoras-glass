@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "4e52ea2e"
+local TYPES_HASH = "90d69fe5"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local ModelViews_by_registered_object = weak_maps.create() --: is(ModelViews_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, model_views.ModelViews))
@@ -19,8 +19,8 @@ function M.Camera(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.Camera)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("field", codec.number.write(value.field, path .. "/field")), codec.serialize_field("pose", codec.list(codec.number, endpoint).write(value.pose, path .. "/pose")), codec.serialize_field("orthographic_half_height", codec.number.write(value.orthographic_half_height, path .. "/orthographic_half_height")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["name"] = codec.text.write(value.name, path .. "/name"), ["field"] = codec.number.write(value.field, path .. "/field"), ["pose"] = codec.list(codec.number, endpoint).write(value.pose, path .. "/pose"), ["orthographic_half_height"] = codec.number.write(value.orthographic_half_height, path .. "/orthographic_half_height") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -41,8 +41,8 @@ function M.Lack(_)
 	local function write(value, path)
 		--: is(value, model_views.Lack)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("text", codec.text.write(value.text, path .. "/text")), codec.serialize_field("is_minor", codec.boolean.write(value.is_minor, path .. "/is_minor")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["text"] = codec.text.write(value.text, path .. "/text"), ["is_minor"] = codec.boolean.write(value.is_minor, path .. "/is_minor") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -63,8 +63,8 @@ function M.ToPreview(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.ToPreview)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("max_size_px", codec.number.write(value.max_size_px, path .. "/max_size_px")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["file"] = file_codec.File(endpoint).write(value.file, path .. "/file"), ["max_size_px"] = codec.number.write(value.max_size_px, path .. "/max_size_px") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -85,8 +85,8 @@ function M.Limits(_)
 	local function write(value, path)
 		--: is(value, model_views.Limits)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("geometry_bytes", codec.number.write(value.geometry_bytes, path .. "/geometry_bytes")), codec.serialize_field("texture_bytes", codec.number.write(value.texture_bytes, path .. "/texture_bytes")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["geometry_bytes"] = codec.number.write(value.geometry_bytes, path .. "/geometry_bytes"), ["texture_bytes"] = codec.number.write(value.texture_bytes, path .. "/texture_bytes") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -107,8 +107,8 @@ function M.BufferAccessor(_)
 	local function write(value, path)
 		--: is(value, model_views.BufferAccessor)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("byte_offset", codec.number.write(value.byte_offset, path .. "/byte_offset")), codec.serialize_field("stride", codec.number.write(value.stride, path .. "/stride")), codec.serialize_field("component_type", codec.text.write(value.component_type, path .. "/component_type")), codec.serialize_field("component_count", codec.number.write(value.component_count, path .. "/component_count")), codec.serialize_field("is_normalized", codec.boolean.write(value.is_normalized, path .. "/is_normalized")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["byte_offset"] = codec.number.write(value.byte_offset, path .. "/byte_offset"), ["stride"] = codec.number.write(value.stride, path .. "/stride"), ["component_type"] = codec.text.write(value.component_type, path .. "/component_type"), ["component_count"] = codec.number.write(value.component_count, path .. "/component_count"), ["is_normalized"] = codec.boolean.write(value.is_normalized, path .. "/is_normalized") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -129,8 +129,8 @@ function M.MeshPrimitive(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.MeshPrimitive)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("mode", codec.text.write(value.mode, path .. "/mode")), codec.serialize_field("count", codec.number.write(value.count, path .. "/count")), codec.serialize_field("indices", codec.optional(M.BufferAccessor(endpoint)).write(value.indices, path .. "/indices")), codec.serialize_field("position", M.BufferAccessor(endpoint).write(value.position, path .. "/position")), codec.serialize_field("normal", codec.optional(M.BufferAccessor(endpoint)).write(value.normal, path .. "/normal")), codec.serialize_field("color", codec.optional(M.BufferAccessor(endpoint)).write(value.color, path .. "/color")), codec.serialize_field("uv", codec.optional(M.BufferAccessor(endpoint)).write(value.uv, path .. "/uv")), codec.serialize_field("vertex_end", codec.number.write(value.vertex_end, path .. "/vertex_end")), codec.serialize_field("index_end", codec.number.write(value.index_end, path .. "/index_end")), codec.serialize_field("base_color", codec.list(codec.number, endpoint).write(value.base_color, path .. "/base_color")), codec.serialize_field("alpha_mode", codec.text.write(value.alpha_mode, path .. "/alpha_mode")), codec.serialize_field("alpha_cutoff", codec.number.write(value.alpha_cutoff, path .. "/alpha_cutoff")), codec.serialize_field("is_double_sided", codec.boolean.write(value.is_double_sided, path .. "/is_double_sided")), codec.serialize_field("is_unlit", codec.boolean.write(value.is_unlit, path .. "/is_unlit")), codec.serialize_field("image", codec.optional(codec.number).write(value.image, path .. "/image")), codec.serialize_field("wrap_u", codec.text.write(value.wrap_u, path .. "/wrap_u")), codec.serialize_field("wrap_v", codec.text.write(value.wrap_v, path .. "/wrap_v")), codec.serialize_field("uv_transform", codec.list(codec.number, endpoint).write(value.uv_transform, path .. "/uv_transform")), codec.serialize_field("magnify", codec.optional(codec.text).write(value.magnify, path .. "/magnify")), codec.serialize_field("minify", codec.optional(codec.text).write(value.minify, path .. "/minify")), codec.serialize_field("between_levels", codec.optional(codec.text).write(value.between_levels, path .. "/between_levels")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["mode"] = codec.text.write(value.mode, path .. "/mode"), ["count"] = codec.number.write(value.count, path .. "/count"), ["indices"] = codec.optional(M.BufferAccessor(endpoint)).write(value.indices, path .. "/indices"), ["position"] = M.BufferAccessor(endpoint).write(value.position, path .. "/position"), ["normal"] = codec.optional(M.BufferAccessor(endpoint)).write(value.normal, path .. "/normal"), ["color"] = codec.optional(M.BufferAccessor(endpoint)).write(value.color, path .. "/color"), ["uv"] = codec.optional(M.BufferAccessor(endpoint)).write(value.uv, path .. "/uv"), ["vertex_end"] = codec.number.write(value.vertex_end, path .. "/vertex_end"), ["index_end"] = codec.number.write(value.index_end, path .. "/index_end"), ["base_color"] = codec.list(codec.number, endpoint).write(value.base_color, path .. "/base_color"), ["alpha_mode"] = codec.text.write(value.alpha_mode, path .. "/alpha_mode"), ["alpha_cutoff"] = codec.number.write(value.alpha_cutoff, path .. "/alpha_cutoff"), ["is_double_sided"] = codec.boolean.write(value.is_double_sided, path .. "/is_double_sided"), ["is_unlit"] = codec.boolean.write(value.is_unlit, path .. "/is_unlit"), ["image"] = codec.optional(codec.number).write(value.image, path .. "/image"), ["wrap_u"] = codec.text.write(value.wrap_u, path .. "/wrap_u"), ["wrap_v"] = codec.text.write(value.wrap_v, path .. "/wrap_v"), ["uv_transform"] = codec.list(codec.number, endpoint).write(value.uv_transform, path .. "/uv_transform"), ["magnify"] = codec.optional(codec.text).write(value.magnify, path .. "/magnify"), ["minify"] = codec.optional(codec.text).write(value.minify, path .. "/minify"), ["between_levels"] = codec.optional(codec.text).write(value.between_levels, path .. "/between_levels") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -151,8 +151,8 @@ function M.Draw(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.Draw)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("primitive_index", codec.number.write(value.primitive_index, path .. "/primitive_index")), codec.serialize_field("matrix", codec.list(codec.number, endpoint).write(value.matrix, path .. "/matrix")), codec.serialize_field("is_mirrored", codec.boolean.write(value.is_mirrored, path .. "/is_mirrored")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["primitive_index"] = codec.number.write(value.primitive_index, path .. "/primitive_index"), ["matrix"] = codec.list(codec.number, endpoint).write(value.matrix, path .. "/matrix"), ["is_mirrored"] = codec.boolean.write(value.is_mirrored, path .. "/is_mirrored") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -173,8 +173,8 @@ function M.Described(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.Described)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("bounds_min", codec.list(codec.number, endpoint).write(value.bounds_min, path .. "/bounds_min")), codec.serialize_field("bounds_max", codec.list(codec.number, endpoint).write(value.bounds_max, path .. "/bounds_max")), codec.serialize_field("scale", codec.number.write(value.scale, path .. "/scale")), codec.serialize_field("center", codec.list(codec.number, endpoint).write(value.center, path .. "/center")), codec.serialize_field("vertex_bytes", codec.number.write(value.vertex_bytes, path .. "/vertex_bytes")), codec.serialize_field("index_bytes", codec.number.write(value.index_bytes, path .. "/index_bytes")), codec.serialize_field("mesh_primitives", codec.list(M.MeshPrimitive(endpoint), endpoint).write(value.mesh_primitives, path .. "/mesh_primitives")), codec.serialize_field("draw_calls", codec.list(M.Draw(endpoint), endpoint).write(value.draw_calls, path .. "/draw_calls")), codec.serialize_field("images", codec.list(codec.number, endpoint).write(value.images, path .. "/images")), codec.serialize_field("warnings", codec.list(M.Lack(endpoint), endpoint).write(value.warnings, path .. "/warnings")), codec.serialize_field("cameras", codec.list(M.Camera(endpoint), endpoint).write(value.cameras, path .. "/cameras")), codec.serialize_field("front", codec.number.write(value.front, path .. "/front")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["bounds_min"] = codec.list(codec.number, endpoint).write(value.bounds_min, path .. "/bounds_min"), ["bounds_max"] = codec.list(codec.number, endpoint).write(value.bounds_max, path .. "/bounds_max"), ["scale"] = codec.number.write(value.scale, path .. "/scale"), ["center"] = codec.list(codec.number, endpoint).write(value.center, path .. "/center"), ["vertex_bytes"] = codec.number.write(value.vertex_bytes, path .. "/vertex_bytes"), ["index_bytes"] = codec.number.write(value.index_bytes, path .. "/index_bytes"), ["mesh_primitives"] = codec.list(M.MeshPrimitive(endpoint), endpoint).write(value.mesh_primitives, path .. "/mesh_primitives"), ["draw_calls"] = codec.list(M.Draw(endpoint), endpoint).write(value.draw_calls, path .. "/draw_calls"), ["images"] = codec.list(codec.number, endpoint).write(value.images, path .. "/images"), ["warnings"] = codec.list(M.Lack(endpoint), endpoint).write(value.warnings, path .. "/warnings"), ["cameras"] = codec.list(M.Camera(endpoint), endpoint).write(value.cameras, path .. "/cameras"), ["front"] = codec.number.write(value.front, path .. "/front") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -195,8 +195,8 @@ function M.Piece(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.Piece)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("is_indices", codec.boolean.write(value.is_indices, path .. "/is_indices")), codec.serialize_field("start_byte", codec.number.write(value.start_byte, path .. "/start_byte")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["file"] = file_codec.File(endpoint).write(value.file, path .. "/file"), ["is_indices"] = codec.boolean.write(value.is_indices, path .. "/is_indices"), ["start_byte"] = codec.number.write(value.start_byte, path .. "/start_byte") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -217,8 +217,8 @@ function M.ToTexture(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.ToTexture)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("file", file_codec.File(endpoint).write(value.file, path .. "/file")), codec.serialize_field("image", codec.number.write(value.image, path .. "/image")), codec.serialize_field("size", codec.number.write(value.size, path .. "/size")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ ["file"] = file_codec.File(endpoint).write(value.file, path .. "/file"), ["image"] = codec.number.write(value.image, path .. "/image"), ["size"] = codec.number.write(value.size, path .. "/size") })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -239,9 +239,9 @@ function M.ModelViews(endpoint)
 	local function write(value, path)
 		--: is(value, model_views.ModelViews)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = ModelViews_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local limits_function = value.limits
 		remote_methods["limits"] = { side_effects = "reads", call = function(_, result_path, callback)
@@ -272,9 +272,9 @@ function M.ModelViews(endpoint)
 			local argument = M.ToTexture(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return texture_function(argument, on_result) end, codec.content, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.model_views.ModelViews", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.model_views.ModelViews", codec.create_json_object_without_null_fields({  }), remote_methods)
 		ModelViews_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

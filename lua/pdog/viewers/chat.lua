@@ -11,7 +11,6 @@ local results = require("results")
 local thing = require("pdog.resource")
 local things = require("ui.page_description")
 local way = require("pdog.viewer")
-local json = require("web.json")
 
 --: local json_codec_types = require("web.json_codec_types")
 --: Options = { document = way.Viewer, view_of = Function({ String }, { Optional(String) }), file_byte_range_codec = json_codec_types.FileByteRangeCodec }
@@ -59,7 +58,7 @@ return function(o)
 					--: is(from, Number); is(count, Number); is(hear, results.ResultCallback(String))
 					--: returns()
 					if type(file_at) ~= "string" then return hear(results.failed("The path no longer points to a file.")) end
-					around.resource_client.call(file_at, "read_part", json.parse_surrogateescape(o.file_byte_range_codec.write({ from_byte = from, byte_count = count }, "")), function(got)
+					around.resource_client.call(file_at, "read_part", o.file_byte_range_codec.write({ from_byte = from, byte_count = count }, ""), function(got)
 						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
