@@ -1,9 +1,12 @@
 -- Sharing with other devices, off until the person turns it on: the web page, and what each device sees of what is shared.
 --
---   sharing({ character_names, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of }, file_system, memory_allocator, event_loop, get_current_unix_seconds, generate_random_bytes, create_app_folder, open_image_source, open_video, font_reader, start_page_builder, web_server, list_local_ip_addresses, collect_garbage_for_ms) -> sharing: pdog.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
+--   sharing({ character_names, log, state, source, home, saving, settings, look, reach, types, disk, trash, models, ways, coloring, schemas, sources, notebook_folders, index_of, container_formats }, file_system, memory_allocator, event_loop, get_current_unix_seconds, generate_random_bytes, create_app_folder, open_image_source, open_video, font_reader, start_page_builder, web_server, list_local_ip_addresses, collect_garbage_for_ms) -> sharing: pdog.sharing. prepare(told): builds the page, told(why): why it can't be built, or nil.
 --     serve(now, bases, devices, keep) -> pdog.web_page's Page, or nil and why
 --     models, ways, schemas, sources: of the modules here with these names. source: the folder of the program. disk: linux.system's create_disk_folders(). index_of(path): its index, or nil
+--     container_formats: the archive formats that a device can open (pdog.local_opener's formats)
 local file_systems = require("files.file_system")
+local insides = require("files.container_formats")
+local path_lookup = require("folders.path_lookup")
 local memories = require("bind.memory")
 local app_folders = require("files.app_folders")
 local browser_origin_ports = require("pdog.browser_origin_ports")
@@ -36,6 +39,7 @@ local open_text = require("pdog.open_text")
 local own_settings = require("pdog.settings")
 local file_search = require("pdog.file_search")
 local reaching = require("pdog.resource_client")
+local resource_opener = require("pdog.resource_opener")
 local results = require("results")
 local savings = require("files.save_queue")
 local servers = require("web.server")
@@ -74,8 +78,44 @@ local zip_format = require("files.formats.zip")
 --:   notebook_folders = Function({}, { List(note_files.Folder) }),
 --:   index_of = Function({ String }, { Optional(file_search.Place) }),
 --:   browser_origin_ports = browser_origin_ports.BrowserOriginPorts,
+--:   container_formats = List(insides.ContainerFormat),
 --: }
 --: is_data_type(Options)
+
+-- The folder at a path below another one, looked up each time it's used. Links are followed only within that one (folders.path_lookup), so
+-- a path that a device names can't lead out of what is shared with it.
+local function create_folder_found_by_relative_path(outermost_folder, path)
+	--: is(outermost_folder, folders.Folder); is(path, String)
+	--: returns(folders.Folder)
+	local names = {} --: is(names, List(String))
+	for name in path:gmatch("[^/]+") do names[#names + 1] = name end
+	-- use: Called with the folder, or with nil and the failure.
+	local function find_folder(use)
+		--: is(use, Function({ Optional(folders.Folder), Optional(results.ErrorResult) }, {}))
+		--: returns(results.Operation)
+		return path_lookup.find_entry_at_path({ outermost_folder }, names, function(found)
+			if found.discriminator ~= "done" then return use(nil, found) end
+			local chain = found.value and found.value.folder_chain_at_path
+			if not chain then return use(nil, results.failed("That folder doesn't exist.")) end
+			use(chain[#chain], nil)
+		end)
+	end
+	return { list = function(callback)
+		local operation_sequence = results.create_operation_sequence()
+		operation_sequence.set_current_operation(find_folder(function(folder, failure)
+			if not folder then return callback(failure or results.failed("")) end
+			operation_sequence.set_current_operation(folder.list(callback))
+		end))
+		return operation_sequence.operation
+	end, find_entry_by_name = function(name, callback)
+		local operation_sequence = results.create_operation_sequence()
+		operation_sequence.set_current_operation(find_folder(function(folder, failure)
+			if not folder then return callback(failure or results.failed("")) end
+			operation_sequence.set_current_operation(folder.find_entry_by_name(name, callback))
+		end))
+		return operation_sequence.operation
+	end }
+end
 
 return function(o, file_system, memory_allocator, event_loop, get_current_unix_seconds, generate_random_bytes, create_app_folder, open_image_source, open_video, font_reader, start_page_builder, web_server, list_local_ip_addresses, collect_garbage_for_ms)
 	--: is(o, Options)
@@ -90,6 +130,8 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 	local tiles = nil --: is(tiles, Optional(tiles_of.ImageTileReader))
 	-- What each device has done, for as long as the program runs.
 	local histories, made_pictures, open_models = {}, {}, {}
+	-- Kept between requests, because an opener keeps the listings of the archives that were opened last. By device and what is shared with it.
+	local archive_openers_by_device_and_share = {} --: is(archive_openers_by_device_and_share, Map(String, resource_opener.Opener))
 	--: is(histories, Map(String, shared_folder.History)); is(made_pictures, Map(String, editing_pictures.Made)); is(open_models, Map(String, drawing_models.All))
 	local model_writer, font_line = nil, nil --: is(model_writer, Optional(written_of.EncodedImageCache)); is(font_line, Optional(serving_fonts.Line))
 	local function open_picture(from, told)
@@ -160,17 +202,36 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 			if change then change.only_saves = only_saves end
 			return shared_folder.new({ folder = folder, path = path, history = history, tools = tools, change = change })
 		end
+		local function create_archive_opener_for_shared_folder(shared)
+			--: is(shared, shared_folder.Shared)
+			--: returns(resource_opener.Opener)
+			local key = device .. "\0" .. gives
+			local opener = archive_openers_by_device_and_share[key] or require("pdog.local_opener")({ at = function(path) return create_folder_found_by_relative_path(shared.folder, path) end,
+				-- Only what is in an archive can be opened: no folder by its path, and no other computer.
+				kind = function() return nil end, home = "/", tools = tools, place = function(_, callback)
+					--: is(callback, results.ResultCallback(folders.Folder))
+					return results.deliver_later(tools, callback, results.failed("Only what is shared can be opened."))
+				end, formats = o.container_formats })
+			archive_openers_by_device_and_share[key] = opener
+			-- The listings are kept between requests, but a Shared only for one, so each request allows what it opens as a source of a copy.
+			return { open_folder = opener.open_folder, open_place = opener.open_place, open_inside = function(where, told)
+				return opener.open_inside(where, function(result)
+					if result.discriminator ~= "done" then return told(result) end
+					told(results.success(shared.wrap_folder_as_allowed_copy_source(result.value)))
+				end)
+			end }
+		end
 		local path = sharings.path_from_share_grant(gives)
 		local kind = path and file_system.find_file_type(path)
 		local place, name = (path or ""):match("^(.*)/([^/]+)$")
 		if path and kind == "dir" then
 			local own = limited(disk.get_folder(path), path, false)
-			return { folder = own.folder, name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own) }
+			return { folder = own.folder, archive_opener = create_archive_opener_for_shared_folder(own), name = name or "/", notebooks = notebooks_in(path, name or "/", false), can_change = change ~= nil, files = own.files, removed = own.removed, edits = edits_of(own), models = models_of(own, false), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own) }
 		end
 		if kind == "file" and name and place then
 			if place == "" then place = "/" end
 			local own = limited(require("folders.single_entry_folder")(disk.get_folder(place), name), place, true)
-			return { folder = own.folder, can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = thing.in_folder(reach, "", name) }
+			return { folder = own.folder, archive_opener = create_archive_opener_for_shared_folder(own), can_change = change ~= nil, edits = edits_of(own), models = models_of(own, true), fonts = fonts_of(own), waveforms = waveforms_of(own), spectrograms = spectrograms_of(own), documents = documents_of(own), name = "Shared", notebooks = notebooks_in(place, "Shared", true), shows = thing.in_folder(reach, "", name) }
 		end
 		return nil, (name or "The shared item") .. " no longer exists."
 	end
@@ -199,7 +260,7 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 		local tiles_now = tiles or making_tiles.create_tile_reader({ event_loop = tools, open_image = open_picture, encoded_image_cache = new_written() })
 		tiles = tiles_now
 		local function serve_page()
-			return web_page.serve({ file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
+			return web_page.serve({ create_resource_opener_json_codec = require("pdog.resource_opener_codec").Opener, file_byte_range_codec = require("files.file_codec").Range(require("web.codec").DATA_ONLY_ENDPOINT), file_json_codec = require("files.file_codec").File(require("web.codec").DATA_ONLY_ENDPOINT), web = web_server, port = now.port, places = now.listen, bases = bases, devices = devices, keep = keep, begin = function(gives, device, is_private) return begin_shared(now, gives, device, is_private) end, search = function(one, shared)
 				local others, places = reading_sources(), shared_notebooks.new(tools, reach, one, shared)
 				local look = looking.new({ tools = tools, reach = reach, types = types, roots = places.roots, read_properties = nil, index = function(path) return o.index_of(path) end })
 				for _, source in ipairs(note_sources({ folders = places.folders, look = look, has_texts = function()

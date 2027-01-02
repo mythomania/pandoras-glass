@@ -489,7 +489,7 @@ Ideas, mostly not orders; the user put what comes next from this "on hold, there
 - Not understood yet: "auth both clientside and serverside", "xyz usage, management etc".
 - **tldraw files** ([boards.md](boards.md)): creating, renaming and deleting pages; saying before saving that a file of tldraw 1 gets the current format, which tldraw 1 can't open; frames that cut off their contents;
   previews in the page's folder list, which show the JSON of all board files. Not tried: Firefox, editing text in the page, copying between boards, files saved by other people.
-- **Files of game engines** (`lua/game_engine_files/`, built, not used by the app): show `.rpa` archives as folders, view and edit saves, translate texts. Only GameMaker's was tried with real games: their files are
+- **Files of game engines** (`lua/game_engine_files/`, built): view and edit saves, translate texts (none of this is in the app; `.rpa` archives open as folders). Only GameMaker's was tried with real games: their files are
   read and written again, but no game was run with a changed file, and none of them had Flash or vector sprites. Least certain is RPG Maker MZ, whose format was written from memory. Not built:
   Ren'Py archives from before 2009 (RPA 1.0).
 
@@ -509,7 +509,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **On a phone alone** with the computer off: Termux ("no and termux").
 - **Missing in the page** compared with windows: setting shortcuts, Compare, "Run…", script checks and language help (needs a decision on running this computer's checkers on a device's text),
   back navigation (folders open new windows), "Open as…", conditions as pills, sound views and process and service lists (sharing only covers one folder), history view, trash view, repository
-  signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, archives as folders, several window states.
+  signs, painting checkboxes, model-file and program info, data and image metadata, audio levels and visualizations, cards from PNG, extracting and packing archives, several window states.
 - Connecting a device again with a new link leaves its earlier access valid.
 - Text fields in the page are still JavaScript, about 2,000 lines.
 - **A window over another one isn't more opaque in the web page,** so what is behind a board or a text shows through. In pdog's own windows `stacking.needs_readable_background` and `stacking.opacity_gain` do this;

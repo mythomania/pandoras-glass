@@ -159,4 +159,24 @@ function M.create_disk_addresses(disk_address_json_codecs)
 	return disk_addresses
 end
 
+-- The inside_at_of of a web page, whose addresses start at the shared folder rather than at a path on the disk. The computer opens an archive by its
+-- path below the shared folder (pdog.startup.sharing), so a device can't name anything outside.
+-- shared_folder_address: The address under which the device has that folder.
+function M.create_shared_folder_archive_address_finder(disk_addresses, shared_folder_address)
+	--: is(disk_addresses, DiskAddresses); is(shared_folder_address, String)
+	--: returns(Function({ reaching.ResourceClient, String }, { Optional(String) }))
+	return function(reach, file_address)
+		if disk_addresses.inside_of(file_address) then return disk_addresses.inside_at_of(reach, file_address) end
+		local names_below_shared_folder, folder_address = {}, file_address --: is(names_below_shared_folder, List(String))
+		while folder_address ~= shared_folder_address do
+			local parent_address, name = thing.split_entry_address(folder_address)
+			if not parent_address or not name then return nil end
+			table.insert(names_below_shared_folder, 1, name)
+			folder_address = parent_address
+		end
+		if #names_below_shared_folder == 0 then return nil end
+		return disk_addresses.archive_folder_address_from_path(reach, "/" .. table.concat(names_below_shared_folder, "/"), {})
+	end
+end
+
 return M
