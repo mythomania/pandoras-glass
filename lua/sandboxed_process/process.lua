@@ -1,5 +1,5 @@
--- Runs code that reads untrusted files in separate processes, which the kernel denies nearly everything else (docs/media.md, "The process
--- that decodes"). linux.sandboxed_process and windows.sandboxed_process start them.
+-- Runs code that reads untrusted files in separate processes, which the kernel denies nearly everything else (docs/media.md, "Sandboxed decoder
+-- processes"). linux.sandboxed_process and windows.sandboxed_process start them.
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local file_system = require("files.file_system")
@@ -12,8 +12,8 @@ local EXIT_GRACE_MS = 200
 local CHECK_INTERVAL_MS, MAX_INACTIVE_MS, MAX_INACTIVE_START_MS = 1000, 30000, 300000
 local MIN_CHECK_INTERVAL_MS = 10
 
--- allows_jit: Lets LuaJIT compile, which needs executable memory. Only for Lua modules that use no C library: docs/media.md, "What it may
--- still do".
+-- allows_jit: Lets LuaJIT compile, which needs executable memory. Only for Lua modules that use no C library: docs/media.md, "Sandbox
+-- limits".
 --: SandboxLimits = { max_memory_bytes = Number, max_shared_memory_bytes = Number, allows_jit = Optional(Boolean) }
 -- The process as the system's module provides it.
 -- set_readable_handler(handler): Calls handler() whenever there is something to read; nil stops that.

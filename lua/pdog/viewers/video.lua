@@ -1,4 +1,4 @@
--- Plays videos, and audio files. docs/media.md, "Films in the app", has the reasons.
+-- Plays videos, and audio files. docs/media.md, "The video viewer", has the reasons.
 --
 --   film({ open, play, small, path_of, beside, memory, takes_planes }) -> a Way
 --     open, play: linux.system's open_film and play_film. small(from, side, told): told(a frame of the video, at most `side` device pixels large, or nil)

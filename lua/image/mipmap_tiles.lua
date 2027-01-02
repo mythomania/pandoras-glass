@@ -1,5 +1,5 @@
 -- Calculates which tiles of which mipmap level of an image are needed. Used by windows, pages and the GPU renderer alike. docs/media.md,
--- "Pictures in steps", explains the design.
+-- "Mipmap tiles", explains the design.
 --
 -- Mipmap level n is the image reduced by 2^n, so 0 is the original. A pixel of it covers 2^n pixels of the original in each direction. This
 -- includes the last one in a row or column, which can therefore extend beyond the edge. The coarsest level is the first one that fits into
