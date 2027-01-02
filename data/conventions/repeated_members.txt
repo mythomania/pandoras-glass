@@ -996,7 +996,7 @@ lua/pdog/command_palette.lua Keys: shown listen
 lua/pdog/command_palette.lua Conditions: suggest tokens
 lua/pdog/command_palette.lua Options: conditions keys message list quit reopen sources chosen schedule complete open find_thumbnail_by_address get_theme blank now_ms find_accepted_media_type on_drop_or_paste on_closed
 lua/pdog/command_palette.lua Finder: listed words close copy
-lua/pdog/command_palette.lua -: source asked place
+lua/pdog/command_palette.lua -: asked place
 lua/pdog/finding_in_files.lua Options: search coloring
 lua/pdog/finding_in_files.lua Matched: match content
 lua/pdog/finding_in_files.lua Language: name outer code
@@ -4717,3 +4717,8 @@ lua/declared_state/declared_state_target.lua TargetChangeImpossible: discriminat
 lua/declared_state/declared_state_target.lua TargetPlacementRequired: discriminator
 lua/declared_state/declared_state_target.lua UserAgreementMissing: discriminator
 lua/declared_state/declared_state_target.lua TargetChangeIncomplete: discriminator
+lua/game_engine_files/game_save.lua GameSaveValue: discriminator
+lua/game_engine_files/game_save.lua NewGameSaveValue: discriminator
+lua/game_engine_files/game_save.lua GameSaveChange: discriminator
+lua/game_engine_files/python_pickle.lua NewPickleValue: discriminator
+lua/game_engine_files/game_maker_data_layouts.lua DataLayout: discriminator

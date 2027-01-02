@@ -478,7 +478,7 @@ local function read_views(at)
 	for _, one in ipairs({ { id = "markdown", label = "Markdown" }, { id = "html", label = "HTML" }, { id = "org", label = "Org" }, { id = "rst", label = "reStructuredText" }, { id = "asciidoc", label = "AsciiDoc" } }) do
 		out[one.id] = optional(at, one.id, choice({ "formatted", "text" }), one.label .. " files. Default: formatted, or text for very large files.", { unset = "by size" })
 	end
-	out.board = optional(at, "board", choice({ "board", "text" }), "Excalidraw and JSON Canvas files. Default: board.", { unset = "board" })
+	out.board = optional(at, "board", choice({ "board", "text" }), "Excalidraw, tldraw and JSON Canvas files. Default: board.", { unset = "board" })
 	out.character_card = optional(at, "character_card", choice({ "card", "file" }), "Character cards, in a PNG or as JSON. card: formatted. Default: as the picture or the JSON.", { unset = "file" })
 	out.sillytavern_chat = optional(at, "sillytavern_chat", choice({ "chat", "file" }), "SillyTavern chats (JSON Lines). chat: formatted. Default: as JSON Lines.", { unset = "file" })
 	for _, one in ipairs({ { id = "csv", label = "CSV" }, { id = "tsv", label = "TSV" } }) do out[one.id] = optional(at, one.id, choice({ "table", "text" }), one.label .. " files. Default: table.", { unset = "table" }) end

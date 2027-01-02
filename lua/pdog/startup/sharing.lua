@@ -208,7 +208,7 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 				end, path_of = places.path_of, read = places.read, open = function() end })) do others[#others + 1] = source end
 				return require("pdog.file_search_provider")(tools, looking.new({ tools = tools, reach = reach, types = types, roots = function() return { one } end, read_properties = nil }), others)
 			end, tiles = tiles_now, colors = require("pdog.coloring_texts")(coloring.colorer, assert(coloring.outliner, "sharing needs an outliner"), tools),
-				boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, collect_for = collect_garbage_for_ms }, side = side, readers = require("pdog.opening_boards").readers({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, random_bytes = generate_random_bytes }) }) end,
+				boards = function(side) return require("pdog.reading_boards")({ tools = { now_ms = event_loop.now_ms, schedule = event_loop.schedule, collect_for = collect_garbage_for_ms }, side = side, readers = require("pdog.startup.board_codecs")({ now_ms = event_loop.now_ms, schedule = event_loop.schedule, now_unix_seconds = get_current_unix_seconds, random_bytes = generate_random_bytes }) }) end,
 				helping = require("pdog.helping_texts")(require("pdog.device_helpers")(tools, { settings = o.schemas.settings, list = listed_schemas, kept = read_kept_schema }), tools), script = script,
 				look = settings.fields, background = function(path)
 					if path:sub(1, 2) == "~/" then path = home .. path:sub(2) end

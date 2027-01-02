@@ -36,6 +36,7 @@ local image = require("image.image_reader")
 local window_role = require("window.window_role")
 local player = require("video.video_player")
 local power_supply = require("power.power_supply")
+local process_applications = require("processes.process_application")
 local program_rows = require("processes.program_rows")
 local networks = require("net.network")
 local process_runner = require("commands.process_runner")
@@ -213,8 +214,8 @@ end
 -- create_command_runner(bubblewrap_path): Starts programs in a sandbox (bubblewrap), where they can only read the system's programs and
 --   libraries and what they are given. nil: without a sandbox, with all permissions of the user.
 -- create_terminal_process_starter(): Starts programs in pseudoterminals, with all permissions of the user.
--- create_process_listing(get_interval_ms): Lists all processes that this user can see (linux.process_listing). get_interval_ms(): Returns
---   the time between two updates.
+-- create_process_listing(get_interval_ms, find_process_application): Lists all processes that this user can see (linux.process_listing).
+--   get_interval_ms(): Returns the time between two updates. find_process_application: See processes.process_application.
 -- find_power_supply(): Returns nil if the system doesn't provide it.
 local Computer = {} --: is_interface(Computer)
 function Computer.now_ms()
@@ -427,7 +428,7 @@ Computer.installed_programs = {} --: is_interface_field(Computer.installed_progr
 Computer.cpu_architecture = {} --: is_interface_field(Computer.cpu_architecture, Optional(String))
 Computer.create_command_runner = {} --: is_interface_field(Computer.create_command_runner, Optional(Function({ Optional(String) }, { process_runner.ProgramOpener })))
 Computer.create_terminal_process_starter = {} --: is_interface_field(Computer.create_terminal_process_starter, Optional(Function({}, { terminals.StartTerminalProcess })))
-Computer.create_process_listing = {} --: is_interface_field(Computer.create_process_listing, Optional(Function({ Function({}, { Number }) }, { program_rows.Listing })))
+Computer.create_process_listing = {} --: is_interface_field(Computer.create_process_listing, Optional(Function({ Function({}, { Number }), process_applications.FindProcessApplication }, { program_rows.Listing })))
 function Computer.find_power_supply()
 	--: returns(Optional(power_supply.PowerSupply))
 end
