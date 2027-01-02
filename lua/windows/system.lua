@@ -59,6 +59,7 @@ local file_watchers = require("windows.file_watcher")
 local window_roles = require("window.window_role")
 local win = require("c.win")
 local windows_window = require("windows.window")
+local windows_os_window_hiding = require("windows.window_hiding")
 local windows = require("window.window")
 --: local pixel_row_blenders = require("draw.pixel_row_blender")
 
@@ -188,7 +189,7 @@ return function(options)
 	local data_exchange, monitor_list, window_event_dispatcher = data_exchanges(c, memory, log), monitor_lists(c, memory), window_events(c, memory, event_loop, log)
 	local monitor_change_handlers = {}
 	--: is(monitor_change_handlers, Map(windows.Window, Function({}, {})))
-	local window_system = { c = c, memory = memory, event_loop = event_loop, window_events = window_event_dispatcher, monitors = monitor_list, data_exchange = data_exchange, glyph_images = glyph_images, monitor_change_handlers = monitor_change_handlers, now_ms = now_ms, log = log, pixel_row_blender = options.pixel_row_blender }
+	local window_system = { c = c, memory = memory, event_loop = event_loop, window_events = window_event_dispatcher, monitors = monitor_list, data_exchange = data_exchange, glyph_images = glyph_images, monitor_change_handlers = monitor_change_handlers, window_hiding = windows_os_window_hiding.create_windows_os_window_hiding(), now_ms = now_ms, log = log, pixel_row_blender = options.pixel_row_blender }
 	--: is(window_system, native_windows.NativeWindowSystem)
 	local function open_window(window_options, window_role)
 		--: is(window_options, windows.WindowOptions)
@@ -347,6 +348,8 @@ return function(options)
 		-- native/windows-x86_64/win.dll was built from the source with tray.c. Without win_tray_next, the program would end at its first
 		-- wait.
 		create_desktop_tray = nil,
+		-- TODO: set_windows_hidden, below, to window_system.window_hiding.set_all_windows_hidden after native/windows-x86_64/win.dll was built
+		-- from the source with win_window_set_hidden_by_program.
 		-- The ACTIVATION_TOKEN of windows.window. win_only_one lets the instance that already runs activate its window.
 		find_launch_token = function() return "windows" end,
 		acquire_single_instance = function(instance_name, on_activated)

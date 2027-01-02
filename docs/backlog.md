@@ -537,7 +537,17 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **Bindings** can't pass memory that C allocated back to C (to a function that takes it over or reallocates it, such as `getline`), or take a pointer that C sets to NULL at the end
   (`strsep`) or that writes where it moves (`iconv`'s output). No library's claims use `moves_pointer_forward` yet, or free a returned text.
 - Windows: `event_loop.lua` scans every watch and timer on each wait (use `scheduled_calls.lua`); nothing replaces folders that can't be written; no `disks.disk` implementation.
-- **A new window on labwc, niri, river, COSMIC and Windows can't be hidden** by "Hide all windows".
+- **"Hide all windows" doesn't work on niri and river**, which say "not supported on this desktop": niri has no way to minimize or hide a window
+  (it ignores the request), and river leaves hiding to its window manager (river-classic has no request for it at all).
+- **"Hide all windows" on Windows** is written (`windows/window_hiding.lua`) but not connected: `win.dll` has to be rebuilt first
+  ([windows.md](windows.md)). Tried in Wine with a DLL built for the test, never on Windows.
+- **"Hide all windows" on COSMIC** was never tried on COSMIC, only against the tests' own compositor.
+- **"Show all windows" when no window is hidden anymore:** after every hidden window was shown one at a time, by opening what it shows, the action still
+  reads "Show all windows", and the next Ctrl+Alt+H does nothing visible. It should hide the windows. Seen on Hyprland.
+- **"Show all windows" on KDE and GNOME** also brings back a window that was shown by opening what it shows and that the user then minimized. From
+  the code, not tried.
+- **Windows: a `.txt` file and "History" don't open**: opening a `.txt` file given on the command line, and choosing "History" in search, both
+  say "unsupported file type". Seen in Wine, not tried on Windows.
 
 ## Download, readme and website
 
