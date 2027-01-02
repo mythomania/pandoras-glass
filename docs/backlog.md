@@ -203,7 +203,6 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   between runs. The user on these tests: "yeah although it should be as a regression test not necessary for sound standard builds or no?", "we can always check/fuzz against ts right?". `to_js.lua` can't yet generate types for `handed.js` under `lua/annotated_lua/`.
 - The shell of `flake.nix` can't rebuild the bundled libraries (they need Alpine and MinGW-w64).
 - The workflows in `.github/workflows/` have never run; Windows and aarch64 steps are untried.
-- Claims that `getsockopt` keeps nothing aren't checked against the kernel source.
 
 ## Things, files and metadata
 
@@ -409,7 +408,11 @@ The design and the order of work are in [notes.md](notes.md); no UI is built. Ge
   `input.key_and_button_press_source`). Shipping a pack or two (CC BY 4.0): "maybe yeah".
 - **Multiple people at once** (others' pointers drawn as windows, multi-seat); a small menu carried by the pointer as a "temp clipboard".
 - Other ideas: turned and scaled windows, momentum, "telemetry (esp. for things the app thinks are friction)", MIDI controllers and rigging (low priority).
-- Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures).
+- Bugs: "sometimes closing image window takes a while idk why" (may be fixed by freeing closed pictures). Not reproduced. From the request to close until the window is gone, in headless sway and Hyprland,
+  the compositor’s close request mostly took under 60 ms and at most 135 ms: pictures up to 16000×12000 and 250 MB, animations, a folder of 40,000 files, 80 closes in a row, while loading and as the only
+  window. Ctrl+W was slower: up to 80 ms in sway, and in Hyprland mostly 35–170 ms and at most 280 ms. A close that waited behind other work took up to 335 ms right after stepping through pictures,
+  zooming or copying, and up to 210 ms with six animations open. Not measured: pictures with unsaved edits, slow or network drives, X11, Windows, the web page, and the time that a desktop’s closing
+  animation adds. Whether freeing closed pictures fixed it isn’t known, because no older version was measured.
 
 ## Kinds of things and features
 
@@ -531,7 +534,8 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - **macOS and native UI** (GTK, Qt) later.
 - **Never run or tried:** much of Windows since the Lua build scripts and interface work; ffmpeg, `write`, grammar, aarch64 and glibc builds; SQLite aarch64; anything needing D-Bus since the
   platform types; KDE and GNOME behavior (hiding windows, window stacking); Drives against real disks; a real encrypted volume.
-- **SQLite-style bindings** can't yet express memory C allocates and Lua frees, or a pointer C reads and advances.
+- **Bindings** can't pass memory that C allocated back to C (to a function that takes it over or reallocates it, such as `getline`), or take a pointer that C sets to NULL at the end
+  (`strsep`) or that writes where it moves (`iconv`'s output). No library's claims use `moves_pointer_forward` yet, or free a returned text.
 - Windows: `event_loop.lua` scans every watch and timer on each wait (use `scheduled_calls.lua`); nothing replaces folders that can't be written; no `disks.disk` implementation.
 - **A new window on labwc, niri, river, COSMIC and Windows can't be hidden** by "Hide all windows".
 
