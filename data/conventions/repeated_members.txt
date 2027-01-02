@@ -3144,7 +3144,6 @@ lua/image/sandboxed_image_decoder.lua DecodedImageSource: track_index properties
 lua/image/sandboxed_image_decoder.lua OpenedImageFile: source alpha width height format
 lua/image/sandboxed_image_decoder.lua PendingTile: track_index codec_context
 lua/image/sandboxed_image_decoder.lua ImagePart: frame_number x y width height should_keep_stored_colors should_average_pixels should_read_16_bit_channels
-lua/image/sandboxed_image_encoder.lua Libraries: write
 lua/image/image_encoder.lua ImageEncodingRequest: format width height quality effort icc_profile
 lua/image/image_encoder.lua ImageEncoding: finish discard
 lua/image/encoded_image_cache.lua EncodedImageCacheOptions: event_loop

@@ -172,7 +172,14 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   `dofile` (`index_start`, `disk_worker_start`, `save_worker_start`, `index_process_start`, `daemon_start`, `store_worker_start`, `grammar_unpacking_process_start`); `sandbox.lua`;
   `script_host.lua`. Then the tools and tests (`outside` in `conventions.lua`).
 - `lua/writing/language_server_start.lua` goes once the user has reinstalled the VS Code extension.
-- **The other C** becomes Lua: `tls.c`, `colors.c`, `comb.c`, then Windows (tried in the VM, which has no graphics card or sound).
+- **The other C:** Windows is left (tried in the VM, which has no graphics card or sound). `tls.c`, `colors.c` and `comb.c` stay, because Lua was slower in January 2027:
+  - `tls.c`: Mbed TLS reads and writes through callbacks. With these in Lua through `lua/bind`, downloads took 20% more processor time, a small request and its answer 0.06 ms
+    instead of 0.015 ms, and 0.9 ms with 300 other open connections, because a call that can lead to a callback visits every object connected to its arguments, and all
+    connections share the trusted certificates. Without any of the checks of `lua/bind`, downloads and handshakes still took about 5% more.
+  - `colors.c`: one call of tree-sitter per match and two per capture, in a process without LuaJIT's compiler, take longer than all of `colors.c` for most languages: 0.73 ms instead of
+    0.39 ms for each scrolled screen of Lua code, before any predicate, injection or sorting.
+  - `comb.c`: the same calculation in Lua takes 8.1 ms instead of 0.62 ms for a picture at 1080p, and 526 ms in the decoder process, which runs without the compiler. Using FFmpeg's
+    filter functions instead needs them exported ([media.md](media.md), "Interlaced video") and all FFmpeg libraries built again.
 - **Split the files that are one huge function,** once annotations are written by the tool.
 - **Generating code:** "in general we should codegen whenever possible?" Generators concatenate text today and most output isn't compared with them. A generator only knows a syntax
   interface ("doesnt DIP make tree vs streaming a non-choice": tree, direct text or comparison behind it). Variables only come from declarations, not names (leaving it to the checker is a
@@ -313,8 +320,11 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
 
 ## Notes
 
-Still being discussed ("we're not done"), nothing built.
+No UI is built. "standard notes app for now just not monolithic": the usual layout, made of the pieces in [changeable_ui.md](changeable_ui.md), with the differences below.
 
+- **Our own format is the canonical one.** Obsidian, Logseq, Org, Joplin and Notion are for importing, exporting and working beside those apps. Today `lua/notes/store_notebook.lua` keeps the text of a note in our
+  store as Markdown, with tags and a fixed set of property types. It should keep the document as a typed value, with links to things and not to their names. That needs the design of values about things first
+  ("Things, files and metadata").
 - Notes are "structured data" (list, phone number, sketch, photo, "browser bookmarks... cli commands... software..."): text only while being written ("is as idiotic as saying programming
   languages are text"; "if anything the text is garbage"). Writing is right for "milk, eggs, bread". Not a mode of their own. All notes in one place, including notes stuck to things.
 - Where a note belongs can be set before, during or after, or not at all ("or when youre jotting something down in a rush": then "unsorted notes").
@@ -346,6 +356,15 @@ Still being discussed ("we're not done"), nothing built.
 ## Screenshots and capture
 
 - **Screenshots "on every os":** only Wayland compositors with wlr-screencopy work today.
+- **Replacing the user's own screenshot tool (qti), Flameshot and Lightshot:** "ideally our image editor should be at least as convenient/powerful as them". Compared in January 2027, by reading the code of pdog and
+  qti and the other two's own pages. The same tools exist as in qti. Missing:
+  - Convenience: a screenshot taken with the global shortcut opens as an ordinary window. In the others it covers the screens, each picture exactly where it was taken, so one drags over the thing itself.
+    qti covers them only through rules in the user's Hyprland configuration, with fixed positions and sizes for their screens. pdog has to do it without any: pinned windows (`window.window_role`), one per screen,
+    which also works when screens change. To try: dragging from one screen to another.
+    Copy or Save then closes it. Lightshot also copies as soon as the pointer is released, if Ctrl was held before.
+  - Tools: a marker, pixelating or covering up (pixelated text can sometimes be recovered, so the safe way comes first), a straight line without a tip, a font for text.
+  - Before taking it: a delay, and only one screen or window.
+  - On compositors other than those with wlr-screencopy, screenshots don't work at all.
 - **A portal backend:** "possibly we wanna provide xdp also". Other programs would then get our file dialogs, for example.
 - **Open immediately** ("the take a screenshot action is way too slow"): the window shows the screenshot before it's encoded ([capture.md](capture.md)). The rest of the time goes
   into creating the draft file, opening the window and starting the image decoder.
@@ -384,6 +403,9 @@ Still being discussed ("we're not done"), nothing built.
 - **Interactive shaders are "user code"**: the shader and what dragging, the wheel and time do to its inputs. A draggable panorama is an example that people can write themselves, as in the user's Quickshell
   setup (`widget/PanoramaViewer.qml`, `shader/hdri.frag`), not a viewer built into pdog. Needs a shader compiler, and a shader that never ends must not freeze the desktop (trial on `image-fields`).
 - **3D models:** "light sources & stuff for 3d models and background colors". Today one directional and one ambient light. The file's own lights aren't drawn ([models.md](models.md)).
+- **Dimming the other screens** around the one that is being looked at, as the user's Cinema does (`~/git/config-nixos/config/cinema`): in software, in steps, each screen also by itself, and turned on and off again
+  with the same percentage. Clicks go through. Pinned windows on a chosen screen, transparency and click-through exist (`window.window_role`); the dimming and its commands don't. Desktops without a
+  shortcut for a modifier with the wheel in their portal call the command from their configuration. A check for the UI design, after the clock and the crank: it should be possible as user code.
 - **A key display for streaming,** "bonus points for password field detection across multiple ui frameworks incl. browsers and terminal"; show letters only where the field is known not to be
   a password.
 - **Key sounds** as in Mechvibes, "we should recognize just like vsixs"; the page plays packs ([key_sounds.md](key_sounds.md)), nothing sounds while other windows have the keyboard. Per-key

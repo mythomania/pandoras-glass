@@ -110,7 +110,7 @@ quote, the quote wins. Most of it isn't built: see "What exists today" and "Orde
 
 1. One settings cascade for windows and the web page. The button row then needs no storage of its own.
 2. The button row in the web page.
-3. The clock and the crank as user code.
+3. The clock, the crank and then the dimming of other screens (backlog.md) as user code.
 4. pdog's own windows one at a time, beginning with the picture window. `lua/pdog/resource_window.lua` is split up on the way.
 
 The bar, wallpapers and widgets come after this.
