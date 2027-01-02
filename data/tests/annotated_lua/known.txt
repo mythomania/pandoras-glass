@@ -191,6 +191,11 @@
 == once: two swapped arguments
 4: 'pad' needs a String, but 3 is a Number
 4: 'pad' needs a Number, but "a" is a String
+== a type parameter in a signature below the function is the same one inside the function
+4: the signature of 'keep' belongs to the top of its body
+   help: write this there instead; bin/pdog start=annotated_lua.run move_signatures.lua <file> does it
+    --: is(value, T)
+    --: returns(T)
 == once: a local of the wrong type
 2: 'n' is a Number, which has no field 'x'
 2: 'n' is a Number, which has no field 'x'

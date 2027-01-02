@@ -741,7 +741,7 @@ Comments in `types.lua`, `generics.lua`, `closing.lua` and `walk.lua` cite the s
 `tests/all.lua` plants 24. They are chosen by a hash of the mistake, so a change to the checker leaves the choice as it is, except for mistakes in the changed code.
 
 `lua/annotated_lua/all.lua` fails until `tests/all.lua` has passed with the current checker. When all tests pass, `tests/all.lua` writes a digest of the checker and its tests to
-`data/tests/annotated_lua/passed.txt`, which is committed with the change. `lua/annotated_lua/tests/passed.lua` compares it with the current files (0.1 s) and says what the digest
+`data/tests/annotated_lua/tested_checker_digest.txt`, which is committed with the change. `lua/annotated_lua/tests/tested_checker_digest.lua` compares it with the current files (0.1 s) and says what the digest
 covers. After a merge of two changes to the checker, the tests have to run again, as neither digest fits the merged files.
 
 `lua/annotated_lua/tests/attacks.lua` is the guard against the checker becoming unsound again: 2,131 programs written to get something unsound past it, each with the

@@ -1,5 +1,5 @@
--- tests/passed.lua: fails unless all of tests/all.lua has passed with the current type checker. ../all.lua runs this instead of those tests, as they take minutes.
--- tests/passed.lua digest: prints the digest of the current checker and its tests. tests/all.lua writes it into the repository when everything passed.
+-- tests/tested_checker_digest.lua: fails unless all of tests/all.lua has passed with the current type checker. ../all.lua runs this instead of those tests, as they take minutes.
+-- tests/tested_checker_digest.lua digest: prints the digest of the current checker and its tests. tests/all.lua writes it into the repository when everything passed.
 --
 -- It is a single digest, not one for each file: Git would merge the lines of two changes that each passed, and the merged checker would
 -- count as tested.
@@ -8,18 +8,18 @@
 -- processes, the bundled LuaJITs, and the tests.
 local outside = ...
 local programs = outside.programs()
-local RECORD = "data/tests/annotated_lua/passed.txt"
-local DATA = "data/tests/annotated_lua/"
+local DIGEST_PATH = "data/tests/annotated_lua/tested_checker_digest.txt"
+local TEST_DATA_FOLDER = "data/tests/annotated_lua/"
 
 -- The settings for this repository, such as which files are checked. They change with the repository's files. The tests that ../all.lua always runs use them.
-local IS_ABOUT_REPOSITORY = { ["lua/pdog/conventions.lua"] = true }
+local IS_REPOSITORY_SETTINGS = { ["lua/pdog/conventions.lua"] = true }
 -- Tests of programs other than the checker. tests/all.lua runs them too, but a change to one of these files alone doesn't require another run. Every file that isn't
 -- listed here counts, including new ones.
-local IS_OF_ANOTHER_PROGRAM = { ["change_test.lua"] = true, ["file_moves_test.lua"] = true, ["formatting_test.lua"] = true, ["helper_test.lua"] = true, ["language_server_test.lua"] = true, ["rename_test.lua"] = true, ["signatures_test.lua"] = true }
+local IS_TEST_OF_ANOTHER_PROGRAM = { ["change_test.lua"] = true, ["file_moves_test.lua"] = true, ["formatting_test.lua"] = true, ["helper_test.lua"] = true, ["language_server_test.lua"] = true, ["rename_test.lua"] = true, ["signatures_test.lua"] = true }
 
 local paths, is_listed = {}, {}
 local function add(path)
-	if not is_listed[path] and not IS_ABOUT_REPOSITORY[path] then paths[#paths + 1], is_listed[path] = path, true end
+	if not is_listed[path] and not IS_REPOSITORY_SETTINGS[path] then paths[#paths + 1], is_listed[path] = path, true end
 end
 
 local STOP, files = {}, nil
@@ -38,10 +38,10 @@ add("lua/annotated_lua/workers_apart.lua")
 -- All of them, so that the digest is the same on each platform.
 for _, name in ipairs(programs.list_names(programs.root .. "/bin", "^luajit")) do add("bin/" .. name) end
 for _, name in ipairs(programs.list_names(programs.root .. "/lua/annotated_lua/tests", "%.lua$")) do
-	if not IS_OF_ANOTHER_PROGRAM[name] then add("lua/annotated_lua/tests/" .. name) end
+	if not IS_TEST_OF_ANOTHER_PROGRAM[name] then add("lua/annotated_lua/tests/" .. name) end
 end
-for _, name in ipairs(programs.list_names(programs.root .. "/" .. DATA, "%.txt$")) do
-	if DATA .. name ~= RECORD then add(DATA .. name) end
+for _, name in ipairs(programs.list_names(programs.root .. "/" .. TEST_DATA_FOLDER, "%.txt$")) do
+	if TEST_DATA_FOLDER .. name ~= DIGEST_PATH then add(TEST_DATA_FOLDER .. name) end
 end
 table.sort(paths)
 
@@ -55,8 +55,8 @@ if outside.arguments[1] == "digest" then
 	outside.print(digest)
 	return true
 end
-local kept = programs.files.read_file(programs.root .. "/" .. RECORD)
+local kept = programs.files.read_file(programs.root .. "/" .. DIGEST_PATH)
 if kept == digest .. "\n" then return true end
 outside.print("FAIL The type checker or one of its tests has changed since all of its tests last passed. Run them, which takes several minutes, and commit "
-	.. RECORD .. ", which they write if they pass:\n  bin/pdog start=annotated_lua.run tests/all.lua")
+	.. DIGEST_PATH .. ", which they write if they pass:\n  bin/pdog start=annotated_lua.run tests/all.lua")
 return false

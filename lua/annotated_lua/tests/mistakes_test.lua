@@ -14,8 +14,9 @@ local FILES = { "annotations", "assigned", "check", "checker", "closing", "defin
 
 -- The quick tests first, as the first that fails ends it.
 local TESTS = {
-	{ "known" }, { "attack" }, { "filled" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
+	{ "known" }, { "attack" }, { "filled" }, { "undeclared_functions" }, { "readonly" }, { "kept", 6 }, { "facts" }, { "messages" }, { "document", "docs/types.md" }, { "library", 40 }, { "patterns" }, { "variants", 200 },
 	{ "fields", 80 }, { "routes", 80 }, { "instances", 80 }, { "parameters", 80 }, { "functions", 80 }, { "order", 12 }, { "alone", 60 }, { "filled_random", 400 }, { "random", 2 }, { "growth" }, { "hostile" },
+	{ "readonly_kept", 6 }, { "readonly_random", 80 },
 }
 local NAMES = { "names", outside.directory .. "../.." }
 
@@ -50,9 +51,9 @@ if outside.arguments[1] == "choose" then
 	local left, counts = {}, {}
 	for number, one in ipairs(all) do
 		local name = name_of(one)
-		-- Several places can have the same name.
+		-- Several places can have the same name. In unnoticed.txt, a name stands for all of them, and with " [2]" after it only for the second in the file.
 		counts[name] = (counts[name] or 0) + 1
-		if (wanted == "unnoticed") == (unnoticed[name] or false) then
+		if (wanted == "unnoticed") == (unnoticed[name] or unnoticed[("%s [%d]"):format(name, counts[name])] or false) then
 			left[#left + 1] = { number = number, rank = outside.sha256(("%s %d %s"):format(outside.arguments[3], counts[name], name)) }
 		end
 	end
@@ -109,22 +110,24 @@ local function run(test)
 	local _, load = modules(planted)
 	local given = given_with(planted)
 	given.arguments = type(test[2]) == "number" and { seed, tostring(test[2]) } or { test[2] }
-	-- That one loads the checker from what it reads, as it runs check.lua, which no file can require.
-	if planted and test[1] == "kept" then
+	-- These load the checker from what they read, as they run check.lua, which no file can require.
+	if planted and (test[1] == "kept" or test[1] == "readonly_kept") then
 		function given.read(path)
 			return path == outside.directory .. planted.file .. ".lua" and planted_source(planted) or outside.read(path)
 		end
 	end
-	local printed = {}
+	local printed, has_printed_failure = {}, false
 	function given.print(text)
 		printed[#printed + 1] = text
-		-- Only the last line of a test that found nothing has this.
-		if planted and not (text:find(" 0 failures") or text:find("^%s*%d+ missed: ") or text:find("^%s*%d+ refused without ")) then
-			error(NOTICED, 0)
+		-- Any line but these counts as a failure. The first two are the last line of a test that found nothing.
+		if not (text:find(" 0 failures") or text:find(" 0 holes$") or text:find("^%s*%d+ missed: ") or text:find("^%s*%d+ refused without ")) then
+			has_printed_failure = true
+			if planted then error(NOTICED, 0) end
 		end
 	end
 	local ran, result = pcall(load("annotated_lua.tests." .. test[1] .. "_test"), given)
-	return ran and result == true, table.concat(printed, "\n") .. (ran and "" or tostring(result))
+	-- Also without a mistake: a test that always prints such a line would seem to notice every mistake.
+	return ran and result == true and not has_printed_failure, table.concat(printed, "\n") .. (ran and "" or tostring(result))
 end
 
 -- The errors of a program's sources as text, with the mistake or without.

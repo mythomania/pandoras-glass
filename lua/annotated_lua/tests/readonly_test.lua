@@ -12,6 +12,7 @@ local cases = {
 { "deep: an item of a list in it", "refused", T .. "local function f(s)\n\t--: is(s, Song)\n\t--: returns()\n\tfor _, l in ipairs(s.lines) do l.at = 1 end\nend\n" },
 { "deep: the same, mutable", "passes", T .. "local function f(s)\n\t--: is(s, Mutable(Song))\n\t--: returns()\n\tfor _, l in ipairs(s.lines) do l.at = 1 end\nend\n" },
 { "deep: an item by index", "refused", T .. "local function f(s)\n\t--: is(s, Song)\n\t--: returns()\n\tlocal l = s.lines[1] if l then l.at = 1 end\nend\n" },
+{ "a new table for a readonly field: no error about the type of the table", "refused", T .. "local function f(s)\n\t--: is(s, Song)\n\t--: returns()\n\ts.first = { text = '', at = 1 }\nend\n" },
 { "a part that says it isn't changed", "refused", T .. "local function f(s)\n\t--: is(s, Mutable(Song))\n\t--: returns()\n\ts.first.at = 1\nend\n" },
 { "that part is replaced", "passes", T .. "local function f(s, l)\n\t--: is(s, Mutable(Song)); is(l, Line)\n\t--: returns()\n\ts.first = l\nend\n" },
 { "handed on", "refused", T .. "local function g(s)\n\t--: is(s, Mutable(Song))\n\t--: returns()\n\ts.name = 'x'\nend\nlocal function f(s)\n\t--: is(s, Song)\n\t--: returns()\n\tg(s)\nend\n" },

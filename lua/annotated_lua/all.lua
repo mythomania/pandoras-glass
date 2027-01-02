@@ -22,7 +22,7 @@ for _, words in ipairs({ { "check.lua", "--workers", ("%d"):format(tonumber(prog
 	jobs[#jobs + 1] = { name = words[1], command = programs.create_annotated_lua_command(words), options = { working_directory = programs.root, input = files, output = "text", stderr = "output" } }
 end
 -- Fails if tests/all.lua, which takes minutes, hasn't passed with the current checker.
-jobs[#jobs + 1] = { name = "tests/passed.lua", command = programs.create_annotated_lua_command({ "tests/passed.lua" }), options = { input = "", output = "text", stderr = "output" } }
+jobs[#jobs + 1] = { name = "tests/tested_checker_digest.lua", command = programs.create_annotated_lua_command({ "tests/tested_checker_digest.lua" }), options = { input = "", output = "text", stderr = "output" } }
 -- lua/pdog_tests/run.lua runs only those that a change can have affected. lua/pdog_tests/all.lua has those that are slow or need the development shell. They run on Linux only.
 if programs.os == "Linux" then
 	for _, name in ipairs(programs.list_names(programs.root .. "/lua/pdog_tests", "_test%.lua$")) do
@@ -50,11 +50,11 @@ local function count(folder)
 end
 count("")
 local is_complete = true
--- What tests/passed.lua printed. It is printed last, as it says what to do next.
-local guard_message = ""
+-- What tests/tested_checker_digest.lua printed. It is printed last, as it says what to do next.
+local tested_checker_message = ""
 local all_good = programs.run_all(jobs, 3, function(job, code, text)
 	text = text:gsub("\n+$", "")
-	if job.name == "tests/passed.lua" then guard_message = text else outside.print(text) end
+	if job.name == "tests/tested_checker_digest.lua" then tested_checker_message = text else outside.print(text) end
 	local counted = tonumber(text:match("%f[^\n%z]%a+: (%d+) files, "))
 	if wanted[job.name] and counted ~= wanted[job.name] then
 		is_complete = false
@@ -64,5 +64,5 @@ local all_good = programs.run_all(jobs, 3, function(job, code, text)
 end)
 -- Afterwards, as it takes what check.lua has kept.
 local has_noticed = programs.run(programs.create_annotated_lua_command({ "tests/planted_test.lua" }), { working_directory = programs.root, input = files }) == 0
-if guard_message ~= "" then outside.print(guard_message) end
+if tested_checker_message ~= "" then outside.print(tested_checker_message) end
 return all_good and is_formatted and is_complete and has_noticed
