@@ -9,7 +9,7 @@
 --     address: where it leads
 --     properties: "title"; "folder": the folders it is in, from the outermost, with "/" between them; "tag" for each of its tags; "added_at": a time; "note"
 --
--- For a sync, of which a source would be one end, the same record would also write one bookmark and tell of changes. Neither is here: questions.md says what each
+-- For a sync, of which a source would be one end, the same record would also write one bookmark and tell of changes. Neither is here: backlog.md says what each
 -- browser offers for it.
 local property = require("search.property")
 local results = require("results")
