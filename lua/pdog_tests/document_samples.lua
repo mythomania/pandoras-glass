@@ -1,5 +1,6 @@
 -- The same document in each format whose parts can be changed, made up here, and what tests need to look into archives.
 local chosen_html_serializer = require("pdog.startup.html_serializer")
+local nested_markup_writer = require("documents.nested_markup_writer")
 return function(support)
 local M = { FORMATS = {} }
 
@@ -28,7 +29,7 @@ function M.changed_files(world, before, after)
 end
 
 M.FORMATS.markdown = function(world)
-	return { reader = require("documents.markdown").create_reader(chosen_html_serializer.create_html_serializer(), world.tools), format = "Markdown", is_text = true, has_suggestions = true, content = [[
+	return { reader = require("documents.markdown").create_reader(nested_markup_writer.create_nested_markup_writer, chosen_html_serializer.create_html_serializer(), world.tools), format = "Markdown", is_text = true, has_suggestions = true, content = [[
 ---
 title: Made up
 ---

@@ -3,6 +3,7 @@ local document_block_converters = require("documents.document_block_converters")
 local document_content_kinds = require("documents.document_content_kinds")
 local html = require("documents.html")
 local html_serializers = require("documents.html_serializer")
+local nested_markup_writer = require("documents.nested_markup_writer")
 
 local M = {}
 
@@ -15,6 +16,7 @@ function M.create_html_serializer()
 				get_marked_text_range = document_content_kinds.get_built_in_marked_text_range,
 				serialize_html_block = function(block, context) return document_block_converters.convert_document_block(block, block_converters, context) end,
 				create_html_mark_markup = function(mark, context) return document_block_converters.convert_inline_mark(mark, mark_converters, context) end,
+				create_nested_markup_writer = nested_markup_writer.create_nested_markup_writer,
 				footnote_serializers = html.create_html_footnote_serializers(),
 			}, first_footnote_number)
 		end,

@@ -449,9 +449,9 @@ end
 -- serialize_footnote_text: gets the number, the footnote, the indentation and a function like serialize_inner_blocks.
 --: function HtmlFootnoteSerializers(B) return { create_footnote_reference_markup = Function({ Number }, { nested_markup.MarkMarkup }), serialize_footnote_text = Function({ Number, documents.FootnoteMarkWithBlocks(B), String, Function({ List(B), String }, { String }) }, { String }) } end
 -- Everything that depends on the kinds of blocks and marks in the document.
--- create_html_mark_markup: returns nil to write the text without the mark.
---: function HtmlBlockSerialization(B, K) return { get_marked_text_range = Function({ K }, { documents.MarkedTextRange }), serialize_html_block = Function({ B, HtmlBlockContext(B, K) }, { String }), create_html_mark_markup = Function({ K, HtmlMarkContext(B) }, { Optional(nested_markup.MarkMarkup) }), footnote_serializers = HtmlFootnoteSerializers(B) } end
---: extends(HtmlBlockSerialization(B, K), document_content_kinds.MarkedTextRangeGetter(K)); is_data_type(HtmlBlockSerialization); is_data_type(HtmlMarkContext)
+-- create_html_mark_markup: returns nil to write the text without the mark. create_nested_markup_writer: see documents.nested_markup.
+--: function HtmlBlockSerialization(B, K) return { get_marked_text_range = Function({ K }, { documents.MarkedTextRange }), serialize_html_block = Function({ B, HtmlBlockContext(B, K) }, { String }), create_html_mark_markup = Function({ K, HtmlMarkContext(B) }, { Optional(nested_markup.MarkMarkup) }), create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, footnote_serializers = HtmlFootnoteSerializers(B) } end
+--: extends(HtmlBlockSerialization(B, K), document_content_kinds.MarkedTextRangeGetter(K)); extends(HtmlBlockSerialization(B, K), nested_markup.NestedMarkupWriterDependency); is_data_type(HtmlBlockSerialization); is_data_type(HtmlMarkContext)
 --: function NumberedHtmlFootnote(B) return { footnote_number = Number, footnote_mark = documents.FootnoteMarkWithBlocks(B) } end
 
 local function create_element_markup(name, attributes)
@@ -612,7 +612,7 @@ function M.serialize_blocks_as_html(blocks, html_block_serialization, first_foot
 	local function serialize_marked_text(text, marks, escape_text)
 		--: is(text, String); is(marks, List(K)); is(escape_text, Function({ String }, { String }))
 		--: returns(String)
-		return nested_markup.serialize_nested_marks_of_any_kind(text, marks, html_block_serialization.get_marked_text_range, escape_text, function(mark, marked_text)
+		return nested_markup.serialize_nested_marks_of_any_kind(html_block_serialization.create_nested_markup_writer, text, marks, html_block_serialization.get_marked_text_range, escape_text, function(mark, marked_text)
 			return html_block_serialization.create_html_mark_markup(mark, { marked_text = marked_text, get_footnote_markup = get_footnote_markup })
 		end)
 	end

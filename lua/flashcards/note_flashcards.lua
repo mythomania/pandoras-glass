@@ -12,6 +12,7 @@
 -- How long it takes is what the plugin's own rule says (its "SM-2-OSR"), but for the days that it moves a card so that not too many come at once, and how easy others in the same note are.
 -- Cards that the plugin keeps by its other rule, "FSRS", and those that are put aside are told, but can't be graded. Not known: other signs than these, which one can choose there, and marks with hints.
 local html_serializers = require("documents.html_serializer")
+--: local nested_markup = require("documents.nested_markup")
 local day_names = require("notes.day_names")
 local days = require("times.days")
 local decks = require("flashcards.deck")
@@ -28,8 +29,8 @@ local M = {}
 --: local Running = results.Operation
 --: local Card = decks.Card
 --: Rules = { ease_of_new_percent = Number, easy_bonus_factor = Number, forgetting_factor = Number, longest_days = Number }
---: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, notebook = notebooks.Notebook, tag = String, rules = Rules }
---: extends(Options, html_serializers.HtmlSerializerDependency)
+--: Options = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, notebook = notebooks.Notebook, tag = String, rules = Rules }
+--: extends(Options, html_serializers.HtmlSerializerDependency); extends(Options, nested_markup.NestedMarkupWriterDependency)
 -- day: nil: it was never asked. why_not: why it can't be graded here
 --: Schedule = { written = String, day = Optional(days.Day), length_days = Number, ease_percent = Number, why_not = Optional(String) }
 --: Side = { question = String, answer = String }
@@ -192,7 +193,7 @@ function M.open(options)
 	local function blocks_of(text)
 		--: is(text, String)
 		--: returns(List(documents.DocumentBlock))
-		local document = noted.open(options.html_serializer, tools, text, PARTS)
+		local document = noted.open(options.create_nested_markup_writer, options.html_serializer, tools, text, PARTS)
 		return document and document.blocks or {}
 	end
 	local function day_written(day)
@@ -229,7 +230,7 @@ function M.open(options)
 	local function rewrite(steps, page, content, told, next_)
 		--: is(steps, results.OperationSequence); is(page, notebooks.Page); is(content, String); is(told, results.ResultCallback(T)); is(next_, Function({ notebooks.Note }, {}))
 		--: returns()
-		local document, _, why = noted.open(options.html_serializer, tools, content, PARTS)
+		local document, _, why = noted.open(options.create_nested_markup_writer, options.html_serializer, tools, content, PARTS)
 		if not document then return told(results.failed(why or "it can't be read any more")) end
 		steps.set_current_operation(notebook.change({ { discriminator = "new content", page = page, document = document, should_merge = true } }, function(changed)
 			if changed.discriminator ~= "done" then return told(changed) end
@@ -354,7 +355,7 @@ function M.open(options)
 		--: returns(String, Optional(String))
 		local why = nil
 		--: is(why, Optional(String))
-		local text = markdown.serialize(options.html_serializer, blocks, function(what, reason) why = why or what .. ": " .. reason end, 1, obsidian.OWN):gsub("^%s+", ""):gsub("%s+$", "")
+		local text = markdown.serialize(options.create_nested_markup_writer, options.html_serializer, blocks, function(what, reason) why = why or what .. ": " .. reason end, 1, obsidian.OWN):gsub("^%s+", ""):gsub("%s+$", "")
 		if text == "" then why = why or "it's empty" end
 		if text:find("\n%s*\n") then why = why or "a card in a note can't contain an empty line" end
 		return text, why

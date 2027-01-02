@@ -20,6 +20,10 @@ has the reasons and limits that the code doesn't show.
   and the explanations in help popups. It nests overlapping marks and numbers the footnotes, and is handed one converter per kind of block and mark
   (`documents.document_block_converters`). HTML files are text with indentation, so `documents.html` has its own conversion of blocks with the
   same kinds of converters. `lua/pdog/startup/` chooses the converters. The type checker reports a missing one.
+- **Nested marks are events, not a tree.** `documents.nested_text_marks` reports each start of a mark, text and end of a mark to a
+  `MarkedTextHandler`, as SAX does to its ContentHandler. Pages and formatted texts create their nodes from that, and the writers of HTML,
+  Markdown, Org and pandoc's format write strings (`documents.nested_markup_writer`). With a tree in between, converting a paragraph with
+  formatting takes about twice as long.
 - **Other code can add kinds of blocks and marks.** The types have parameters for the blocks and marks inside, so a `OneOf` can combine the
   built-in kinds with others:
 

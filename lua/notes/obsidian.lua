@@ -12,6 +12,7 @@
 -- Tasks: those of the community plugin Tasks, which is what most people have for dates: "📅 2026-12-26", "✅ 2026-12-26", "⏫". Without a date it's a usual box.
 -- What Obsidian has and this doesn't know, and leaves: Dataview, Templater and what other plugins read, Bases, boxes with other signs than " " and "x".
 local html_serializers = require("documents.html_serializer")
+--: local nested_markup = require("documents.nested_markup")
 local readers = require("boards.reader")
 local days = require("times.days")
 local boxes = require("notes.checkbox_tasks")
@@ -40,8 +41,8 @@ local M = {}
 --: local Placed = keepings.Placed
 --: HeadingThere = { level = Number, text = String, block = documents.DocumentBlock }
 --: Settings = Map(String, String)
---: Options = { html_serializer = html_serializers.HtmlSerializer, event_loop = results.EventLoop, clock = day_names.Clock, settings = Settings, boards = readers.BoardCodec }
---: extends(Options, html_serializers.HtmlSerializerDependency)
+--: Options = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, html_serializer = html_serializers.HtmlSerializer, event_loop = results.EventLoop, clock = day_names.Clock, settings = Settings, boards = readers.BoardCodec }
+--: extends(Options, html_serializers.HtmlSerializerDependency); extends(Options, nested_markup.NestedMarkupWriterDependency); is_data_type(Options)
 
 local APP, DAILY = ".obsidian/app.json", ".obsidian/daily-notes.json"
 local RULES = { lists = { tag = true, alias = true, cssclasses = true }, written = { tag = "tags", alias = "aliases" } } --: is(RULES, front.Rules)
@@ -146,7 +147,7 @@ function M.notation(options)
 		--: is(key, String); is(content, String)
 		--: returns(Optional(keepings.Read), Optional(String))
 		if M.is_canvas(key) then
-			local board, text, places, links, problem = canvases.read(options.html_serializer, tools, options.boards, content, PARTS)
+			local board, text, places, links, problem = canvases.read(options.create_nested_markup_writer, options.html_serializer, tools, options.boards, content, PARTS)
 			if not board or not text or not places or not links then return nil, problem end
 			local within = paths.folder(key)
 			local said = {}
@@ -154,7 +155,7 @@ function M.notation(options)
 			if within ~= "" then said[1] = { discriminator = "text", name = "folder", text = within } end
 			return { title = (paths.split(paths.name(key))), properties = said, day = nil, document = text, reading = places, links = links, sayings = {}, tasks = {}, board = board }, nil
 		end
-		local document, reading, why = noted.open(options.html_serializer, tools, content, PARTS)
+		local document, reading, why = noted.open(options.create_nested_markup_writer, options.html_serializer, tools, content, PARTS)
 		if not document or not reading then return nil, why end
 		local properties = noted.with_tags(front.read(content), document)
 		local folder, all = paths.folder(key), {}
@@ -472,8 +473,8 @@ function M.notation(options)
 		local key = paths.join(paths.folder(head.key), title .. (head.key:match("%.%w+$") or ".md"))
 		if is_taken(index, key, head.key) then return nil, "there is already a note with this title" end
 		return { key = key, content = head.content }, nil
-	end, set = set, add = add, write_blocks = function(blocks, lose) return markdown.serialize(options.html_serializer, blocks, lose, 1, OWN) end, jot = function(index, text)
-		local written = noted.markdown_from_plain_text(options.html_serializer, text, OWN)
+	end, set = set, add = add, write_blocks = function(blocks, lose) return markdown.serialize(options.create_nested_markup_writer, options.html_serializer, blocks, lose, 1, OWN) end, jot = function(index, text)
+		local written = noted.markdown_from_plain_text(options.create_nested_markup_writer, options.html_serializer, text, OWN)
 		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		if not names then return add(index, { title = nil, day = nil, text = written, properties = {} }) end
 		for _, head in ipairs(index.heads) do
@@ -483,13 +484,13 @@ function M.notation(options)
 		local placed, why = add(index, { title = nil, day = today, text = "", properties = {} })
 		if not placed then return nil, why end
 		return { key = placed.key, content = noted.appended(placed.content, written) }, nil
-	end, has_days = names ~= nil, say = function() return nil, "parts of notes can't have properties in Obsidian" end, do_task = function(content, task, doing) return boxes.apply_task_change(options.html_serializer, content, task, doing, OWN, M.take_tag, clock) end } --: is(own, keepings.Notation)
+	end, has_days = names ~= nil, say = function() return nil, "parts of notes can't have properties in Obsidian" end, do_task = function(content, task, doing) return boxes.apply_task_change(options.create_nested_markup_writer, options.html_serializer, content, task, doing, OWN, M.take_tag, clock) end } --: is(own, keepings.Notation)
 	return own
 end
 
 -- What a vault needs to be opened. unfinished: as in notes.notebook_implementation
---: Vault = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, boards = readers.BoardCodec, unfinished = Optional(kept.Unfinished) }
---: extends(Vault, html_serializers.HtmlSerializerDependency)
+--: Vault = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, boards = readers.BoardCodec, unfinished = Optional(kept.Unfinished) }
+--: extends(Vault, html_serializers.HtmlSerializerDependency); extends(Vault, nested_markup.NestedMarkupWriterDependency)
 function M.open(vault, told)
 	--: is(vault, Vault); is(told, results.ResultCallback(notebooks.Notebook))
 	--: returns(results.Operation)
@@ -503,7 +504,7 @@ function M.open(vault, told)
 			-- "./": beside the note that shows it; but here it's for all of them.
 			local files_in = (schema.text_from_json(fields_of(settings, APP).attachmentFolderPath) or ""):gsub("^%./.*$", ""):gsub("^/+", ""):gsub("/+$", "")
 			local keeping = in_folder.create_notebook_backend({ tools = tools, now_unix_seconds = vault.clock.now_unix_seconds, folder = vault.folder, is_note = function(path) return M.is_note(path) or M.is_canvas(path) end, is_hidden = M.is_hidden, trash = ".trash", files_in = files_in })
-			told(results.success(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ html_serializer = vault.html_serializer, event_loop = tools, clock = vault.clock, settings = settings, boards = vault.boards }), unfinished = vault.unfinished })))
+			told(results.success(kept({ tools = tools, name = vault.name, keeping = keeping, notation = M.notation({ create_nested_markup_writer = vault.create_nested_markup_writer, html_serializer = vault.html_serializer, event_loop = tools, clock = vault.clock, settings = settings, boards = vault.boards }), unfinished = vault.unfinished })))
 		end))
 	end))
 	return steps.operation

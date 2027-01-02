@@ -1489,7 +1489,8 @@ local function join_blocks(blocks, serialize_block, is_loose)
 	return table.concat(serialized_blocks, is_loose and "\n\n" or "\n")
 end
 
-function M.serialize(html_serializer, blocks, report_data_loss, first_footnote_number, serializer_extension)
+function M.serialize(create_nested_markup_writer, html_serializer, blocks, report_data_loss, first_footnote_number, serializer_extension)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(blocks, List(Block)); is(report_data_loss, nested_markup.DataLossCallback); is(first_footnote_number, Number); is(serializer_extension, Optional(MarkdownSerializerExtension))
 	--: returns(String)
@@ -1508,14 +1509,14 @@ function M.serialize(html_serializer, blocks, report_data_loss, first_footnote_n
 	local function serialize_inline_content(text_block, footnotes, is_table_cell)
 		--: is(text_block, TextBlock); is(footnotes, List(String)); is(is_table_cell, Boolean)
 		--: returns(String)
-		return nested_markup.serialize_nested_marks(text_block.text, text_block.marks, function(text)
+		return nested_markup.serialize_nested_marks(create_nested_markup_writer, text_block.text, text_block.marks, function(text)
 			local serialized_text = serialize_text(text, "", serializer_extension)
 			return is_table_cell and serialized_text:gsub("\\\n", "<br>") or serialized_text
 		end, function(mark, marked_text)
 			if mark.discriminator == "footnote" then
 				footnote_number = footnote_number + 1
 				local name = "[^" .. footnote_number .. "]"
-				local footnote_text = M.serialize(html_serializer, mark.blocks, report_data_loss, 1000 * footnote_number, serializer_extension)
+				local footnote_text = M.serialize(create_nested_markup_writer, html_serializer, mark.blocks, report_data_loss, 1000 * footnote_number, serializer_extension)
 				footnotes[#footnotes + 1] = prefix_lines(footnote_text, name .. ": ", "    ")
 				return { opening = name, closing = "", replacement = nil }
 			else return serializer_extension and serializer_extension.serialize_mark(mark, marked_text, text_block.text, report_data_loss) or serialize_mark(html_serializer, mark, marked_text, text_block.text, report_data_loss) end
@@ -1609,7 +1610,8 @@ local function indent_following_lines(text, line_prefix)
 	end))
 end
 
-function M.create_syntax(html_serializer, syntax)
+function M.create_syntax(create_nested_markup_writer, html_serializer, syntax)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(html_serializer, html_serializers.HtmlSerializer); is(syntax, MarkdownSyntax)
 	--: returns(source_mapped_document.DocumentSyntax)
 	local html_syntax = html.create_syntax(html_serializer, function() return nil, nil end)
@@ -1623,7 +1625,7 @@ function M.create_syntax(html_serializer, syntax)
 		--: returns(Optional(String), Optional(String))
 		local data_loss_message = nil
 		--: is(data_loss_message, Optional(String))
-		local text = M.serialize(html_serializer, blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number, syntax.serializer_extension)
+		local text = M.serialize(create_nested_markup_writer, html_serializer, blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end, first_footnote_number, syntax.serializer_extension)
 		if data_loss_message then return nil, data_loss_message end
 		return text, nil
 	end
@@ -1739,14 +1741,15 @@ function M.create_syntax(html_serializer, syntax)
 	}
 end
 
-function M.create_reader(html_serializer, event_loop, syntax)
+function M.create_reader(create_nested_markup_writer, html_serializer, event_loop, syntax)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: is(syntax, Optional(MarkdownSyntax))
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local document_syntax, data_losses = M.create_syntax(html_serializer, syntax or M.default_syntax), {}
+		local document_syntax, data_losses = M.create_syntax(create_nested_markup_writer, html_serializer, syntax or M.default_syntax), {}
 		--: is(data_losses, List(results.DataLoss))
 		local parsed_document, error_message = document_syntax.parse({ serialized_document.content })
 		if not parsed_document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
@@ -1754,7 +1757,8 @@ function M.create_reader(html_serializer, event_loop, syntax)
 	end }
 end
 
-function M.create_writer(html_serializer, event_loop)
+function M.create_writer(create_nested_markup_writer, html_serializer, event_loop)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(html_serializer, html_serializers.HtmlSerializer); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentWriter)
 	return { supported_formats = { M.FORMAT }, write_document = function(new_document, callback)
@@ -1762,7 +1766,7 @@ function M.create_writer(html_serializer, event_loop)
 		--: is(callback, results.ResultCallback(results.WithDataLosses(String)))
 		local data_losses, title = {}, new_document.title
 		--: is(data_losses, List(results.DataLoss))
-		local text = M.serialize(html_serializer, new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
+		local text = M.serialize(create_nested_markup_writer, html_serializer, new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end, 1)
 		if title then text = '---\ntitle: "' .. title:gsub('["\n]', " ") .. '"\n---\n\n' .. text end
 		return results.deliver_later(event_loop, callback, results.success_with_data_losses(text .. "\n", data_losses))
 	end }

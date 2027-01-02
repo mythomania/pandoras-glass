@@ -17,6 +17,7 @@ local hash = require("web.hash")
 local in_folder = require("notes.note_folder")
 local keepings = require("notes.notebook_backend")
 local kept = require("notes.notebook_implementation")
+--: local nested_markup = require("documents.nested_markup")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local org = require("documents.org")
@@ -32,7 +33,8 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Habits = { daily_folder = String, daily_name = String, inbox = String }
---: Options = { event_loop = results.EventLoop, clock = day_names.Clock, file_conventions = Optional(Habits) }
+--: Options = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, event_loop = results.EventLoop, clock = day_names.Clock, file_conventions = Optional(Habits) }
+--: extends(Options, nested_markup.NestedMarkupWriterDependency); is_data_type(Options)
 -- ":NAME: value" or "#+name: value". from_source, to_source: with its end. value_from: where the value begins
 --: Line = { name = String, value = String, from_source = Number, to_source = Number, value_from = Number }
 --: Drawer = { lines = List(Line), from_source = Number, to_source = Number, end_from = Number }
@@ -348,7 +350,7 @@ function M.notation(options)
 	local function read(key, content)
 		--: is(key, String); is(content, String)
 		--: returns(Optional(keepings.Read), Optional(String))
-		local document, reading, why = org.open(tools, content)
+		local document, reading, why = org.open(options.create_nested_markup_writer, tools, content)
 		if not document or not reading then return nil, why end
 		local top = top_of(content)
 		local own = { title = value_of(top.keywords, "title") or (paths.split(paths.name(key))), properties = {}, day = day_at(key), document = document, reading = reading, links = noted.links(document, reading), sayings = {}, tasks = {} } --: is(own, keepings.Read)
@@ -704,9 +706,9 @@ function M.notation(options)
 		local key = paths.join(paths.folder(head.key), title .. ".org")
 		if has_file(index, key, head.key) then return nil, "there is already a note with this name" end
 		return { key = key, content = head.content }, nil
-	end, set = set, add = add, write_blocks = org.serialize, jot = function(index, text)
+	end, set = set, add = add, write_blocks = function(blocks, report_data_loss) return org.serialize(options.create_nested_markup_writer, blocks, report_data_loss) end, jot = function(index, text)
 		local blocks, today, hour, minute = noted.blocks_typed(text), clock.local_time_from_unix_seconds(clock.now_unix_seconds())
-		local written = org.serialize(blocks, function() end)
+		local written = org.serialize(options.create_nested_markup_writer, blocks, function() end)
 		local key, has_daily = habits.inbox, false
 		if names then
 			for _, head in ipairs(index.heads) do if head.read.day then has_daily = true end end
@@ -776,7 +778,7 @@ function M.notation(options)
 			local letter = own.look.priority
 			if priority then letter = LETTERS[priority] elseif changes.is_without_priority then letter = nil end
 			local line = (content:sub(own.from_source + 1, word_at - 1)) .. word .. " " .. (letter and "[#" .. letter .. "] " or "")
-			line = line .. (title and org.serialize({ { discriminator = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
+			line = line .. (title and org.serialize(options.create_nested_markup_writer, { { discriminator = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
 			local tags = labels or own.look.tag_names
 			if #tags > 0 then line = line .. " :" .. table.concat(tags, ":") .. ":" end
 			return content:sub(1, own.from_source) .. line .. content:sub(own.text_to + 1), nil
@@ -786,13 +788,14 @@ function M.notation(options)
 end
 
 -- unfinished: as in notes.notebook_implementation
---: Files = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished), habits = Optional(Habits) }
+--: Files = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished), habits = Optional(Habits) }
+--: extends(Files, nested_markup.NestedMarkupWriterDependency)
 function M.open(files, told)
 	--: is(files, Files); is(told, results.ResultCallback(notebooks.Notebook))
 	--: returns(results.Operation)
 	local tools = files.tools
 	local keeping = in_folder.create_notebook_backend({ tools = tools, now_unix_seconds = files.clock.now_unix_seconds, folder = files.folder, is_note = function(path) return path:find("%.org$") ~= nil end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil end, trash = ".trash", files_in = "files" })
-	return results.deliver_later(tools, told, results.success(kept({ tools = tools, name = files.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = files.clock, file_conventions = files.habits }), unfinished = files.unfinished })))
+	return results.deliver_later(tools, told, results.success(kept({ tools = tools, name = files.name, keeping = keeping, notation = M.notation({ create_nested_markup_writer = files.create_nested_markup_writer, event_loop = tools, clock = files.clock, file_conventions = files.habits }), unfinished = files.unfinished })))
 end
 
 return M

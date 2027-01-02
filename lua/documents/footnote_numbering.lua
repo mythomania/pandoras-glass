@@ -20,33 +20,22 @@ function M.number_footnotes(blocks, kinds)
 		--: returns()
 		waiting_blocks[#waiting_blocks + 1] = inner_blocks
 	end
-	local function add_footnotes_of_pieces(pieces)
-		--: is(pieces, List(nested_text_marks.NestedTextPiece(K)))
-		--: returns()
-		for _, piece in ipairs(pieces) do
-			if piece.discriminator == "mark" then
-				local footnote = kinds.get_footnote_mark(piece.piece_mark)
-				if footnote then
-					footnotes_in_order[#footnotes_in_order + 1], footnote_numbers[footnote] = footnote, #footnotes_in_order + 1
-					add_waiting_blocks(footnote.blocks)
-				else kinds.visit_inline_mark_content(piece.piece_mark, add_waiting_blocks) end
-				add_footnotes_of_pieces(piece.inner_pieces)
-			else continue end
-		end
-	end
 	local function add_footnotes_of_text(text, marks)
 		--: is(text, String); is(marks, List(K))
 		--: returns()
-		if #marks == 0 then return end
-		local has_blocks = false
-		local function record_blocks()
-			--: returns()
-			has_blocks = true
+		local replaced_until = 0
+		for _, mark in ipairs(nested_text_marks.sort_marks_outermost_first(marks, kinds.get_marked_text_range)) do
+			local marked_range = kinds.get_marked_text_range(mark)
+			-- As in nested_text_marks.nest_marks, a mark that starts inside a replaced text is only shown if it ends after that text.
+			if marked_range.start_byte >= replaced_until or marked_range.end_byte > replaced_until then
+				if kinds.is_marked_text_replaced(mark) then replaced_until = marked_range.end_byte end
+				local footnote = kinds.get_footnote_mark(mark)
+				if footnote then
+					footnotes_in_order[#footnotes_in_order + 1], footnote_numbers[footnote] = footnote, #footnotes_in_order + 1
+					add_waiting_blocks(footnote.blocks)
+				else kinds.visit_inline_mark_content(mark, add_waiting_blocks) end
+			end
 		end
-		for _, mark in ipairs(marks) do
-			if kinds.get_footnote_mark(mark) then has_blocks = true else kinds.visit_inline_mark_content(mark, record_blocks) end
-		end
-		if has_blocks then add_footnotes_of_pieces(nested_text_marks.nest_marks(text, nested_text_marks.sort_marks_outermost_first(marks, kinds.get_marked_text_range), kinds.get_marked_text_range, kinds.is_marked_text_replaced)) end
 	end
 	local function add_footnotes_of_blocks(inner_blocks)
 		--: is(inner_blocks, List(B))

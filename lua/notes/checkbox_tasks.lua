@@ -11,6 +11,7 @@ local markdown = require("documents.markdown")
 local noted = require("notes.markdown")
 local tasks = require("tasks.task")
 local html_serializers = require("documents.html_serializer")
+local nested_markup = require("documents.nested_markup")
 
 local M = {}
 
@@ -80,7 +81,8 @@ function M.read(box, parts, take_tag)
 		done_at_unix_seconds = done and days.day_number_from_day(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
 end
 
-function M.apply_task_change(html_serializer, content, task, doing, own, take_tag, clock)
+function M.apply_task_change(create_nested_markup_writer, html_serializer, content, task, doing, own, take_tag, clock)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(html_serializer, html_serializers.HtmlSerializer)
 	--: is(content, String); is(task, keepings.RawTask); is(doing, keepings.Doing); is(own, markdown.MarkdownSerializerExtension); is(take_tag, Take); is(clock, day_names.Clock)
 	--: returns(Optional(String), Optional(String))
@@ -125,7 +127,7 @@ function M.apply_task_change(html_serializer, content, task, doing, own, take_ta
 		end
 		if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
 		if title or labels then
-			head = title and noted.markdown_from_plain_text(html_serializer, title, own) or noted.markdown_from_plain_text(html_serializer, task.title, own)
+			head = title and noted.markdown_from_plain_text(create_nested_markup_writer, html_serializer, title, own) or noted.markdown_from_plain_text(create_nested_markup_writer, html_serializer, task.title, own)
 			for _, one in ipairs(labels or task.labels) do head = head .. " #" .. one end
 		end
 		if priority or changes.is_without_priority then

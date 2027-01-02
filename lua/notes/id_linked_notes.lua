@@ -11,6 +11,7 @@
 --     has_days: whether a note can be one for a day; then what is typed goes into today's, or else into a note of its own that is called as its first line
 --     to_dos: a note can be a task as a whole, with `is_to_do`, "due" and "done at"; nil: only what has a box in the text is one. Names are those of M.names
 local html_serializers = require("documents.html_serializer")
+--: local nested_markup = require("documents.nested_markup")
 local boxes = require("notes.checkbox_tasks")
 local day_names = require("notes.day_names")
 local days = require("times.days")
@@ -40,8 +41,8 @@ function Scheme.read(link_address)
 end
 Scheme.nothing = {} --: is_interface_field(Scheme.nothing, Optional(Function({ String }, { String })))
 Scheme.title_in = {} --: is_interface_field(Scheme.title_in, Optional(Function({ String }, { Optional(String) })))
---: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
---: extends(Options, html_serializers.HtmlSerializerDependency)
+--: Options = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, scheme = Scheme, parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = Optional(boxes.Take), headings = Optional(Function({ String }, { String })), has_parts = Boolean, can_have = Function({ property.Property }, { Optional(String) }), only_one = Set(String), always = List(property.Property), shows_notes = Boolean, has_days = Boolean, to_dos = Boolean }
+--: extends(Options, html_serializers.HtmlSerializerDependency); extends(Options, nested_markup.NestedMarkupWriterDependency)
 --: is_data_type(Options)
 
 --: Called = { name = String, block = documents.DocumentBlock }
@@ -91,7 +92,7 @@ function M.notation(options)
 		--: is(content, String)
 		--: is(_, String)
 		--: returns(Optional(keepings.Read), Optional(String))
-		local document, reading, why = noted.open(options.html_serializer, tools, content, parts)
+		local document, reading, why = noted.open(options.create_nested_markup_writer, options.html_serializer, tools, content, parts)
 		if not document or not reading then return nil, why end
 		local said, body_from = header.read(content)
 		local own = { title = header.title(said), properties = {}, day = nil, document = document, reading = reading, links = noted.links(document, reading), sayings = {}, tasks = {} } --: is(own, keepings.Read)
@@ -270,8 +271,8 @@ function M.notation(options)
 		local content, why = changed(head.content, taken, put)
 		if not content then return nil, why end
 		return { key = head.key, content = content }, nil
-	end, add = function(_, new) return add(new) end, write_blocks = function(blocks, lose) return markdown.serialize(options.html_serializer, blocks, lose, 1, own_signs) end, jot = function(index, text)
-		local written = noted.markdown_from_plain_text(options.html_serializer, text, own_signs)
+	end, add = function(_, new) return add(new) end, write_blocks = function(blocks, lose) return markdown.serialize(options.create_nested_markup_writer, options.html_serializer, blocks, lose, 1, own_signs) end, jot = function(index, text)
+		local written = noted.markdown_from_plain_text(options.create_nested_markup_writer, options.html_serializer, text, own_signs)
 		if not options.has_days then
 			local line = text:match("^%s*([^\r\n]*)") or ""
 			-- Not in the middle of a letter.
@@ -289,7 +290,7 @@ function M.notation(options)
 		end
 		return add({ title = nil, day = today, text = written, properties = {} })
 	end, has_days = options.has_days, say = function() return nil, "parts of notes can't have properties there" end, do_task = function(content, task, doing)
-		if task.block then return boxes.apply_task_change(options.html_serializer, content, task, doing, own_signs, take_tag, clock) end
+		if task.block then return boxes.apply_task_change(options.create_nested_markup_writer, options.html_serializer, content, task, doing, own_signs, take_tag, clock) end
 		local said, body_from = header.read(content)
 		if doing.discriminator == "finish" then
 			said = without(said, M.names.done_at)

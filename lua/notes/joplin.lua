@@ -10,6 +10,7 @@
 -- as unclear. What was there before may be in Joplin's own history of the note then, which has a version every few minutes, unless that's switched off.
 -- Left out: encrypted notes that Joplin couldn't read yet, and those in HTML. Copies that its sync made of two versions are told with "conflict".
 local html_serializers = require("documents.html_serializer")
+--: local nested_markup = require("documents.nested_markup")
 local by_id = require("notes.id_linked_notes")
 local day_names = require("notes.day_names")
 local header = require("notes.header")
@@ -30,8 +31,8 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Write = keepings.Write
---: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, folder = Optional(String), poll_ms = Number, unfinished = Optional(kept.Unfinished) }
---: extends(Options, html_serializers.HtmlSerializerDependency)
+--: Options = { create_nested_markup_writer = nested_markup.NestedMarkupWriterConstructor, html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, connection = services.Connection, folder = Optional(String), poll_ms = Number, unfinished = Optional(kept.Unfinished) }
+--: extends(Options, html_serializers.HtmlSerializerDependency); extends(Options, nested_markup.NestedMarkupWriterDependency)
 --: Folders = { by_id = Map(String, service.Folder), first = Optional(String) }
 
 local MOST = 100
@@ -405,7 +406,7 @@ function M.open(options, told)
 	local steps = results.create_operation_sequence()
 	list_folders(steps, told, function(folders)
 		local folder = options.folder or folders.first or "Inbox"
-		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ html_serializer = options.html_serializer, tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
+		told(results.success(kept({ tools = tools, name = options.name, keeping = keeping, unfinished = options.unfinished, notation = by_id.notation({ create_nested_markup_writer = options.create_nested_markup_writer, html_serializer = options.html_serializer, tools = tools, clock = options.clock, scheme = scheme, parts = PARTS, own = OWN, take_tag = nil, headings = slug, has_parts = true, can_have = function(one)
 			if one.name == CONFLICT then return "only Joplin can mark a note as a conflict" end
 			local kind = KINDS[one.name]
 			if not kind then return "notes in Joplin can't have the property " .. one.name end

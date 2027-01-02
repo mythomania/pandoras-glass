@@ -16,6 +16,7 @@ local path_capabilities = require("commands.path_capabilities")
 local results = require("results")
 local command_queue = require("repositories.command_queue")
 local json_schema = require("net.json_schema")
+--: local nested_markup = require("documents.nested_markup")
 local pandoc_tree = require("documents.pandoc_tree")
 local temporary_files = require("documents.temporary_files")
 
@@ -145,7 +146,8 @@ function M.create_reader(options)
 	end }
 end
 
-function M.create_writer(options)
+function M.create_writer(create_nested_markup_writer, options)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(options, PandocOptions)
 	--: returns(documents.DocumentWriter)
 	local queue = create_command_queue(options)
@@ -159,7 +161,7 @@ function M.create_writer(options)
 			--: is(operation_sequence, results.OperationSequence); is(on_finished, results.ResultCallback(results.WithDataLosses(String)))
 			local data_losses = {}
 			--: is(data_losses, List(results.DataLoss))
-			local text = pandoc_tree.serialize(new_document.blocks, new_document.title, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end)
+			local text = pandoc_tree.serialize(create_nested_markup_writer, new_document.blocks, new_document.title, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end)
 			command_queue.ask(queue, operation_sequence, pandoc.call({ pandoc.sandbox(nil), pandoc.from("json"), pandoc.to(writer_name), pandoc.standalone(), pandoc.wrap("none"), pandoc.raw("--output=-") }), { has_side_effects = false, input = text }, hide_document_text(on_finished), function(output, error_output)
 				add_warnings(error_output, data_losses)
 				local reader_name = pandoc_format and pandoc_format.reader_name

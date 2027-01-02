@@ -21,8 +21,8 @@ function M.create_markdown_elements(markdown, options)
 			if text_byte_budget.remaining_bytes <= 0 then return {} end
 			return document_block_converters.convert_document_block(block, block_converters, context)
 		end,
-		-- The block converters turn marks into highlighted ranges of a single text element, so they never have a mark converted to elements.
-		convert_mark_piece = function(_, context) return context.convert_piece_content() end,
+		-- The block converters turn marks into highlighted ranges of a single text element, so they never have a text with marks converted.
+		create_marked_text_handler = function() error("help popups show marks as highlighted ranges", 0) end,
 		-- Footnotes aren't shown, because the text is short.
 		convert_footnotes = function() return {} end,
 	})

@@ -713,8 +713,6 @@ lua/documents/lua_syntax.lua ParsedNode: type from to name nodes
 lua/documents/lua_syntax.lua ParseError: message from to
 lua/documents/lua_syntax.lua LuaToken: kind from to
 lua/documents/lua_syntax.lua LuaParser: read
-lua/documents/nested_text_marks.lua UnmarkedTextPiece: discriminator
-lua/documents/nested_text_marks.lua MarkedTextPiece: discriminator
 lua/documents/markdown.lua SourceLine: text source_start_byte source_end_byte
 lua/documents/markdown.lua LinkDefinition: destination title
 lua/documents/markdown.lua FootnoteDefinition: lines source_start_byte source_end_byte is_used

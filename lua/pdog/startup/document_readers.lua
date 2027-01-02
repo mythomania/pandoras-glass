@@ -13,6 +13,7 @@ local odt = require("documents.odt")
 local org = require("documents.org")
 local results = require("results")
 local zip_format = require("files.formats.zip")
+local nested_markup_writer = require("documents.nested_markup_writer")
 
 local M = {}
 
@@ -31,10 +32,10 @@ end
 function M.create_document_readers(html_serializer, zip_dependencies)
 	--: is(html_serializer, html_serializers.HtmlSerializer); is(zip_dependencies, zip_format.ZipFormatDependencies)
 	--: returns(Map(String, document_formats.DocumentReaderWithFormat))
-	local chat_markdown_reader = chat_markdown.create_reader(html_serializer, zip_dependencies)
+	local chat_markdown_reader = chat_markdown.create_reader(nested_markup_writer.create_nested_markup_writer, html_serializer, zip_dependencies)
 	local readers_by_format_id = {
-		markdown = { reader_for_document_format = markdown.create_reader(html_serializer, zip_dependencies, nil), document_format = markdown.FORMAT }, html = { reader_for_document_format = html.create_reader(html_serializer, zip_dependencies), document_format = html.FORMAT },
-		org = { reader_for_document_format = org.create_reader(zip_dependencies), document_format = org.FORMAT }, docx = { reader_for_document_format = docx.create_reader(zip_dependencies), document_format = docx.FORMAT },
+		markdown = { reader_for_document_format = markdown.create_reader(nested_markup_writer.create_nested_markup_writer, html_serializer, zip_dependencies, nil), document_format = markdown.FORMAT }, html = { reader_for_document_format = html.create_reader(html_serializer, zip_dependencies), document_format = html.FORMAT },
+		org = { reader_for_document_format = org.create_reader(nested_markup_writer.create_nested_markup_writer, zip_dependencies), document_format = org.FORMAT }, docx = { reader_for_document_format = docx.create_reader(zip_dependencies), document_format = docx.FORMAT },
 		epub = { reader_for_document_format = epub.create_reader(html_serializer, zip_dependencies), document_format = epub.FORMAT }, odt = { reader_for_document_format = odt.create_reader(zip_dependencies), document_format = odt.FORMAT },
 		chat_markdown = { reader_for_document_format = chat_markdown_reader, document_format = chat_markdown.FORMAT },
 		character_card = { reader_for_document_format = create_character_card_reader(zip_dependencies, chat_markdown_reader), document_format = chat_markdown.FORMAT },

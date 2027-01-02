@@ -463,10 +463,11 @@ local function serialize_mark(mark, marked_text, preceding_character, following_
 	return nil
 end
 
-local function serialize_inline_content(text_block, report_data_loss)
+local function serialize_inline_content(create_nested_markup_writer, text_block, report_data_loss)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(text_block, TextBlock); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(String)
-	return nested_markup.serialize_nested_marks(text_block.text, text_block.marks, function(text) return (escape_inline_syntax(text):gsub("\n", "\\\\\n")) end, function(mark, marked_text)
+	return nested_markup.serialize_nested_marks(create_nested_markup_writer, text_block.text, text_block.marks, function(text) return (escape_inline_syntax(text):gsub("\n", "\\\\\n")) end, function(mark, marked_text)
 		return serialize_mark(mark, marked_text, text_block.text:sub(mark.start_byte, mark.start_byte), text_block.text:sub(mark.end_byte + 1, mark.end_byte + 1), report_data_loss)
 	end)
 end
@@ -476,7 +477,8 @@ local function indent_text(text, first_prefix, other_prefix)
 	return first_prefix .. text:gsub("\n([^\n])", "\n" .. other_prefix .. "%1")
 end
 
-function M.serialize(blocks, report_data_loss)
+function M.serialize(create_nested_markup_writer, blocks, report_data_loss)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(blocks, List(Block)); is(report_data_loss, nested_markup.DataLossCallback)
 	--: returns(String)
 	local serialized_blocks = {}
@@ -489,13 +491,13 @@ function M.serialize(blocks, report_data_loss)
 			local name = text_block.language and "src" or "example"
 			text = "#+begin_" .. name .. (text_block.language and " " .. text_block.language or "") .. "\n" .. escaped_code .. (escaped_code ~= "" and "\n" or "") .. "#+end_" .. name
 		elseif text_block and text_block.discriminator == "heading" then
-			local headline = serialize_inline_content(text_block, report_data_loss):gsub("\\\\\n", " ")
+			local headline = serialize_inline_content(create_nested_markup_writer, text_block, report_data_loss):gsub("\\\\\n", " ")
 			local headline_parts = M.parse_headline(headline)
 			if headline_parts.todo_keyword or headline_parts.priority then headline = ZERO_WIDTH_SPACE .. headline end
 			if #headline_parts.tag_names > 0 then headline = headline .. ZERO_WIDTH_SPACE end
 			text = ("*"):rep(text_block.level) .. " " .. headline
 		elseif text_block then
-			if text_block.text ~= "" or #text_block.marks > 0 then text = (("\n" .. serialize_inline_content(text_block, report_data_loss)):gsub("\n([^\n]*)", function(line)
+			if text_block.text ~= "" or #text_block.marks > 0 then text = (("\n" .. serialize_inline_content(create_nested_markup_writer, text_block, report_data_loss)):gsub("\n([^\n]*)", function(line)
 				--: is(line, String)
 				return "\n" .. (escape_line_start(line))
 			end):sub(2)) end
@@ -510,14 +512,14 @@ function M.serialize(blocks, report_data_loss)
 				if is_tight then
 					local serialized_children = {}
 					--: is(serialized_children, List(String))
-					for block_index, child_block in ipairs(item.blocks) do serialized_children[block_index] = serialize_blocks({ child_block }, report_data_loss) end
+					for block_index, child_block in ipairs(item.blocks) do serialized_children[block_index] = serialize_blocks(create_nested_markup_writer, { child_block }, report_data_loss) end
 					item_text = table.concat(serialized_children, "\n")
-				else item_text = serialize_blocks(item.blocks, report_data_loss) end
+				else item_text = serialize_blocks(create_nested_markup_writer, item.blocks, report_data_loss) end
 				items[i] = indent_text(checkbox .. item_text, list_marker, (" "):rep(#list_marker))
 			end
 			text = table.concat(items, "\n")
-		elseif block.discriminator == "quote" then text = "#+begin_quote\n" .. M.serialize(block.blocks, report_data_loss) .. "\n#+end_quote"
-		elseif block.discriminator == "group" then text = M.serialize(block.blocks, report_data_loss)
+		elseif block.discriminator == "quote" then text = "#+begin_quote\n" .. M.serialize(create_nested_markup_writer, block.blocks, report_data_loss) .. "\n#+end_quote"
+		elseif block.discriminator == "group" then text = M.serialize(create_nested_markup_writer, block.blocks, report_data_loss)
 		elseif block.discriminator == "thematic break" then text = "-----"
 		elseif block.discriminator == "table" then
 			local lines = {}
@@ -529,7 +531,7 @@ function M.serialize(blocks, report_data_loss)
 					local first_block = cell.blocks[1]
 					local cell_text_block = first_block and documents.text_block_from_block(first_block)
 					if #cell.blocks > 1 or first_block and not cell_text_block or cell.column_span > 1 or cell.row_span > 1 then report_data_loss("how a table is divided", "in Org each cell is a text of its own") end
-					cells[column_index] = cell_text_block and serialize_inline_content(cell_text_block, report_data_loss):gsub("\\\\\n", " "):gsub("|", "\\vert{}") or ""
+					cells[column_index] = cell_text_block and serialize_inline_content(create_nested_markup_writer, cell_text_block, report_data_loss):gsub("\\\\\n", " "):gsub("|", "\\vert{}") or ""
 					is_header_row = is_header_row and cell.is_header
 				end
 				lines[#lines + 1] = "| " .. table.concat(cells, " | ") .. " |"
@@ -543,7 +545,8 @@ function M.serialize(blocks, report_data_loss)
 	return table.concat(serialized_blocks, "\n\n")
 end
 
-function M.create_syntax()
+function M.create_syntax(create_nested_markup_writer)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: returns(source_mapped_document.DocumentSyntax)
 	local parse_with_org_rules = markdown.create_markdown_parser(ORG_SYNTAX)
 	local function serialize_new_text(text, place, segment_context)
@@ -573,7 +576,7 @@ function M.create_syntax()
 		--: returns(Optional(String), Optional(String))
 		local data_loss_message = nil
 		--: is(data_loss_message, Optional(String))
-		local text = M.serialize(blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
+		local text = M.serialize(create_nested_markup_writer, blocks, function(lost_item, reason) data_loss_message = data_loss_message or lost_item .. ": " .. reason end)
 		if data_loss_message then return nil, data_loss_message end
 		return text, nil
 	end
@@ -617,21 +620,22 @@ function M.create_syntax()
 end
 
 -- Returns the document with its ParsedDocument, or nil, nil and why the content can't be read.
-function M.open(event_loop, content)
+function M.open(create_nested_markup_writer, event_loop, content)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(event_loop, results.EventLoop); is(content, String)
 	--: returns(Optional(documents.Document), Optional(source_mapped_document.ParsedDocument), Optional(String))
-	local syntax = M.create_syntax()
+	local syntax = M.create_syntax(create_nested_markup_writer)
 	local parsed_document, error_message = syntax.parse({ content })
 	if not parsed_document then return nil, nil, error_message end
 	return source_mapped_document.create_document(event_loop, M.FORMAT, syntax, { content = content, part_texts = { content }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function() end, is_text = true }), parsed_document, nil
 end
 
-function M.create_reader(event_loop)
-	--: is(event_loop, results.EventLoop)
+function M.create_reader(create_nested_markup_writer, event_loop)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor); is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument); is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local document, _, error_message = M.open(event_loop, serialized_document.content)
+		local document, _, error_message = M.open(create_nested_markup_writer, event_loop, serialized_document.content)
 		local data_losses = {}
 		--: is(data_losses, List(results.DataLoss))
 		if not document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
@@ -639,14 +643,15 @@ function M.create_reader(event_loop)
 	end }
 end
 
-function M.create_writer(event_loop)
+function M.create_writer(create_nested_markup_writer, event_loop)
+	--: is(create_nested_markup_writer, nested_markup.NestedMarkupWriterConstructor)
 	--: is(event_loop, results.EventLoop)
 	--: returns(documents.DocumentWriter)
 	return { supported_formats = { M.FORMAT }, write_document = function(new_document, callback)
 		--: is(new_document, documents.NewDocument); is(callback, results.ResultCallback(results.WithDataLosses(String)))
 		local data_losses, title = {}, new_document.title
 		--: is(data_losses, List(results.DataLoss))
-		local text = M.serialize(new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end)
+		local text = M.serialize(create_nested_markup_writer, new_document.blocks, function(lost_item, reason, content) data_losses[#data_losses + 1] = { lost_item_description = lost_item, identifying_content = content, reason = reason } end)
 		if title then text = "#+title: " .. title:gsub("\n", " ") .. "\n\n" .. text end
 		return results.deliver_later(event_loop, callback, results.success_with_data_losses(text .. "\n", data_losses))
 	end }
