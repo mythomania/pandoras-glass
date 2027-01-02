@@ -597,6 +597,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - VRM avatars don't move in web pages (nor in previews and tiles). For web pages: the page compiler rejects `model_3d.avatar_motion`,
   `model_3d.mesh_deformation` and `model_3d.scene` (table writes it can't prove are inside a list, `math.deg`, `math.rad`, `math.ldexp`,
   `%.6f`), and the scene, the behavior and the moved vertices have to be sent to the page.
+- Large VRM avatars move at a low frame rate, because their vertices are moved on the CPU: about 5 frames a second with 300,000 vertices, and the
+  view follows a drag that much later ([models.md](models.md)). Moving them on the graphics card should fix this. Turning an avatar by dragging
+  is untried; by key it works.
 - Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
 - Conditions for loading from the web: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "eventually the same language as everything else". Blocklists aren't read yet; folder trust for language servers such as rust-analyzer isn't built (documents.md).
 - MPRIS and levels-driven page visuals for folder audio aren't built (media.md).
