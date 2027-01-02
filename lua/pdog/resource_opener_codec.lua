@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local folder_codec = require("folders.folder_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "50faa491"
+local TYPES_HASH = "c934836b"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local Opener_by_registered_object = weak_maps.create() --: is(Opener_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, resource_opener.Opener))
@@ -19,8 +19,8 @@ function M.Where(_)
 	local function write(value, path)
 		--: is(value, resource_opener.Where)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("path", codec.text.write(value.path, path .. "/path")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "path", json_field_value = codec.text.write(value.path, path .. "/path") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -41,8 +41,8 @@ function M.Inside(endpoint)
 	local function write(value, path)
 		--: is(value, resource_opener.Inside)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("path", codec.text.write(value.path, path .. "/path")), codec.serialize_field("within", codec.list(codec.text, endpoint).write(value.within, path .. "/within")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "path", json_field_value = codec.text.write(value.path, path .. "/path") }, { json_field_name = "within", json_field_value = codec.list(codec.text, endpoint).write(value.within, path .. "/within") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -63,8 +63,8 @@ function M.Place(_)
 	local function write(value, path)
 		--: is(value, resource_opener.Place)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("address", codec.text.write(value.address, path .. "/address")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "address", json_field_value = codec.text.write(value.address, path .. "/address") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -85,9 +85,9 @@ function M.Opener(endpoint)
 	local function write(value, path)
 		--: is(value, resource_opener.Opener)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Opener_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local open_folder_function = value.open_folder
 		remote_methods["open_folder"] = { side_effects = "reads", call = function(json_value, result_path, callback)
@@ -104,9 +104,9 @@ function M.Opener(endpoint)
 			local argument = M.Place(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return open_place_function(argument, on_result) end, folder_codec.Folder(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "pdog.resource_opener.Opener", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "pdog.resource_opener.Opener", codec.create_json_object_without_null_fields({  }), remote_methods)
 		Opener_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

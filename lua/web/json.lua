@@ -14,8 +14,11 @@ local HUGE = math.huge
 -- object would be the same Lua table.
 --: JsonNull = { discriminator = "null" }
 --: JsonArray = { discriminator = "list", items = List(Json) }
--- field_order: The field names in the order of the text. Only parse_with_field_order sets it.
---: JsonObject = { discriminator = "object", fields = Map(String, Json), field_order = Optional(List(String)) }
+-- field_order: The order in which serializing writes the fields, set by parse_with_field_order and by codecs (web.codec), as the hash in the address
+-- of an object is that of its text. Fields that aren't in it follow, sorted by name, as do all fields without it.
+-- cached_surrogateescape_json_text: Of an object that has already been serialized, the result of serialize_surrogateescape, which writes it instead of
+-- serializing the object again. Nothing in the object may change after it's set.
+--: JsonObject = { discriminator = "object", fields = Map(String, Json), field_order = Optional(List(String)), cached_surrogateescape_json_text = Optional(String) }
 --: JsonTableValue = OneOf(JsonNull, JsonArray, JsonObject)
 --: Json = OneOf(String, Number, Boolean, JsonTableValue)
 
@@ -306,10 +309,16 @@ local function serialize_value(value, serialize_string)
 		for _, item in ipairs(value.items) do parts[#parts + 1] = serialize_value(item, serialize_string) end
 		return "[" .. table.concat(parts, ",") .. "]"
 	end
-	local names = {}
-	--: is(names, List(String))
-	for name in pairs(value.fields) do names[#names + 1] = name end
-	table.sort(names)
+	local cached_text = value.cached_surrogateescape_json_text
+	if cached_text and serialize_string == M.serialize_surrogateescape_text then return cached_text end
+	local names, is_named = {}, {}
+	--: is(names, List(String)); is(is_named, Set(String))
+	for _, name in ipairs(value.field_order or {}) do names[#names + 1], is_named[name] = name, true end
+	local unordered_names = {}
+	--: is(unordered_names, List(String))
+	for name in pairs(value.fields) do if not is_named[name] then unordered_names[#unordered_names + 1] = name end end
+	table.sort(unordered_names)
+	for _, name in ipairs(unordered_names) do names[#names + 1] = name end
 	for _, name in ipairs(names) do
 		local item = value.fields[name]
 		if item ~= nil then parts[#parts + 1] = serialize_string(name) .. ":" .. serialize_value(item, serialize_string) end

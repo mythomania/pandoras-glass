@@ -6,7 +6,7 @@ local json_validation = require("web.json_validation")
 local weak_maps = require("web.weak_map")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "4201d325"
+local TYPES_HASH = "f60d1722"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local LevelMeter_by_registered_object = weak_maps.create() --: is(LevelMeter_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, sound_graph.LevelMeter))
@@ -19,8 +19,8 @@ function M.EndpointType(_)
 	--: returns(codec.JsonCodec(sound_graph.EndpointType))
 	local function write(value)
 		--: is(value, sound_graph.EndpointType)
-		--: returns(String)
-		return json.serialize_surrogateescape_text(value)
+		--: returns(json.Json)
+		return value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -45,8 +45,8 @@ function M.ConnectionCreator(_)
 	--: returns(codec.JsonCodec(sound_graph.ConnectionCreator))
 	local function write(value)
 		--: is(value, sound_graph.ConnectionCreator)
-		--: returns(String)
-		return json.serialize_surrogateescape_text(value)
+		--: returns(json.Json)
+		return value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -70,8 +70,8 @@ function M.SoundEndpoint(endpoint)
 	local function write(value, path)
 		--: is(value, sound_graph.SoundEndpoint)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("is_source", codec.boolean.write(value.is_source, path .. "/is_source")), codec.serialize_field("endpoint_type", M.EndpointType(endpoint).write(value.endpoint_type, path .. "/endpoint_type")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("stream_description", codec.optional(codec.text).write(value.stream_description, path .. "/stream_description")), codec.serialize_field("icon_name", codec.optional(codec.text).write(value.icon_name, path .. "/icon_name")), codec.serialize_field("process_id", codec.optional(codec.number).write(value.process_id, path .. "/process_id")), codec.serialize_field("app_id", codec.optional(codec.text).write(value.app_id, path .. "/app_id")), codec.serialize_field("executable_name", codec.optional(codec.text).write(value.executable_name, path .. "/executable_name")), codec.serialize_field("opposite_endpoint_key", codec.optional(codec.text).write(value.opposite_endpoint_key, path .. "/opposite_endpoint_key")), codec.serialize_field("is_active", codec.boolean.write(value.is_active, path .. "/is_active")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "key", json_field_value = codec.text.write(value.key, path .. "/key") }, { json_field_name = "is_source", json_field_value = codec.boolean.write(value.is_source, path .. "/is_source") }, { json_field_name = "endpoint_type", json_field_value = M.EndpointType(endpoint).write(value.endpoint_type, path .. "/endpoint_type") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "stream_description", json_field_value = codec.optional(codec.text).write(value.stream_description, path .. "/stream_description") }, { json_field_name = "icon_name", json_field_value = codec.optional(codec.text).write(value.icon_name, path .. "/icon_name") }, { json_field_name = "process_id", json_field_value = codec.optional(codec.number).write(value.process_id, path .. "/process_id") }, { json_field_name = "app_id", json_field_value = codec.optional(codec.text).write(value.app_id, path .. "/app_id") }, { json_field_name = "executable_name", json_field_value = codec.optional(codec.text).write(value.executable_name, path .. "/executable_name") }, { json_field_name = "opposite_endpoint_key", json_field_value = codec.optional(codec.text).write(value.opposite_endpoint_key, path .. "/opposite_endpoint_key") }, { json_field_name = "is_active", json_field_value = codec.boolean.write(value.is_active, path .. "/is_active") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -93,8 +93,8 @@ function M.Connection(endpoint)
 	local function write(value, path)
 		--: is(value, sound_graph.Connection)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("source_key", codec.text.write(value.source_key, path .. "/source_key")), codec.serialize_field("destination_key", codec.text.write(value.destination_key, path .. "/destination_key")), codec.serialize_field("is_active", codec.boolean.write(value.is_active, path .. "/is_active")), codec.serialize_field("created_by", M.ConnectionCreator(endpoint).write(value.created_by, path .. "/created_by")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "source_key", json_field_value = codec.text.write(value.source_key, path .. "/source_key") }, { json_field_name = "destination_key", json_field_value = codec.text.write(value.destination_key, path .. "/destination_key") }, { json_field_name = "is_active", json_field_value = codec.boolean.write(value.is_active, path .. "/is_active") }, { json_field_name = "created_by", json_field_value = M.ConnectionCreator(endpoint).write(value.created_by, path .. "/created_by") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -115,8 +115,8 @@ function M.Graph(endpoint)
 	local function write(value, path)
 		--: is(value, sound_graph.Graph)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("endpoints", codec.list(M.SoundEndpoint(endpoint), endpoint).write(value.endpoints, path .. "/endpoints")), codec.serialize_field("connections", codec.list(M.Connection(endpoint), endpoint).write(value.connections, path .. "/connections")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "endpoints", json_field_value = codec.list(M.SoundEndpoint(endpoint), endpoint).write(value.endpoints, path .. "/endpoints") }, { json_field_name = "connections", json_field_value = codec.list(M.Connection(endpoint), endpoint).write(value.connections, path .. "/connections") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -137,8 +137,8 @@ function M.PeakLevel(_)
 	local function write(value, path)
 		--: is(value, sound_graph.PeakLevel)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("endpoint_key", codec.text.write(value.endpoint_key, path .. "/endpoint_key")), codec.serialize_field("peak", codec.number.write(value.peak, path .. "/peak")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "endpoint_key", json_field_value = codec.text.write(value.endpoint_key, path .. "/endpoint_key") }, { json_field_name = "peak", json_field_value = codec.number.write(value.peak, path .. "/peak") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -159,8 +159,8 @@ function M.LevelsMeasured(endpoint)
 	local function write(value, path)
 		--: is(value, sound_graph.LevelsMeasured)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("levels", codec.list(M.PeakLevel(endpoint), endpoint).write(value.levels, path .. "/levels")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "levels", json_field_value = codec.list(M.PeakLevel(endpoint), endpoint).write(value.levels, path .. "/levels") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -180,8 +180,8 @@ function M.GraphChanged(_)
 	--: returns(codec.JsonCodec(sound_graph.GraphChanged))
 	local function write(_, _)
 		--: is(_, sound_graph.GraphChanged); is(_, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({  }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({  })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -202,8 +202,8 @@ function M.ConnectionKeys(_)
 	local function write(value, path)
 		--: is(value, sound_graph.ConnectionKeys)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("source_key", codec.text.write(value.source_key, path .. "/source_key")), codec.serialize_field("destination_key", codec.text.write(value.destination_key, path .. "/destination_key")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "source_key", json_field_value = codec.text.write(value.source_key, path .. "/source_key") }, { json_field_name = "destination_key", json_field_value = codec.text.write(value.destination_key, path .. "/destination_key") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -224,8 +224,8 @@ function M.EndpointKeys(endpoint)
 	local function write(value, path)
 		--: is(value, sound_graph.EndpointKeys)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("endpoint_keys", codec.list(codec.text, endpoint).write(value.endpoint_keys, path .. "/endpoint_keys")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "endpoint_keys", json_field_value = codec.list(codec.text, endpoint).write(value.endpoint_keys, path .. "/endpoint_keys") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -246,15 +246,15 @@ function M.LevelMeter(endpoint)
 	local function write(value, path)
 		--: is(value, sound_graph.LevelMeter)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = LevelMeter_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local subscribe_to_levels_function = value.subscribe_to_levels
 		remote_methods["subscribe_to_levels"] = { side_effects = "reads", call = codec.reject_subscription_only_call, subscribe_to_events = function(result_path, callback) return codec.serve_subscription(subscribe_to_levels_function, M.LevelsMeasured(endpoint), result_path, callback) end }
-		local registered_object = endpoint.register_object(path, "audio_io.sound_graph.LevelMeter", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "audio_io.sound_graph.LevelMeter", codec.create_json_object_without_null_fields({  }), remote_methods)
 		LevelMeter_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -284,9 +284,9 @@ function M.SoundGraph(endpoint)
 	local function write(value, path)
 		--: is(value, sound_graph.SoundGraph)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = SoundGraph_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_graph_function = value.read_graph
 		remote_methods["read_graph"] = { side_effects = "reads", call = function(_, result_path, callback)
@@ -311,9 +311,9 @@ function M.SoundGraph(endpoint)
 				return codec.serve_call(function(on_result) return create_level_meter_function(argument, on_result) end, M.LevelMeter(endpoint), result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "audio_io.sound_graph.SoundGraph", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "audio_io.sound_graph.SoundGraph", codec.create_json_object_without_null_fields({  }), remote_methods)
 		SoundGraph_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

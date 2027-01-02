@@ -13,11 +13,11 @@
 --     above(at) -> the address of the place and its name, if what is at this address is an item of a trash itself; nil: it isn't
 local confirms = require("pdog.confirmation_dialog")
 local deleting = require("pdog.permanent_deletion")
-local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
 local reaching = require("pdog.resource_client")
 local thing = require("pdog.resource")
 local trashes = require("files.trash")
+--: local disk = require("pdog.disk")
 
 local M = {}
 
@@ -61,8 +61,8 @@ local function split(path)
 	return place == "" and "/" or place, name
 end
 
-function M.new(o)
-	--: is(o, Options)
+function M.new(disk_addresses, o)
+	--: is(disk_addresses, disk.DiskAddresses); is(o, Options)
 	--: returns(TrashPlace)
 	local trash = o.trash
 	-- By its path alone, as it's asked for every menu: an item is directly in the "files" of a trash.
@@ -78,7 +78,7 @@ function M.new(o)
 		local noted_of = trash.find_trash_info
 		local places, taken = {}, {} --: is(places, List({ thing = Thing, folder = String, name = String })); is(taken, List(String))
 		for i, one in ipairs(things) do
-			local path = disk.path_from_address(one.address)
+			local path = disk_addresses.path_from_address(one.address)
 			local noted = path and noted_of and noted_of(path)
 			local folder, name = split(noted and noted.origin or "")
 			if not noted or not folder or not name then return from.show_message("Can't put back “" .. one.name .. "”: its original location isn't known.") end
@@ -90,7 +90,7 @@ function M.new(o)
 			for i, place in ipairs(places) do
 				local why = o.make_folders(place.folder)
 				if why then return from.show_message("Can't put back “" .. place.name .. "”: " .. why) end
-				all[i] = { thing = place.thing, folder_at = disk.folder_address_from_path(o.reach, place.folder), name = place.name }
+				all[i] = { thing = place.thing, folder_at = disk_addresses.folder_address_from_path(o.reach, place.folder), name = place.name }
 			end
 			o.put_back(all, function(change, why) from.on_action_finished(change, why) end)
 		end
@@ -113,7 +113,7 @@ function M.new(o)
 							if change then go() end
 						end)
 					end
-					o.find(disk.entry_address_from_path(o.reach, path), path:match("([^/]+)/*$") or path, function(one, why)
+					o.find(disk_addresses.entry_address_from_path(o.reach, path), path:match("([^/]+)/*$") or path, function(one, why)
 						if not one then return from.show_message(why) end
 						there[#there + 1] = one
 						find(i + 1)
@@ -124,9 +124,9 @@ function M.new(o)
 	end
 
 	return { at = M.PLACE, is_in = function(one)
-		local path = disk.path_from_address(one.address)
+		local path = disk_addresses.path_from_address(one.address)
 		return path ~= nil and trash.is_in_trash(path)
-	end, holds = function(one) return is_item(disk.path_from_address(one.address)) end, put_back = put_back, empty = function(from)
+	end, holds = function(one) return is_item(disk_addresses.path_from_address(one.address)) end, put_back = put_back, empty = function(from)
 		local list = trash.list_trash_items
 		if not list then return from.show_message("Can't empty the trash here.") end
 		list(function(all)
@@ -138,12 +138,12 @@ function M.new(o)
 	end, take = function(things, from)
 		local others = {} --: is(others, List(Thing))
 		for _, one in ipairs(things) do
-			local path = disk.path_from_address(one.address)
+			local path = disk_addresses.path_from_address(one.address)
 			if not path or not trash.is_in_trash(path) then others[#others + 1] = one end
 		end
 		if #others > 0 then o.remove(others, function(change, why) from.on_action_finished(change, why) end) end
 	end, above = function(at)
-		if is_item(disk.path_from_address(at)) then return M.PLACE, M.TITLE end
+		if is_item(disk_addresses.path_from_address(at)) then return M.PLACE, M.TITLE end
 		return nil, ""
 	end }
 end

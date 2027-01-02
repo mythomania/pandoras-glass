@@ -29,8 +29,8 @@ function M.Person(_)
 	local function write(value, path)
 		--: is(value, mail.Person)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("address", codec.text.write(value.address, path .. "/address")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "address", json_field_value = codec.text.write(value.address, path .. "/address") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -51,17 +51,17 @@ function M.Attachment(endpoint)
 	local function write(value, path)
 		--: is(value, mail.Attachment)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Attachment_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_function = value.read
 		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
 			return codec.serve_call(read_function, codec.content, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "mail.mail.Attachment", codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("content_type", codec.text.write(value.content_type, path .. "/content_type")), codec.serialize_field("size_bytes", codec.number.write(value.size_bytes, path .. "/size_bytes")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "mail.mail.Attachment", codec.create_json_object_without_null_fields({ { json_field_name = "key", json_field_value = codec.text.write(value.key, path .. "/key") }, { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "content_type", json_field_value = codec.text.write(value.content_type, path .. "/content_type") }, { json_field_name = "size_bytes", json_field_value = codec.number.write(value.size_bytes, path .. "/size_bytes") } }), remote_methods)
 		Attachment_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -96,8 +96,8 @@ function M.NewAttachment(_)
 	local function write(value, path)
 		--: is(value, mail.NewAttachment)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("content_type", codec.text.write(value.content_type, path .. "/content_type")), codec.serialize_field("content", codec.content.write(value.content, path .. "/content")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "content_type", json_field_value = codec.text.write(value.content_type, path .. "/content_type") }, { json_field_name = "content", json_field_value = codec.content.write(value.content, path .. "/content") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -118,8 +118,8 @@ function M.MailContent(endpoint)
 	local function write(value, path)
 		--: is(value, mail.MailContent)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("text", codec.optional(codec.content).write(value.text, path .. "/text")), codec.serialize_field("html", codec.optional(codec.content).write(value.html, path .. "/html")), codec.serialize_field("attachments", codec.list(M.Attachment(endpoint), endpoint).write(value.attachments, path .. "/attachments")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "text", json_field_value = codec.optional(codec.content).write(value.text, path .. "/text") }, { json_field_name = "html", json_field_value = codec.optional(codec.content).write(value.html, path .. "/html") }, { json_field_name = "attachments", json_field_value = codec.list(M.Attachment(endpoint), endpoint).write(value.attachments, path .. "/attachments") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -140,8 +140,8 @@ function M.Reference(endpoint)
 	local function write(value, path)
 		--: is(value, mail.Reference)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("message_id", codec.text.write(value.message_id, path .. "/message_id")), codec.serialize_field("earlier_message_ids", codec.list(codec.text, endpoint).write(value.earlier_message_ids, path .. "/earlier_message_ids")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "message_id", json_field_value = codec.text.write(value.message_id, path .. "/message_id") }, { json_field_name = "earlier_message_ids", json_field_value = codec.list(codec.text, endpoint).write(value.earlier_message_ids, path .. "/earlier_message_ids") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -162,9 +162,9 @@ function M.Mail(endpoint)
 	local function write(value, path)
 		--: is(value, mail.Mail)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Mail_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_function = value.read
 		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
@@ -216,9 +216,9 @@ function M.Mail(endpoint)
 				return codec.serve_call(remove_for_good_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "mail.mail.Mail", codec.join_fields({ codec.serialize_field("key", codec.text.write(value.key, path .. "/key")), codec.serialize_field("sender", codec.optional(M.Person(endpoint)).write(value.sender, path .. "/sender")), codec.serialize_field("recipients", codec.list(M.Person(endpoint), endpoint).write(value.recipients, path .. "/recipients")), codec.serialize_field("copy_recipients", codec.list(M.Person(endpoint), endpoint).write(value.copy_recipients, path .. "/copy_recipients")), codec.serialize_field("hidden_recipients", codec.list(M.Person(endpoint), endpoint).write(value.hidden_recipients, path .. "/hidden_recipients")), codec.serialize_field("subject", codec.content.write(value.subject, path .. "/subject")), codec.serialize_field("reference", codec.optional(M.Reference(endpoint)).write(value.reference, path .. "/reference")), codec.serialize_field("arrived_at_unix_seconds", codec.number.write(value.arrived_at_unix_seconds, path .. "/arrived_at_unix_seconds")), codec.serialize_field("is_read", codec.boolean.write(value.is_read, path .. "/is_read")), codec.serialize_field("is_flagged", codec.optional(codec.boolean).write(value.is_flagged, path .. "/is_flagged")), codec.serialize_field("labels", codec.list(codec.text, endpoint).write(value.labels, path .. "/labels")), codec.serialize_field("draft", codec.optional(M.Draft(endpoint)).write(value.draft, path .. "/draft")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "mail.mail.Mail", codec.create_json_object_without_null_fields({ { json_field_name = "key", json_field_value = codec.text.write(value.key, path .. "/key") }, { json_field_name = "sender", json_field_value = codec.optional(M.Person(endpoint)).write(value.sender, path .. "/sender") }, { json_field_name = "recipients", json_field_value = codec.list(M.Person(endpoint), endpoint).write(value.recipients, path .. "/recipients") }, { json_field_name = "copy_recipients", json_field_value = codec.list(M.Person(endpoint), endpoint).write(value.copy_recipients, path .. "/copy_recipients") }, { json_field_name = "hidden_recipients", json_field_value = codec.list(M.Person(endpoint), endpoint).write(value.hidden_recipients, path .. "/hidden_recipients") }, { json_field_name = "subject", json_field_value = codec.content.write(value.subject, path .. "/subject") }, { json_field_name = "reference", json_field_value = codec.optional(M.Reference(endpoint)).write(value.reference, path .. "/reference") }, { json_field_name = "arrived_at_unix_seconds", json_field_value = codec.number.write(value.arrived_at_unix_seconds, path .. "/arrived_at_unix_seconds") }, { json_field_name = "is_read", json_field_value = codec.boolean.write(value.is_read, path .. "/is_read") }, { json_field_name = "is_flagged", json_field_value = codec.optional(codec.boolean).write(value.is_flagged, path .. "/is_flagged") }, { json_field_name = "labels", json_field_value = codec.list(codec.text, endpoint).write(value.labels, path .. "/labels") }, { json_field_name = "draft", json_field_value = codec.optional(M.Draft(endpoint)).write(value.draft, path .. "/draft") } }), remote_methods)
 		Mail_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -270,9 +270,9 @@ function M.Draft(endpoint)
 	local function write(value, path)
 		--: is(value, mail.Draft)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Draft_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_function = value.read
 		remote_methods["read"] = { side_effects = "reads", call = function(_, result_path, callback)
@@ -285,9 +285,9 @@ function M.Draft(endpoint)
 				return codec.serve_call(function(on_result) return replace_function(argument, on_result) end, codec.with_data_losses(M.Mail(endpoint), endpoint), result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "mail.mail.Draft", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "mail.mail.Draft", codec.create_json_object_without_null_fields({  }), remote_methods)
 		Draft_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -319,8 +319,8 @@ function M.NewMail(endpoint)
 	local function write(value, path)
 		--: is(value, mail.NewMail)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("recipients", codec.list(M.Person(endpoint), endpoint).write(value.recipients, path .. "/recipients")), codec.serialize_field("copy_recipients", codec.list(M.Person(endpoint), endpoint).write(value.copy_recipients, path .. "/copy_recipients")), codec.serialize_field("hidden_recipients", codec.list(M.Person(endpoint), endpoint).write(value.hidden_recipients, path .. "/hidden_recipients")), codec.serialize_field("subject", codec.content.write(value.subject, path .. "/subject")), codec.serialize_field("text", codec.content.write(value.text, path .. "/text")), codec.serialize_field("html", codec.optional(codec.content).write(value.html, path .. "/html")), codec.serialize_field("attachments", codec.list(M.NewAttachment(endpoint), endpoint).write(value.attachments, path .. "/attachments")), codec.serialize_field("replies_to", codec.optional(M.Reference(endpoint)).write(value.replies_to, path .. "/replies_to")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "recipients", json_field_value = codec.list(M.Person(endpoint), endpoint).write(value.recipients, path .. "/recipients") }, { json_field_name = "copy_recipients", json_field_value = codec.list(M.Person(endpoint), endpoint).write(value.copy_recipients, path .. "/copy_recipients") }, { json_field_name = "hidden_recipients", json_field_value = codec.list(M.Person(endpoint), endpoint).write(value.hidden_recipients, path .. "/hidden_recipients") }, { json_field_name = "subject", json_field_value = codec.content.write(value.subject, path .. "/subject") }, { json_field_name = "text", json_field_value = codec.content.write(value.text, path .. "/text") }, { json_field_name = "html", json_field_value = codec.optional(codec.content).write(value.html, path .. "/html") }, { json_field_name = "attachments", json_field_value = codec.list(M.NewAttachment(endpoint), endpoint).write(value.attachments, path .. "/attachments") }, { json_field_name = "replies_to", json_field_value = codec.optional(M.Reference(endpoint)).write(value.replies_to, path .. "/replies_to") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -340,8 +340,8 @@ function M.MailboxUse(_)
 	--: returns(codec.JsonCodec(mail.MailboxUse))
 	local function write(value)
 		--: is(value, mail.MailboxUse)
-		--: returns(String)
-		return json.serialize_surrogateescape_text(value)
+		--: returns(json.Json)
+		return value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -370,9 +370,9 @@ function M.Mailbox(endpoint)
 	local function write(value, path)
 		--: is(value, mail.Mailbox)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = Mailbox_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_mails_function = value.list_mails
 		remote_methods["list_mails"] = { side_effects = "reads", item_method_name = "find_one", call = function(_, result_path, callback)
@@ -422,9 +422,9 @@ function M.Mailbox(endpoint)
 				return codec.serve_call(remove_with_all_mails_function, codec.no_value, result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "mail.mail.Mailbox", codec.join_fields({ codec.serialize_field("name", codec.text.write(value.name, path .. "/name")), codec.serialize_field("is_for", M.MailboxUse(endpoint).write(value.is_for, path .. "/is_for")) }), remote_methods)
+		local registered_object = endpoint.register_object(path, "mail.mail.Mailbox", codec.create_json_object_without_null_fields({ { json_field_name = "name", json_field_value = codec.text.write(value.name, path .. "/name") }, { json_field_name = "is_for", json_field_value = M.MailboxUse(endpoint).write(value.is_for, path .. "/is_for") } }), remote_methods)
 		Mailbox_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -466,9 +466,9 @@ function M.MailAccount(endpoint)
 	local function write(value, path)
 		--: is(value, mail.MailAccount)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = MailAccount_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local list_mailboxes_function = value.list_mailboxes
 		remote_methods["list_mailboxes"] = { side_effects = "reads", call = function(_, result_path, callback)
@@ -481,9 +481,9 @@ function M.MailAccount(endpoint)
 				return codec.serve_call(function(on_result) return add_mailbox_function(argument, on_result) end, M.Mailbox(endpoint), result_path, callback)
 			end }
 		end
-		local registered_object = endpoint.register_object(path, "mail.mail.MailAccount", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "mail.mail.MailAccount", codec.create_json_object_without_null_fields({  }), remote_methods)
 		MailAccount_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -515,8 +515,8 @@ function M.FailedRecipient(endpoint)
 	local function write(value, path)
 		--: is(value, mail.FailedRecipient)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("person", M.Person(endpoint).write(value.person, path .. "/person")), codec.serialize_field("error_message", codec.text.write(value.error_message, path .. "/error_message")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "person", json_field_value = M.Person(endpoint).write(value.person, path .. "/person") }, { json_field_name = "error_message", json_field_value = codec.text.write(value.error_message, path .. "/error_message") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -537,8 +537,8 @@ function M.SentMail(endpoint)
 	local function write(value, path)
 		--: is(value, mail.SentMail)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("not_sent_to", codec.list(M.FailedRecipient(endpoint), endpoint).write(value.not_sent_to, path .. "/not_sent_to")), codec.serialize_field("reference", codec.optional(M.Reference(endpoint)).write(value.reference, path .. "/reference")), codec.serialize_field("sent_at_unix_seconds", codec.number.write(value.sent_at_unix_seconds, path .. "/sent_at_unix_seconds")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "not_sent_to", json_field_value = codec.list(M.FailedRecipient(endpoint), endpoint).write(value.not_sent_to, path .. "/not_sent_to") }, { json_field_name = "reference", json_field_value = codec.optional(M.Reference(endpoint)).write(value.reference, path .. "/reference") }, { json_field_name = "sent_at_unix_seconds", json_field_value = codec.number.write(value.sent_at_unix_seconds, path .. "/sent_at_unix_seconds") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -559,8 +559,8 @@ function M.SentCopy(endpoint)
 	local function write(value, path)
 		--: is(value, mail.SentCopy)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("mail", M.NewMail(endpoint).write(value.mail, path .. "/mail")), codec.serialize_field("sent", M.SentMail(endpoint).write(value.sent, path .. "/sent")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "mail", json_field_value = M.NewMail(endpoint).write(value.mail, path .. "/mail") }, { json_field_name = "sent", json_field_value = M.SentMail(endpoint).write(value.sent, path .. "/sent") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -581,18 +581,18 @@ function M.MailSender(endpoint)
 	local function write(value, path)
 		--: is(value, mail.MailSender)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = MailSender_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local send_mail_function = value.send_mail
 		remote_methods["send_mail"] = { side_effects = "changes", call = function(json_value, result_path, callback)
 			local argument = M.NewMail(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return send_mail_function(argument, on_result) end, M.SentMail(endpoint), result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "mail.mail.MailSender", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "mail.mail.MailSender", codec.create_json_object_without_null_fields({  }), remote_methods)
 		MailSender_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

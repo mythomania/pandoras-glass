@@ -5,7 +5,6 @@
 --     open_inside: pdog.resource_opener's, for what is copied out of an archive (docs/archives.md). room(path) -> how many bytes can still be written there, or nil if the system doesn't say. wake, now_ms
 --     packing: files.archive_writer's, for new archives; nil: none are made here
 local addresses = require("folders.remote_address")
-local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
 local disk_folder = require("folders.disk_folder")
 local folders = require("folders.folder")
@@ -17,6 +16,7 @@ local packings = require("files.archive_writer")
 local trashes = require("files.trash")
 local opener = require("pdog.resource_opener")
 local words = require("pdog.display_text")
+--: local disk = require("pdog.disk")
 
 --: Options = { between = Optional(Function({ thing.Resource, String, String, Boolean, doing.Copied }, { Optional(results.Operation) })), packing = Optional(packings.ArchivePacker), open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }), room = Function({ String }, { Optional(Number) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), entry_transfers = disk_folder.EntryTransfers, reach = reaching.ResourceClient, folder = Function({ String }, { folders.Folder }), trash = trashes.Trash }
 --: is_data_type(Options)
@@ -30,22 +30,22 @@ local function same_server(a, b)
 	return first ~= nil and second ~= nil and addresses.server_key_from_address(first) == addresses.server_key_from_address(second)
 end
 
-return function(o)
-	--: is(o, Options)
+return function(disk_addresses, o)
+	--: is(disk_addresses, disk.DiskAddresses); is(o, Options)
 	local reach, trash = o.reach, o.trash
 
 	local function put_in_trash(one, told, as)
 		--: is(one, thing.Resource); is(told, doing.Put); is(as, Optional(trashes.TrashInfo))
 		--: returns()
-		local path = disk.path_from_address(one.address)
-		local far = not path and disk.remote_location_from_address(one.address)
+		local path = disk_addresses.path_from_address(one.address)
+		local far = not path and disk_addresses.remote_location_from_address(one.address)
 		local server = far and addresses.parse_address(far.address, true)
 		if server then return told(nil, "There is no trash on “" .. server.host .. "”. To delete “" .. one.name .. "” there: “Delete permanently…”.") end
 		if not path then return told(nil, NOT_HERE) end
 		trash.move_path_to_trash(path, thing.find_entity_tag(one), function(now, why)
 			local place, name = (now or ""):match("^(.*)/([^/]+)$")
 			if not place or not name then return told(nil, why) end
-			told(thing.in_folder(reach, disk.folder_address_from_path(reach, place), name), "")
+			told(thing.in_folder(reach, disk_addresses.folder_address_from_path(reach, place), name), "")
 		end, as)
 	end
 
@@ -163,12 +163,12 @@ return function(o)
 		--: is(takes, Boolean)
 		--: is(one, thing.Resource); is(folder_at, String); is(name, String); is(told, doing.Copied)
 		--: returns(Optional(results.Operation))
-		local path, to = disk.path_from_address(one.address), disk.path_from_address(thing.strip_version(folder_at))
+		local path, to = disk_addresses.path_from_address(one.address), disk_addresses.path_from_address(thing.strip_version(folder_at))
 		local far = o.between and o.between(one, folder_at, name, takes, told)
 		if far then return far end
-		local inside = not path and not takes and disk.inside_of(thing.strip_version(one.address)) or nil
+		local inside = not path and not takes and disk_addresses.inside_of(thing.strip_version(one.address)) or nil
 		if inside and to then return copy_out(inside, to, name, told) end
-		if (path or inside) and not to and disk.inside_of(thing.strip_version(folder_at)) then
+		if (path or inside) and not to and disk_addresses.inside_of(thing.strip_version(folder_at)) then
 			o.wake(function() told("Archives are read-only. Extract it to change its files.", {}, nil) end, o.now_ms())
 			return { cancel = function() end }
 		end
@@ -194,7 +194,7 @@ return function(o)
 	local function pack(all, folder_at, name, format, told)
 		--: is(all, List(thing.Resource)); is(folder_at, String); is(name, String); is(format, String); is(told, doing.Copied)
 		--: returns(Optional(results.Operation))
-		local packing, to = o.packing, disk.path_from_address(thing.strip_version(folder_at))
+		local packing, to = o.packing, disk_addresses.path_from_address(thing.strip_version(folder_at))
 		local writer = packing and packing.create_archive_writer(format)
 		if not packing or not writer or not to then return nil end
 		local steps, items, total, taken = results.create_operation_sequence_with_progress(), {}, 0, {}
@@ -231,7 +231,7 @@ return function(o)
 			local one = all[i]
 			if not one then return write() end
 			if steps.is_canceled() then return fail("it was stopped") end
-			local path = disk.path_from_address(one.address)
+			local path = disk_addresses.path_from_address(one.address)
 			local parent, own_name = (path or ""):match("^(.*)/([^/]+)/*$")
 			if not path or not parent or not own_name then return fail("“" .. one.name .. "” isn't a file or folder on this computer.") end
 			if taken[own_name] then return fail("Two of them are called “" .. own_name .. "”.") end
@@ -263,24 +263,24 @@ return function(o)
 		--: returns(Optional(results.Operation))
 		if not trouble:find(on_disk.DIFFERENT_FILE_SYSTEM, 1, true) then
 			-- Between a server and anything else, a move is always a copy and then a removal. On one server, the server moves it or says why not.
-			local from, to = disk.remote_location_from_address(one.address), disk.remote_location_from_address(thing.strip_version(folder_at))
+			local from, to = disk_addresses.remote_location_from_address(one.address), disk_addresses.remote_location_from_address(thing.strip_version(folder_at))
 			if not from and not to or from and to and same_server(from.address, to.address) then return nil end
 		end
 		return transfer(one, folder_at, name, true, told)
 	end
 
-	local files = { inside_at = function(at) return disk.inside_at_of(reach, at) end, key = function(at) return disk.path_from_address(at) or at end, is_in_trash = function(at)
-		local path = disk.path_from_address(at)
+	local files = { inside_at = function(at) return disk_addresses.inside_at_of(reach, at) end, key = function(at) return disk_addresses.path_from_address(at) or at end, is_in_trash = function(at)
+		local path = disk_addresses.path_from_address(at)
 		return path ~= nil and trash.is_in_trash(path)
 	end, trashed = function(at)
-		local path, noted = disk.path_from_address(at), trash.find_trash_info
+		local path, noted = disk_addresses.path_from_address(at), trash.find_trash_info
 		return path and noted and trash.is_in_trash(path) and noted(path) or nil
-	end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
-		local from, to = disk.path_from_address(one.address), disk.path_from_address(thing.strip_version(folder_at))
+	end, put_in_trash = put_in_trash, put_back = function(one, _, folder_at, name, told)
+		local from, to = disk_addresses.path_from_address(one.address), disk_addresses.path_from_address(thing.strip_version(folder_at))
 		if not from or not to then return told(NOT_HERE) end
 		trash.restore_from_trash(from, to .. "/" .. name, thing.find_entity_tag(one), function(why) told(why) end)
 	end, keep_in_trash = function(at, content, told)
-		local path = disk.path_from_address(at)
+		local path = disk_addresses.path_from_address(at)
 		if not path then return told(NOT_HERE) end
 		trash.add_file_content(path, content, function(new_path, why) told(not new_path and why or nil) end)
 	end, copy = copy, carry = carry, pack = o.packing and pack or nil } --: is(files, doing.Files)

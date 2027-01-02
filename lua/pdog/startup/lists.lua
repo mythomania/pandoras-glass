@@ -46,6 +46,7 @@ local sound_connections = require("pdog.startup.sound_connections")
 local sound_rows = require("pdog.sound_rows")
 local sources_of = require("pdog.palette_sources")
 local trashes = require("files.trash")
+--: local json = require("web.json")
 
 --: Options = {
 --:   sounds = Optional(sound_connections.Sounds),
@@ -75,7 +76,7 @@ local SOFTWARE = "software"
 return function(o, event_loop, get_current_unix_seconds, create_process_listing, open_disks)
 	--: is(o, Options)
 	--: is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(create_process_listing, Optional(Function({ Function({}, { Number }) }, { program_rows.Listing }))); is(open_disks, Optional(Function({ Function({ String }, { folders.Folder }) }, { disk.Disks })))
-	local begins, tools, sources = {}, {}, {} --: is(begins, Map(String, Function({ carried.Endpoint }, { String }))); is(tools, List(programs.General)); is(sources, List(sources_of.Source))
+	local begins, tools, sources = {}, {}, {} --: is(begins, Map(String, Function({ carried.Endpoint }, { json.Json }))); is(tools, List(programs.General)); is(sources, List(sources_of.Source))
 	-- What the window of each list is called, by its address: a window that a new start restores has nothing else to be called by.
 	local titles = {} --: is(titles, Map(String, String))
 	local function add_tool(id, at, title)

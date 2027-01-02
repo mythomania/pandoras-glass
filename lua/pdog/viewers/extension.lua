@@ -1,7 +1,7 @@
 -- Shows an extension of another program as a page: a .vsix file, or a row of the list of installed extensions (extensions.listed_extensions). The page is made as Markdown, which the Way for
 -- documents displays, as for installed software. What is in an extension comes from a stranger: only its readme can have a form of its own, and it comes last, below a heading that says so.
 --
---   extension.new(here, document, list_at) -> { of_files, of_rows }: two Ways. document: pdog.viewers.document's. list_at: the address of the list
+--   extension.new(disk_addresses, here, document, list_at) -> { of_files, of_rows }: two Ways. document: pdog.viewers.document's. list_at: the address of the list
 --     here: ExtensionsHere:
 --       found_programs: the programs on this computer, of extensions.extensible. known_extensions: what is installed in them. changes_extensions: installs and uninstalls
 --       open_package(at, told): the file at this address, and what is in it as a folder. open_installed(path) -> the folder of an installed extension
@@ -11,7 +11,6 @@
 -- A link of the page is "?files", or "?path=" and a path: neither is a file seen from the page. Other links without a scheme are the readme's, and lead to a file of the extension.
 local changing = require("pdog.changing_extensions")
 local changes = require("object_store.change_tracking")
-local disk = require("pdog.disk")
 local doing = require("pdog.undoable_actions")
 local extensible = require("extensions.extensible")
 local files = require("files.file")
@@ -26,6 +25,7 @@ local results = require("results")
 local thing = require("pdog.resource")
 local things = require("ui.page_description")
 local way = require("pdog.viewer")
+--: local disk = require("pdog.disk")
 
 --: local Extensible = extensible.ExtensibleProgram
 --: OpenedPackage = { package_file = files.File, package_inside = folders.Folder }
@@ -123,8 +123,8 @@ local function write(own, written, folder)
 	return table.concat(out, "\n") .. "\n"
 end
 
-function M.new(here, document, list_at)
-	--: is(here, ExtensionsHere); is(document, way.Viewer); is(list_at, String)
+function M.new(disk_addresses, here, document, list_at)
+	--: is(disk_addresses, disk.DiskAddresses); is(here, ExtensionsHere); is(document, way.Viewer); is(list_at, String)
 	--: returns(ExtensionWays)
 	local known, programs = here.known_extensions, here.found_programs
 
@@ -156,7 +156,7 @@ function M.new(here, document, list_at)
 				if is_closed then return end
 				if found.discriminator == "done" then
 					local own = found.value
-					local folder = not own.from_file and own.contents_at and disk.path_from_address(own.contents_at) or nil
+					local folder = not own.from_file and own.contents_at and disk_addresses.path_from_address(own.contents_at) or nil
 					shown, text, is_gone = own, write(own.shown_package, value_of, folder), false
 					noted:record_change("installed")
 					return done(nil)
@@ -376,7 +376,7 @@ function M.new(here, document, list_at)
 					if found.discriminator ~= "done" then return hear(found) end
 					packages.read(found.value, function(read)
 						if read.discriminator ~= "done" then return hear(read) end
-						local whole_at = disk.inside_at_of(around.resource_client, thing.strip_version(at))
+						local whole_at = disk_addresses.inside_at_of(around.resource_client, thing.strip_version(at))
 						local own = { shown_package = read.value, contents_at = whole_at and thing.in_folder(around.resource_client, whole_at, "extension"), from_file = opened.value.package_file } --: is(own, ShownExtension)
 						hear(results.success(own))
 					end)

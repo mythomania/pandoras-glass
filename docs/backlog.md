@@ -217,6 +217,7 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
 - **Saving made of composable parts, and optional history** that nothing depends on ("what if history is corrupted").
 - The store can't merge two changed versions (kept as `stores/pdog.apart`, shown only as tables; store.md).
 - **History that belongs to things** instead of windows; undoing an older step also undoes later ones of its window ([history.md](history.md)).
+- Undo defects seen in the app: undoing a copy to an SFTP server leaves the copied file there; after pdog restarts, undoing something done before the restart fails.
 - Undo goes to an earlier value everywhere, as settled.md says. Some code still has each change know its own way back (`take_back`). The log is planned in [program.md](program.md), "Planned: the log". An ending program or a mounted drive has no Undo.
 
 ## The UI is Lua that can be changed on the screen
@@ -508,7 +509,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
   "(mostly)" from doc comments. "we should ideally get the architecture right. afterwards, the content is easy": a guide to a page is like PNG to WebP ("yes"); "a monolithic function is
   objectively wrong", "hardcoding is fundamentally wrong", "anything we come up with should ideally be fully general". Documents to HTML is done: `documents.html` and
   `ui.formatted_text_markup`, with the converters chosen in `lua/pdog/startup/`. Next:
-  links to things, navigation from a list, page descriptions, writing a folder, joined doc comments. The home page text is undecided.
+  links to things, joined doc comments. Navigation from a list, page descriptions and writing a folder are done: `documents.website_files` ([converting.md](converting.md)). The home page text is undecided.
 - **What the website talk said the app is** (December 31): "unlock your computer", "pdog is just a library", "the entire thing is library", "the goal of this is *everything*". People can't:
   "how do you convert an image", "how do you make a quick note that's less... neolithic than a sticky note and doesnt get lost", "how do i restore my windows/group and hide/unhide them", "how do
   i browse my folder history", "how do i undo/manage deleted files and other actions without losing track of all of them in trash", "how do i undo a saved edited image".
@@ -520,7 +521,14 @@ client?": what is open is kept on the computer and can be listed and brought bac
   random programs. Unboxed 64-bit integers in tables and out of traces.
 - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit" (later than the December 29 plan of compiler vectors), "for all vector ops obviously we'd need vanilla as
   fallback": describe each operation once, generate plain Lua and vector versions with equal results, choose at startup. For image encoding, resizing, checksums, and drawing on the CPU (soft
-  picture at 1080p: 4.9 ms now, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+  picture at 1080p: 4.9 ms in Lua without vectors, gcc 0.97 SSE2, 0.32 AVX2). Mike Pall's plan: <http://lua-users.org/lists/lua-l/2012-02/msg00207.html>.
+  `lua/vector_operations/` has the first part: operations on rows of 32-bit pixels, with SSE2 on x86-64, used for drawing pictures with transparent parts on the processor. Not built:
+  other drawing on the processor (groups with opacity, coverage of one color, filters, distortion), operations with several inputs per pixel or other element types, AVX2, NEON, and a
+  compiler in worker and sandboxed processes.
+- **pdog doesn't run where the system refuses executable memory to the whole process** (Linux: `PR_SET_MDWE`), seen in January 2027, also before vector operations existed. With
+  the compiler of LuaJIT on, LuaJIT ends the process ("runtime code generation failed, restricted kernel?"). Started with `-joff`, which the processes that pdog starts don't get,
+  the process for disk access ends, and pdog crashes with a core dump before it shows the picture that it was started with. Vector operations themselves use plain Lua when
+  they're refused memory.
 - Automatic vectorization isn't planned ("Umm, err ... that's really tough", Pall).
 - Candidate, not asked for: compile `FNEW` for closures whose upvalues don't change (80 ns each today).
 - **Many overlapping windows** cost grows with their square (`ui/window_fade.lua`).

@@ -9,7 +9,6 @@ local carried = require("web.codec")
 local described = require("web.type_descriptions")
 local file_codec = require("files.file_codec")
 local files = require("files.file")
-local json = require("web.json")
 local percent = require("web.percent_encoding")
 local thing = require("pdog.resource")
 
@@ -48,7 +47,7 @@ function M.address_of(browser, side, file, kind)
 	--: is(browser, browsers.Window); is(side, carried.Endpoint); is(file, files.File); is(kind, String)
 	--: returns(String)
 	-- What goes to the computer for one that came from it is where it is.
-	local said = json.parse(file_codec.File(side).write(file, ""))
+	local said = file_codec.File(side).write(file, "")
 	local at = type(said) == "table" and said.discriminator == "object" and said.fields.at or nil
 	if type(at) ~= "string" then error("this file isn't from the computer", 0) end
 	return address(browser, at, kind)

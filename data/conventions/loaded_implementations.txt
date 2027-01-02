@@ -227,7 +227,6 @@ lua/lens/desktop_lens.lua: lua/lens/window_lens.lua lua/ui/window.lua
 lua/lens/window_lens.lua: lua/ui/window.lua
 lua/library_process/libraries.lua: lua/linux/files.lua
 lua/library_process/loaders.lua: lua/linux/files.lua
-lua/linux.lua: lua/linux/system.lua lua/linux/worker_images.lua lua/linux/worker_process.lua
 lua/linux/adjustable_displays.lua: lua/files/file_system.lua lua/screens/backlight_brightness_controls.lua lua/screens/ddc_brightness_controls.lua
 lua/linux/app_folders.lua: lua/linux/files.lua
 lua/linux/clipboards.lua: lua/clipboard/system_clipboard.lua lua/files/file_system.lua lua/wayland/data_exchange.lua lua/wayland/window_positions.lua lua/x11/clipboard.lua
@@ -662,7 +661,6 @@ lua/web/resource_server.lua: lua/web/codec.lua
 lua/web/server.lua: lua/web/event_stream.lua lua/web/resource_server.lua
 lua/web/shared_object_server.lua: lua/web/event_stream.lua
 lua/web/type_descriptions.lua: lua/web/codec.lua
-lua/windows.lua: lua/windows/system.lua lua/windows/worker_process.lua
 lua/windows/commands.lua: lua/files/file_system.lua
 lua/windows/file_handles.lua: lua/files/file_system.lua
 lua/windows/file_watcher.lua: lua/files/file_system.lua

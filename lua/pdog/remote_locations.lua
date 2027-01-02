@@ -12,9 +12,9 @@
 --     address_of(at) -> the address of the thing itself, as remote_address writes it, or nil
 --     folder(address) -> the folders.folder Folder at this address, which isn't looked for until something is asked of it; nil: not an address
 local addresses = require("folders.remote_address")
-local disk = require("pdog.disk")
 local folders = require("folders.folder")
 local remotes = require("folders.remote_folders")
+--: local disk = require("pdog.disk")
 
 --: Saved = { name = String, address = String }
 --: Options = { remote = remotes.RemoteFolders, saved = Function({}, { List(Saved) }), save = Function({ String, String }, { Optional(String) }), forget = Function({ String }, { Optional(String) }), again = Function({ String }, {}) }
@@ -22,13 +22,13 @@ local remotes = require("folders.remote_folders")
 --: Action = { id = String, run = Function({}, {}) }
 --: Places = { shown = Function({ String }, { Optional(String) }), says = Function({ String }, { Optional(String) }), actions = Function({ String, String, Boolean, Function({ String }, {}) }, { List(Action) }), address_of = Function({ String }, { Optional(String) }), server_of = Function({ String }, { Optional(String) }), name = Function({ String }, { Optional(String) }), folder = Function({ String }, { Optional(folders.Folder) }) }
 
-return function(o)
-	--: is(o, Options)
+return function(disk_addresses, o)
+	--: is(disk_addresses, disk.DiskAddresses); is(o, Options)
 	-- The address of the thing itself, and of the folder that was opened.
 	local function read(at)
 		--: is(at, String)
 		--: returns(Optional(addresses.RemoteAddress), Optional(addresses.RemoteAddress))
-		local place = disk.remote_location_from_address(at)
+		local place = disk_addresses.remote_location_from_address(at)
 		local opened = place and addresses.parse_address(place.address, true)
 		if not place or not opened then return nil, nil end
 		return addresses.append_names(opened, place.names), opened

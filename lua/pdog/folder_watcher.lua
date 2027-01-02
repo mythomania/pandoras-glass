@@ -15,7 +15,9 @@ local M = {}
 
 --: Hear = Function({}, {})
 --: Follow = Function({ String, Optional(String), Hear, Optional(Hear) }, { Function({}, {}) })
+--: local disk = require("pdog.disk")
 --: Options = { resource_client = reaching.ResourceClient, path_from_address = Function({ String }, { Optional(String) }), at_path = Optional(Function({ String }, { String })), now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Options, disk.DiskPathFromAddressNeed)
 --: is_data_type(Options)
 -- by_name: the listeners; ANY: those for all names. names: the changes that haven't been reported yet. count: the number of listeners.
 --: Folder = { by_name = Map(String, Map(Number, Hear)), names = Set(String), is_due = Boolean, is_begun = Boolean, waiting = Map(Number, Hear), count = Number, running = Optional(results.Operation) }

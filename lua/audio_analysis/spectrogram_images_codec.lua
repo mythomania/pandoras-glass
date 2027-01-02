@@ -7,7 +7,7 @@ local weak_maps = require("web.weak_map")
 local file_codec = require("files.file_codec")
 
 -- Changes when the types change, so that cached responses of other types aren't decoded.
-local TYPES_HASH = "0e4f4096"
+local TYPES_HASH = "90ebf3a5"
 local M = {}
 -- On the computer, the object of each registered object. In the page, the address of each object.
 local SpectrogramImages_by_registered_object = weak_maps.create() --: is(SpectrogramImages_by_registered_object, weak_maps.WeakTable(codec.RegisteredObject, spectrogram_images.SpectrogramImages))
@@ -19,8 +19,8 @@ function M.SpectrogramInfo(_)
 	local function write(value, path)
 		--: is(value, spectrogram_images.SpectrogramInfo)
 		--: is(path, String)
-		--: returns(String)
-		return "{" .. codec.join_fields({ codec.serialize_field("width_px", codec.number.write(value.width_px, path .. "/width_px")), codec.serialize_field("height_px", codec.number.write(value.height_px, path .. "/height_px")), codec.serialize_field("duration_seconds", codec.number.write(value.duration_seconds, path .. "/duration_seconds")), codec.serialize_field("samples_per_second", codec.number.write(value.samples_per_second, path .. "/samples_per_second")), codec.serialize_field("frequency_scale", codec.text.write(value.frequency_scale, path .. "/frequency_scale")) }) .. "}"
+		--: returns(json.Json)
+		return codec.create_json_object_without_null_fields({ { json_field_name = "width_px", json_field_value = codec.number.write(value.width_px, path .. "/width_px") }, { json_field_name = "height_px", json_field_value = codec.number.write(value.height_px, path .. "/height_px") }, { json_field_name = "duration_seconds", json_field_value = codec.number.write(value.duration_seconds, path .. "/duration_seconds") }, { json_field_name = "samples_per_second", json_field_value = codec.number.write(value.samples_per_second, path .. "/samples_per_second") }, { json_field_name = "frequency_scale", json_field_value = codec.text.write(value.frequency_scale, path .. "/frequency_scale") } })
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
@@ -41,9 +41,9 @@ function M.SpectrogramImages(endpoint)
 	local function write(value, path)
 		--: is(value, spectrogram_images.SpectrogramImages)
 		--: is(path, String)
-		--: returns(String)
+		--: returns(json.Json)
 		local address = SpectrogramImages_addresses.get(value)
-		if address then return codec.serialize_reference(address, {  }) end
+		if address then return codec.create_json_reference(address, {  }) end
 		local remote_methods = {} --: is(remote_methods, Map(String, codec.RemoteMethod))
 		local read_info_function = value.read_info
 		remote_methods["read_info"] = { side_effects = "reads", is_immutable = true, call = function(json_value, result_path, callback)
@@ -55,9 +55,9 @@ function M.SpectrogramImages(endpoint)
 			local argument = file_codec.File(endpoint).read(json_value)
 			return codec.serve_call(function(on_result) return read_image_function(argument, on_result) end, codec.content, result_path, callback)
 		end }
-		local registered_object = endpoint.register_object(path, "audio_analysis.spectrogram_images.SpectrogramImages", codec.join_fields({  }), remote_methods)
+		local registered_object = endpoint.register_object(path, "audio_analysis.spectrogram_images.SpectrogramImages", codec.create_json_object_without_null_fields({  }), remote_methods)
 		SpectrogramImages_by_registered_object.set(registered_object, value)
-		return registered_object.object_json
+		return registered_object.object_json_value
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))

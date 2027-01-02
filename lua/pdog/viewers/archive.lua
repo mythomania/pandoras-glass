@@ -4,13 +4,14 @@
 --     way: for what is opened as an archive
 --     other(fits, kind, first) -> the Other (pdog.viewers.alternative_views) of a file that opens as something else. fits(begins): whether it has this view, by its first way.BEGINS bytes. kind, first: as the Other has them
 local also = require("pdog.viewers.alternative_views")
-local disk = require("pdog.disk")
 local kinds = require("files.file_categories")
 local results = require("results")
 local thing = require("pdog.resource")
 local way = require("pdog.viewer")
+--: local disk = require("pdog.disk")
 
---: Options = { folder = way.Viewer }
+--: Options = { disk_addresses = disk.DiskAddresses, folder = way.Viewer }
+--: extends(Options, disk.DiskAddressesNeed)
 --: Archive = { way = way.Viewer, other = Function({ Function({ String }, { Boolean }), Optional(Function({ way.ViewerContext }, { Optional(also.Kind) })), Optional(Function({ way.ViewerContext }, { Boolean })) }, { also.AlternativeView }) }
 
 local KIND = "folders.folder.Folder"
@@ -21,7 +22,7 @@ return function(o)
 	local function look(around, hear)
 		--: is(around, way.ViewerContext); is(hear, Function({ Optional(thing.Resource), String }, {}))
 		--: returns()
-		local folder_at = disk.inside_at_of(around.resource_client, thing.strip_version(around.resource.address))
+		local folder_at = o.disk_addresses.inside_at_of(around.resource_client, thing.strip_version(around.resource.address))
 		if not folder_at then return hear(nil, "") end
 		around.resource_client.find_resource(folder_at, function(found)
 			if found.discriminator ~= "done" then

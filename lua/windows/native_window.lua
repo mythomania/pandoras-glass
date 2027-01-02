@@ -13,10 +13,13 @@ local buffer_strings = require("windows.buffer_strings")
 local event_loops = require("windows.event_loop")
 local win = require("c.win")
 local windows = require("window.window")
+--: local vector_operation_interface = require("vector_operations.vector_operation_interface")
+--: local premultiplied_source_over_blending = require("draw.premultiplied_source_over_blending")
 
 -- What all windows of this program share.
 -- monitor_change_handlers: For each open window of this program a function that is called after monitors or app bars have changed.
---: NativeWindowSystem = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, window_events = window_event_dispatchers.WindowEventDispatcher, monitors = monitor_lists.MonitorList, data_exchange = data_exchanges.DataExchange, glyph_images = glyph_modules.GlyphImages, monitor_change_handlers = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+--: NativeWindowSystem = { c = win.Library, memory = memories.Memory, event_loop = event_loops.WindowsEventLoop, window_events = window_event_dispatchers.WindowEventDispatcher, monitors = monitor_lists.MonitorList, data_exchange = data_exchanges.DataExchange, glyph_images = glyph_modules.GlyphImages, monitor_change_handlers = Map(windows.Window, Function({}, {})), now_ms = Function({}, { Number }), log = Function({ String }, {}), blend_premultiplied_pixels_source_over = vector_operation_interface.PixelRowOperationFunction }
+--: extends(NativeWindowSystem, premultiplied_source_over_blending.PremultipliedSourceOverBlendingHolder)
 --: is_data_type(NativeWindowSystem)
 
 --: ShowState = OneOf("normal", "minimized", "maximized")
@@ -77,7 +80,7 @@ function NativeWindow:present_frame(display_list, changed_rects)
 	local c, surface, width, height = self.system.c, self.surface, self.width, self.height
 	local clipped_rects = region.clip_to_size(changed_rects, width, height)
 	if not surface then
-		surface = raster.create_surface(self.system.memory, width, height)
+		surface = raster.create_surface(self.system.memory, width, height, self.system.blend_premultiplied_pixels_source_over)
 		self.surface = surface
 		clipped_rects = region.clip_to_size({ { 0, 0, width, height } }, width, height)
 	end
