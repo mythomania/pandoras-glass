@@ -1,6 +1,6 @@
 -- Folders on other machines (folders.remote_folders): how `ssh` is started here, and how its questions reach the person.
 --
---   remote({ sys, root, state, log, confirm, changed, settings, again }) -> { place, remote, places, saved, close }
+--   remote({ root, state, log, confirm, changed, settings, again }, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, installed_programs, network_access, serve_request_socket, list_environment_variables) -> { place, remote, places, saved, close }
 --     settings(): pdog.settings', once there are any, for the saved places. again(server): as pdog.remote_locations'. places: the pdog.remote_locations Places, saved(): the saved places; both nil without ssh
 --     root: where the program's files are. state: the app's own folder, where `ssh` finds the app to ask through it. confirm(asked): pdog.confirmation_dialog's, in a window
 --     changed(server): as folders.remote_folders's
@@ -8,6 +8,9 @@
 --
 -- `ssh` gets the app's environment, so the person's agent (SSH_AUTH_SOCK) and home are the ones their terminal has, and SSH_ASKPASS with SSH_ASKPASS_REQUIRE=force (ssh(1)), so that every
 -- question comes to bin/pdog-askpass, which asks here. Nothing that is typed is kept: `ssh` gets it and the window is gone.
+local file_systems = require("files.file_system")
+local networks = require("net.network")
+local request_socket = require("linux.request_socket")
 local abilities = require("computer.platform_interface")
 local own_settings = require("pdog.settings")
 local confirms = require("pdog.confirmation_dialog")
@@ -32,7 +35,6 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 --:   close = Function({}, {}),
 --: }
 --: Options = {
---:   sys = abilities.Computer,
 --:   root = String,
 --:   state = String,
 --:   log = Function({ String }, {}),
@@ -43,13 +45,12 @@ local LEFT_OUT = { XDG_ACTIVATION_TOKEN = true, DESKTOP_STARTUP_ID = true, SSH_A
 --: }
 --: is_data_type(Options)
 
-return function(o)
+return function(o, file_system, event_loop, get_current_unix_seconds, generate_random_bytes, installed_programs, network_access, serve_request_socket, list_environment_variables)
 	--: is(o, Options)
-	local sys = o.sys
-	local tools = { now_ms = sys.now_ms, now_unix_seconds = sys.now_unix_seconds, schedule = sys.schedule, random_bytes = sys.random_bytes } --: is(tools, remotes.RemoteFoldersDependencies)
-	local ssh = sys.installed_programs and installed.find_program_path(sys.installed_programs, "ssh")
-	local network, answering, list_environment = sys.network, sys.serve_requests, sys.list_environment
-	if not ssh or not network or not answering or not list_environment then
+	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(generate_random_bytes, Function({ Number }, { String })); is(installed_programs, Optional(installed.InstalledPrograms)); is(network_access, networks.Network); is(serve_request_socket, Optional(Function({ String, Function({ String, request_socket.RequestConnection }, {}) }, { Optional(Function({}, {})), Optional(String) }))); is(list_environment_variables, Optional(Function({}, { List(String) })))
+	local tools = { now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, schedule = event_loop.schedule, random_bytes = generate_random_bytes } --: is(tools, remotes.RemoteFoldersDependencies)
+	local ssh = installed_programs and installed.find_program_path(installed_programs, "ssh")
+	if not ssh or not network_access or not serve_request_socket or not list_environment_variables then
 		local why = results.failed("Folders on servers need the program “ssh”, which isn't installed.")
 		local nothing = { place = function(_, told)
 			--: is(told, results.ResultCallback(folders.Folder))
@@ -58,12 +59,12 @@ return function(o)
 		return nothing
 	end
 	local environment = {} --: is(environment, List(String))
-	for _, one in ipairs(list_environment()) do if not LEFT_OUT[one:match("^[^=]*") or ""] then environment[#environment + 1] = one end end
+	for _, one in ipairs(list_environment_variables()) do if not LEFT_OUT[one:match("^[^=]*") or ""] then environment[#environment + 1] = one end end
 	local remote = nil --: is(remote, Optional(remotes.RemoteFolders))
 	-- How often each question was asked for a login, to say that an answer was wrong. Forgotten once the machine answers.
 	local asked_before = {} --: is(asked_before, Map(String, Number))
 	local socket_path = o.state .. "/askpass.socket"
-	local stop, trouble = answering(socket_path, function(line, waiter)
+	local stop, trouble = serve_request_socket(socket_path, function(line, waiter)
 		local token, kind, hex = line:match("^(%x+) (%a+) (%x*)$")
 		local server = token and remote and remote.find_server_by_token(token)
 		if not server or not kind or not hex then return waiter.send_response("1\n") end
@@ -81,7 +82,7 @@ return function(o)
 		o.confirm(asked)
 	end)
 	if not stop then o.log("Can't ask for passwords of servers: " .. tostring(trouble)) end
-	local made = remotes.create_remote_folders({ dependencies = tools, protocol_description = sftp.parse_description(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
+	local made = remotes.create_remote_folders({ dependencies = tools, protocol_description = sftp.parse_description(assert((file_system.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
 		if remote and remote.get_server_state(server).discriminator == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
 		o.changed(server)
 	end, create_ssh_connector = function(arguments, token)
@@ -98,7 +99,7 @@ return function(o)
 			given = { "-o", "BatchMode=yes" }
 			for _, one in ipairs(arguments) do given[#given + 1] = one end
 		end
-		return network.create_program_connector(ssh, given, all)
+		return network_access.create_program_connector(ssh, given, all)
 	end })
 	remote = made
 	local function saved()

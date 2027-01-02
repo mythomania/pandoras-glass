@@ -1,11 +1,12 @@
 -- What looks for problems in an open text file: the first line of a script (writing.shebang), and the installed checkers that the settings name for its language (writing.external_checker).
 --
---   checkers({ sys, settings, languages, path_of }) -> help(around, field), for pdog.viewers.text; nil on a system that doesn't say which programs it has
+--   checkers({ settings, languages, path_of }, file_system, event_loop, get_environment_variable, installed_programs, create_command_runner) -> help(around, field), for pdog.viewers.text; nil on a system that doesn't say which programs it has
 --     languages: writing.languages' list. path_of(at): the path of a file of the disk, or nil.
 --
 -- A checker is the person's own installed program, and it reads a text that can come from anybody. Its own settings files beside the text can make it run code (ESLint's are JavaScript, luacheck's
 -- are Lua). So it's shut in unless the settings say otherwise: it gets the text on its standard input, and can read the system's programs and libraries and one folder, the nearest one from the file's upwards that has
 -- one of its settings files, or else the file's; and the person's own settings files for it that its entry names. It can't write anywhere but a /tmp of its own, and has no network. Not shut in, it runs as the user, with all that the user may do.
+local file_systems = require("files.file_system")
 local abilities = require("computer.platform_interface")
 local own_settings = require("pdog.settings")
 local checked = require("writing.external_checker")
@@ -23,19 +24,20 @@ local ALL = { require("writing.checkers.shellcheck") }
 -- What a checker gets of this program's environment: where its own settings are, and how it's to write.
 local HANDED = { "HOME", "XDG_CONFIG_HOME", "PATH", "LANG", "LC_ALL" }
 
---: Options = { sys = abilities.Computer, settings = own_settings.Settings, languages = List(languages.Language), path_of = Function({ String }, { Optional(String) }) }
+--: Options = { settings = own_settings.Settings, languages = List(languages.Language), path_of = Function({ String }, { Optional(String) }) }
 --: is_data_type(Options)
 
-return function(o)
+return function(o, file_system, event_loop, get_environment_variable, installed_programs, create_command_runner)
 	--: is(o, Options)
-	local sys, settings = o.sys, o.settings
-	local installed = sys.installed_programs
-	local commands_in = sys.create_command_runner
+	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_environment_variable, Function({ String }, { Optional(String) })); is(installed_programs, Optional(installs.InstalledPrograms)); is(create_command_runner, Optional(Function({ Optional(String) }, { running.ProgramOpener })))
+	local settings = o.settings
+	local installed = installed_programs
+	local commands_in = create_command_runner
 	if not installed or not commands_in then return nil end
-	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
+	local tools = event_loop
 	local environment = {} --: is(environment, List(String))
 	for _, name in ipairs(HANDED) do
-		local value = o.sys.getenv(name)
+		local value = get_environment_variable(name)
 		if value then environment[#environment + 1] = name .. "=" .. value end
 	end
 	-- One for programs that are shut in, by the path of what shuts them in, and one for those that aren't.
@@ -51,14 +53,14 @@ return function(o)
 		return confined
 	end
 	local function has_any(folder, names)
-		for _, name in ipairs(names) do if sys.files.find_file_type(folder .. "/" .. name) == "file" then return true end end
+		for _, name in ipairs(names) do if file_system.find_file_type(folder .. "/" .. name) == "file" then return true end end
 		return false
 	end
 	-- The folder that a run can read, and the file's own in it. Never the home folder for a settings file in it: settings_of hands that file alone.
 	local function place_of(commands, folder, checker)
 		--: is(commands, running.ProgramOpener); is(folder, String); is(checker, checked.ExternalChecker)
 		--: returns(Optional(places.PathCapability))
-		local root, home = folder, o.sys.getenv("HOME")
+		local root, home = folder, get_environment_variable("HOME")
 		while root ~= "" and root ~= home and not has_any(root, checker.settings_files) do root = root:match("^(.*)/[^/]*$") or "" end
 		if root == "" or root == home and folder ~= home then root = folder end
 		local given = commands.create_path_capability(root, "read")
@@ -68,14 +70,14 @@ return function(o)
 	local function settings_of(commands, checker)
 		--: is(commands, running.ProgramOpener); is(checker, checked.ExternalChecker)
 		--: returns(List(places.PathCapability))
-		local out, home, config = {}, o.sys.getenv("HOME"), o.sys.getenv("XDG_CONFIG_HOME") --: is(out, List(places.PathCapability))
+		local out, home, config = {}, get_environment_variable("HOME"), get_environment_variable("XDG_CONFIG_HOME") --: is(out, List(places.PathCapability))
 		if not config or config == "" then config = home and home .. "/.config" end
 		local function add(folder, names)
 			--: is(folder, Optional(String)); is(names, List(String))
 			--: returns()
 			if not folder or folder:sub(1, 1) ~= "/" then return end
 			for _, name in ipairs(names) do
-				if sys.files.find_file_type(folder .. "/" .. name) then out[#out + 1] = commands.create_path_capability(folder .. "/" .. name, "read") end
+				if file_system.find_file_type(folder .. "/" .. name) then out[#out + 1] = commands.create_path_capability(folder .. "/" .. name, "read") end
 			end
 		end
 		add(home, checker.home_settings)
