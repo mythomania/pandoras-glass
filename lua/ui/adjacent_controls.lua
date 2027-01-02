@@ -73,6 +73,8 @@ local ROW_RELEASE_DELAY_MS = 400
 -- has_open_popup: returns whether something that was opened from a control is open, such as a menu. All controls stay visible until it's
 -- closed.
 -- find_adjacent_control_line_width_limit_px: in logical pixels from the left edge of the window; nil: no limit. Only for left-aligned rows.
+-- find_next_adjacent_control_anchor_size_px: the width and height, in logical pixels, of the part at the bottom left of a control's popup that the next control of its row is placed beside, for a
+-- popup that is wider than that part. nil: the whole popup.
 -- released_adjacent_control_popups: those of the AdjacentControls that these replace. replace_popup_content: as open_popup, in a popup that is open.
 -- The last argument of both: as only_shown_element_path of attached_popup.
 --: AdjacentControlsOptions = {
@@ -80,6 +82,7 @@ local ROW_RELEASE_DELAY_MS = 400
 --:   find_inner_row = Function({ AdjacentControl }, { Optional(String) }), open_popup = OpenAttachedPopup, on_pointer_event = ControlPointerCallback, now_ms = Function({}, { Number }),
 --:   has_open_popup = Function({}, { Boolean }),
 --:   find_adjacent_control_line_width_limit_px = Function({ AdjacentControl }, { Optional(Number) }),
+--:   find_next_adjacent_control_anchor_size_px = Optional(Function({ AdjacentControl }, { Optional(Number), Optional(Number) })),
 --:   released_adjacent_control_popups = Optional(ReleasedAdjacentControlPopups), replace_popup_content = Function({ AdjacentControl, attached_popup.AttachedPopup, attached_popup.PointerEventCallback, Optional(String) }, { Optional(attached_popup.AttachedPopup) }),
 --: }
 --: is_data_type(AdjacentControlsOptions)
@@ -594,6 +597,20 @@ function AdjacentControls:close_all_popups()
 	forget_clicked_popup_button(self)
 end
 
+-- The box that the next control of the row is placed beside, and the box that it mustn't overlap. control_box: that of the control's popup.
+-- The second one keeps the popup's height, so that a following line of the row goes beyond all of it.
+local function find_boxes_for_placing_next_adjacent_control(self, control, placed_popup, control_box)
+	--: is(self, AdjacentControls); is(control, AdjacentControl); is(placed_popup, PlacedPopup); is(control_box, popups.DeviceRect)
+	--: returns(popups.DeviceRect, popups.DeviceRect)
+	local find_size = self.options.find_next_adjacent_control_anchor_size_px
+	if not find_size then return control_box, control_box end
+	local width_px, height_px = find_size(control)
+	if not width_px or not height_px then return control_box, control_box end
+	local scale = placed_popup.popup.window.scale
+	local width, height = min(control_box.width, width_px * scale), min(control_box.height, height_px * scale)
+	return { x = control_box.x, y = control_box.y + control_box.height - height, width = width, height = height }, { x = control_box.x, y = control_box.y, width = width, height = control_box.height }
+end
+
 -- Opens, moves and closes controls as needed.
 function AdjacentControls:update()
 	--: returns()
@@ -605,6 +622,7 @@ function AdjacentControls:update()
 	if should_show ~= self.are_controls_visible and elapsed_ms >= (should_show and SHOW_DELAY_MS or HIDE_DELAY_MS) then self.are_controls_visible = should_show end
 	local is_control_shown, last_popups = {}, {} --: is(is_control_shown, Set(String)); is(last_popups, Map(String, PlacedPopup))
 	local has_new_popup = {} --: is(has_new_popup, Set(String))
+	local last_placed_control_by_row_key = {} --: is(last_placed_control_by_row_key, Map(String, AdjacentControl))
 	-- For each row up to the current control. row_boxes: the box around the whole row. line_boxes: the box around its last line.
 	-- is_row_moving: a control doesn't have its final position yet, so the positions of the following ones aren't known. undrawn_rows: a
 	-- control hasn't been drawn yet, so rows beyond this one have to wait.
@@ -648,6 +666,8 @@ function AdjacentControls:update()
 			local previous_popup, previous_box = last_popups[row], nil --: is(previous_box, Optional(popups.DeviceRect))
 			if previous_popup then
 				previous_box = previous_popup.popup:get_box()
+				local previous_control = last_placed_control_by_row_key[row]
+				if previous_box and previous_control and not anchor_box then previous_box = find_boxes_for_placing_next_adjacent_control(self, previous_control, previous_popup, previous_box) end
 				-- Place it next to the actual position of the previous one, which is only known when that is drawn, because the compositor
 				-- can have moved it at the edge of the screen.
 				if not previous_box or not anchor_box and not previous_popup.was_drawn then
@@ -747,14 +767,15 @@ function AdjacentControls:update()
 			end
 			if not (existing_popup and existing_popup.was_drawn) then undrawn_rows[row] = true end
 			if existing_popup then
-				last_popups[row] = existing_popup
+				last_popups[row], last_placed_control_by_row_key[row] = existing_popup, control
 				local current_box = existing_popup.popup:get_box()
 				if not existing_popup.is_position_final or not existing_popup.popup:is_placement_confirmed() then is_row_moving[row] = true end
 				-- While the size of a control changes, its box isn't known. The rows beyond keep their position.
 				if not current_box then undrawn_rows[row] = true end
 				if current_box and not anchor_box then
-					row_boxes[row] = unite_rects(row_box, current_box)
-					line_boxes[row] = line_start and current_box or unite_rects(line_box, current_box)
+					local _, occupied_box = find_boxes_for_placing_next_adjacent_control(self, control, existing_popup, current_box)
+					row_boxes[row] = unite_rects(row_box, occupied_box)
+					line_boxes[row] = line_start and occupied_box or unite_rects(line_box, occupied_box)
 				end
 			end
 		end

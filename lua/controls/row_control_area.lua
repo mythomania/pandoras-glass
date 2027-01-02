@@ -2,7 +2,7 @@
 -- Controls can be dragged into a row with an editor from the row directly above it, which has its drop target.
 -- While a control is dragged, the rows already look as they will afterwards.
 -- A row that wraps shows all of its controls, on as many lines as they need. It keeps its number of lines while a control is dragged, as the rows are placed by their height and the pointer's position in them would change with it:
--- until the drag ends, what no longer fits stays on the last line, beyond the width. A row that doesn't wrap has one line, and doesn't show what doesn't fit on it.
+-- until the drag ends, what no longer fits stays on the last line, beyond the width. A row that doesn't wrap has one line. It skips a control that doesn't fit on it, and shows the following ones that do.
 local control_arrangement_editors = require("controls.control_arrangement_editor")
 --: local control_arrangement_stores = require("controls.control_arrangement_store")
 local controls = require("ui.control")
@@ -17,23 +17,25 @@ local M = {}
 -- In logical pixels. REMOVAL_DISTANCE_PX: how far above or below the row a control has to be dragged to be removed.
 local CONTROL_GAP_PX, REMOVAL_DISTANCE_PX = 3, 40
 -- Right of any screen. The popup that the rows are in can be wider than one of them.
-local HIDDEN_DRAGGED_CONTROL_LEFT_PX = 100000
+local HIDDEN_CONTROL_LEFT_PX = 100000
 
 -- find_user_interface_control(id): nil if there is no such control (any more).
 -- does_row_wrap_controls_onto_more_lines: see above.
 -- row_arrangement_editor: nil if the order isn't the person's, such as that of recently used controls.
 -- drop_target_of_row_below: that of the row that is shown directly below this one and begins at the same place, if controls can be dragged into it.
--- is_row_order_held(): whether the row keeps the order that it shows, so that no control moves under the pointer because it was pressed. What the source no longer supplies is still left out. redraw_row_control_area() has to cause a drawing when that ends.
+-- is_row_kept_unchanged(): whether the row keeps the controls that it shows, in their order, whatever the source supplies by then, so that none moves or is replaced under the pointer. Only one for which
+-- find_user_interface_control returns nil goes. redraw_row_control_area() has to cause a drawing when that ends.
+-- max_shown_control_count: a row that doesn't wrap shows at most this many, the first that fit; nil: all that fit.
 -- report_control_drag_in_progress(is_in_progress): called when a drag of one of the row's controls starts and ends, while the row can change its width.
 -- open_row_context_menu(): called for the right button on the row. create_empty_row_placeholder_element(): shown while the row has no controls, so that there is something to drop a control on.
 -- redraw_row_control_area(): called when the row looks different. show_row_arrangement_error(message): called when a change couldn't be stored.
 --: RowControlAreaDependencies = {
 --:   row_control_source = user_interface_control_sources.UserInterfaceControlSource, find_user_interface_control = Function({ String }, { Optional(user_interface_controls.UserInterfaceControl) }),
 --:   row_arrangement_editor = Optional(control_arrangement_editors.ControlArrangementEditor), row_accessibility_label = String,
---:   redraw_row_control_area = Function({}, {}), show_row_arrangement_error = Function({ String }, {}), is_row_order_held = Function({}, { Boolean }),
+--:   redraw_row_control_area = Function({}, {}), show_row_arrangement_error = Function({ String }, {}), is_row_kept_unchanged = Function({}, { Boolean }),
 --:   drop_target_of_row_below = Optional(user_interface_control_drop_targets.UserInterfaceControlDropTarget), open_row_context_menu = Optional(Function({}, {})),
 --:   create_empty_row_placeholder_element = Optional(Function({}, { elements.Element })), report_control_drag_in_progress = Function({ Boolean }, {}),
---:   does_row_wrap_controls_onto_more_lines = Boolean,
+--:   does_row_wrap_controls_onto_more_lines = Boolean, max_shown_control_count = Optional(Number),
 --: }
 --: is_data_type(RowControlAreaDependencies)
 -- following_control_id: the control that it's before, nil at the end. grabbed_at_x_px: where on the control the pointer took it.
@@ -56,6 +58,22 @@ local function compute_control_line_positions(control_widths_px, row_width_limit
 	return left_positions_px, line_numbers
 end
 
+-- Where controls of these widths are on a single line: one that doesn't fit has no position, and takes no room from the following ones.
+local function compute_fitting_control_positions(control_widths_px, row_width_limit_px, max_shown_control_count)
+	--: is(control_widths_px, List(Number)); is(row_width_limit_px, Number); is(max_shown_control_count, Optional(Number))
+	--: returns(Map(Number, Number))
+	local left_positions_px = {} --: is(left_positions_px, Map(Number, Number))
+	local left_px, shown_control_count = 0, 0
+	for i, width_px in ipairs(control_widths_px) do
+		if max_shown_control_count and shown_control_count >= max_shown_control_count then break end
+		if left_px + width_px <= row_width_limit_px then
+			left_positions_px[i], shown_control_count = left_px, shown_control_count + 1
+			left_px = left_px + width_px + CONTROL_GAP_PX
+		end
+	end
+	return left_positions_px
+end
+
 -- Also returns the row's drop target, which does nothing if the row has no editor.
 function M.create_row_control_area(dependencies)
 	--: is(dependencies, RowControlAreaDependencies)
@@ -70,8 +88,8 @@ function M.create_row_control_area(dependencies)
 	local row_line_height_px, row_height_px = 0, 0
 	-- Of the row without anything being dragged in it or onto it.
 	local line_count_without_drag = 1
-	-- How many controls fit, for the row and the width that it was determined for.
-	local fitting_row_state, fitting_control_count = "", 0
+	-- The controls that a row that doesn't wrap doesn't show, for the row and the width that this was determined for.
+	local left_off_controls_row_state, is_left_off_row_by_control_id = "", {} --: is(is_left_off_row_by_control_id, Map(String, Boolean))
 
 	local function find_following_control_id(control_id)
 		--: is(control_id, String)
@@ -239,14 +257,20 @@ function M.create_row_control_area(dependencies)
 			local max_line_count = nil --: is(max_line_count, Optional(Number))
 			if not dependencies.does_row_wrap_controls_onto_more_lines then max_line_count = 1
 			elseif control_drag or previewed_control_drop then max_line_count = line_count_without_drag end
-			local left_positions_px, line_numbers = compute_control_line_positions(widths_px, row_wrap_width_px, max_line_count)
+			local left_positions_px, line_numbers = nil, {} --: is(left_positions_px, Optional(Map(Number, Number))); is(line_numbers, List(Number))
+			if dependencies.does_row_wrap_controls_onto_more_lines then
+				local wrapped_left_positions_px, wrapped_line_numbers = compute_control_line_positions(widths_px, row_wrap_width_px, max_line_count)
+				left_positions_px, line_numbers = {}, wrapped_line_numbers
+				for i, left_px in ipairs(wrapped_left_positions_px) do left_positions_px[i] = left_px end
+			else left_positions_px = compute_fitting_control_positions(widths_px, row_wrap_width_px, dependencies.max_shown_control_count) end
 			local left_px_by_child_index, line_number_by_child_index, widest_line_right_edge_px = {}, {}, 0 --: is(left_px_by_child_index, List(Number)); is(line_number_by_child_index, List(Number))
 			for i, child_index in ipairs(child_indexes) do
-				local left_px, width_px = left_positions_px[i] or 0, widths_px[i] or 0
-				left_px_by_child_index[child_index], line_number_by_child_index[child_index] = left_px, line_numbers[i] or 1
-				widest_line_right_edge_px = math.max(widest_line_right_edge_px, left_px + width_px)
+				local left_px, width_px = left_positions_px[i], widths_px[i] or 0
+				if left_px then
+					left_px_by_child_index[child_index], line_number_by_child_index[child_index] = left_px, line_numbers[i] or 1
+					widest_line_right_edge_px = math.max(widest_line_right_edge_px, left_px + width_px)
+				else left_px_by_child_index[child_index] = HIDDEN_CONTROL_LEFT_PX end
 			end
-			if not dependencies.does_row_wrap_controls_onto_more_lines then widest_line_right_edge_px = math.min(row_wrap_width_px, widest_line_right_edge_px) end
 			return left_px_by_child_index, line_number_by_child_index, widest_line_right_edge_px, child_indexes
 		end
 		return { measure_intrinsic_widths = function(children)
@@ -270,26 +294,28 @@ function M.create_row_control_area(dependencies)
 				local control_width_px, control_height_px = child:measure(preferred_width_px, nil)
 				width_px_by_control_id[created_control_ids[i] or ""], control_heights_px[i], tallest_control_height_px = control_width_px, control_height_px, math.max(tallest_control_height_px, control_height_px)
 			end
-			local control_count, line_count = 0, 1
+			local line_count, newly_left_off_control_ids = 1, {} --: is(newly_left_off_control_ids, List(String))
 			for _, i in ipairs(shown_child_indexes) do
-				local control_id, left_px, line_number = created_control_ids[i] or "", left_px_by_child_index[i] or 0, line_number_by_child_index[i] or 1
-				local top_px = (line_number - 1) * (tallest_control_height_px + CONTROL_GAP_PX)
+				local control_id, left_px, line_number = created_control_ids[i] or "", left_px_by_child_index[i] or 0, line_number_by_child_index[i]
+				local top_px = ((line_number or 1) - 1) * (tallest_control_height_px + CONTROL_GAP_PX)
 				children.get_child(i):set_position(left_px, top_px)
 				left_px_by_control_id[control_id], top_px_by_control_id[control_id] = left_px, top_px
-				if does_row_wrap_controls or left_px + (width_px_by_control_id[control_id] or 0) <= row_wrap_width_px then control_count, line_count = i, math.max(line_count, line_number) end
+				if line_number then line_count = math.max(line_count, line_number) else newly_left_off_control_ids[#newly_left_off_control_ids + 1] = control_id end
 			end
 			local hidden_control_id = find_control_id_hidden_during_drag()
 			for i = 1, children.count do
 				if not is_dragged_outside(created_control_ids[i]) then continue end
-				children.get_child(i):set_position(HIDDEN_DRAGGED_CONTROL_LEFT_PX, 0)
-				left_px_by_control_id[hidden_control_id or ""], top_px_by_control_id[hidden_control_id or ""], control_count = HIDDEN_DRAGGED_CONTROL_LEFT_PX, 0, math.max(control_count, i)
+				children.get_child(i):set_position(HIDDEN_CONTROL_LEFT_PX, 0)
+				left_px_by_control_id[hidden_control_id or ""], top_px_by_control_id[hidden_control_id or ""] = HIDDEN_CONTROL_LEFT_PX, 0
 			end
 			if not control_drag and not previewed_control_drop then line_count_without_drag = line_count end
 			if does_row_wrap_controls then line_count = line_count_without_drag end
 			row_line_height_px, row_width_limit_px = tallest_control_height_px, row_wrap_width_px
 			row_height_px = children.count == 0 and 0 or line_count * tallest_control_height_px + (line_count - 1) * CONTROL_GAP_PX
-			if control_count < children.count and (fitting_row_state ~= created_row_state or fitting_control_count ~= control_count) then
-				fitting_row_state, fitting_control_count = created_row_state, control_count
+			-- Drawn again without them, so that they can't be pressed or focused.
+			if #newly_left_off_control_ids > 0 then
+				if left_off_controls_row_state ~= created_row_state then left_off_controls_row_state, is_left_off_row_by_control_id = created_row_state, {} end
+				for _, control_id in ipairs(newly_left_off_control_ids) do is_left_off_row_by_control_id[control_id] = true end
 				dependencies.redraw_row_control_area()
 			end
 			return widest_line_width_px, row_height_px
@@ -303,14 +329,7 @@ function M.create_row_control_area(dependencies)
 		if not snapshot then return nil, read_error end
 		local ordered_control_ids, current_drag = snapshot.supplied_control_ids, control_drag
 		local previously_shown_control_ids = held_control_ids
-		if previously_shown_control_ids and dependencies.is_row_order_held() then
-			local is_supplied_by_control_id, still_supplied_control_ids = {}, {} --: is(is_supplied_by_control_id, Map(String, Boolean)); is(still_supplied_control_ids, List(String))
-			for _, control_id in ipairs(snapshot.supplied_control_ids) do is_supplied_by_control_id[control_id] = true end
-			for _, control_id in ipairs(previously_shown_control_ids) do
-				if is_supplied_by_control_id[control_id] then still_supplied_control_ids[#still_supplied_control_ids + 1] = control_id end
-			end
-			ordered_control_ids = still_supplied_control_ids
-		end
+		if previously_shown_control_ids and dependencies.is_row_kept_unchanged() then ordered_control_ids = previously_shown_control_ids end
 		held_control_ids = ordered_control_ids
 		-- The control that a drag in this row, or from the row above, has put elsewhere.
 		local previewed_move_control_id, following_control_id = nil, nil --: is(previewed_move_control_id, Optional(String)); is(following_control_id, Optional(String))
@@ -335,7 +354,7 @@ function M.create_row_control_area(dependencies)
 			if not user_interface_control then continue end
 			new_existing_control_ids[#new_existing_control_ids + 1] = control_id
 			local is_dragged = current_drag ~= nil and current_drag.dragged_control_id == control_id
-			if row_state == fitting_row_state and #children >= fitting_control_count and not is_dragged then continue end
+			if row_state == left_off_controls_row_state and is_left_off_row_by_control_id[control_id] and not is_dragged then continue end
 			local control_element = user_interface_control.create_user_interface_control_element()
 			if control_element then
 				local control = control_element.discriminator == "group" and control_element.control or nil

@@ -226,7 +226,9 @@ changes the Lua (a file format of its own would also be code: "what's the differ
 
 - **Controls of a window:** a function per type returns the main row from the open items; by default what people do most (picture: previous, next, zoom, Edit, Share, Delete). Edit and Share
   are groups shown in the row; one more level; an action can be in several and says which. Share, Delete, Search, Close are in every window, at the end, same order.
-- Recently used actions of the type on a secondary bar (the user's idea), replacing adding a button by hand; global in the command palette.
+- **Suggested actions in the second row** (the user's idea; built for picture windows, `lua/actions/action_suggester.lua`). Missing: the other windows; an action that changed nothing still counts as used;
+  "Clear suggestion history…" keeps the marking menu's usage habits and the remembered search choices; dragging a suggestion into the main row hasn't been tried in the app.
+- The check `folders: a_disk_whose_process_ends` failed once in a full check and passed in the next, with the same code: it found no disk process to kill. Cause unknown.
 - Groups by dragging one button onto another, with move or group visible while dragging; unnamed groups show their icons.
 - A selection gets the row of the shared type, says what is selected ("198 pictures, 2 texts", click to narrow), and "Rotate 195 of 198" before the click.
 - Shortcuts show on buttons while Ctrl is held; clicking one anywhere changes it. The marking menu stops adapting and is edited by dragging.
