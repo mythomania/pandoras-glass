@@ -170,7 +170,6 @@ function M.create_page_loader(options)
 				local can_be_submitted = false
 				local function report_submission_result(result)
 					--: is(result, results.Result(page.Page))
-					--: returns()
 					if result.discriminator == "done" or not can_be_submitted then return callback(result) end
 					callback({ discriminator = "unclear", error_message = "the form may have been submitted, but the page after it can't be read: " .. results.error_message_from_result(result) })
 				end
@@ -181,7 +180,6 @@ function M.create_page_loader(options)
 							can_be_submitted = true
 							local function report_submission_error(error_result)
 								--: is(error_result, results.ErrorResult)
-								--: returns()
 								can_be_submitted = false
 								finish(error_result)
 							end
