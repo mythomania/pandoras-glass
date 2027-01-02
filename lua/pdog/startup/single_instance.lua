@@ -89,7 +89,7 @@ local function passing(outside)
 		elseif shares or changes then on_web, can_change = shares or changes, changes ~= nil
 		elseif one == "--" and not is_path then is_path = true
 		elseif one:sub(1, 1) == "-" and not is_path then
-			log("Unknown option " .. one .. "\nUsage: pdog [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]\n       pdog do ACTION [JSON-OBJECT]")
+			log("Unknown option " .. one .. "\nUsage: pdog [drop=FILE] [state=DIR] [web=PATH] [change=PATH] [--] [PATH...]\n       pdog do ACTION [JSON-OBJECT]\n       pdog serve=FOLDER [port=NUMBER] [listen=ADDRESS]... [host=NAME]... [prefix=PATH]")
 			outside.exit(1)
 			return nil
 		else named[#named + 1] = one end
