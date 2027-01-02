@@ -358,7 +358,7 @@ local function parse_reference_text(reference)
 	return nil, digest, tonumber(size) or 0
 end
 
---: ReferencedContentDigestAndSize = { content_digest = String, content_size_bytes = Number }
+--: ReferencedContentDigestAndSize = { referenced_content_digest = String, referenced_content_size_bytes = Number }
 --: ReferencesInStructuredData = { referenced_object_numbers = List(Number), referenced_contents = List(ReferencedContentDigestAndSize) }
 
 -- Returns the referenced objects and contents, each once. Searches only for references, so long data without them costs little.
@@ -376,7 +376,7 @@ function M.list_structured_data_references(bytes)
 		if not is_reference_listed[reference] then
 			is_reference_listed[reference] = true
 			local object_number, digest, size = parse_reference_text(reference)
-			if object_number then referenced_object_numbers[#referenced_object_numbers + 1] = object_number else referenced_contents[#referenced_contents + 1] = { content_digest = digest, content_size_bytes = size } end
+			if object_number then referenced_object_numbers[#referenced_object_numbers + 1] = object_number else referenced_contents[#referenced_contents + 1] = { referenced_content_digest = digest, referenced_content_size_bytes = size } end
 		end
 		position = string.find(bytes, "\254", end_position, true)
 	end

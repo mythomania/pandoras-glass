@@ -1591,8 +1591,8 @@ function StoreDatabase:write_statement(object_number, field, source, item, value
 		end
 		if record_encoding.is_structured_data(value) then
 			for _, reference in ipairs(record_encoding.list_structured_data_references(value).referenced_contents) do
-				self:get_prepared_statement("add_content"):execute({ sqlite_database.blob_from_bytes(reference.content_digest), reference.content_size_bytes })
-				self:get_prepared_statement("add_use"):execute({ sqlite_database.blob_from_bytes(reference.content_digest), object_number })
+				self:get_prepared_statement("add_content"):execute({ sqlite_database.blob_from_bytes(reference.referenced_content_digest), reference.referenced_content_size_bytes })
+				self:get_prepared_statement("add_use"):execute({ sqlite_database.blob_from_bytes(reference.referenced_content_digest), object_number })
 			end
 			self:get_prepared_statement("add_object_with_structured_data"):execute({ object_number, change_number })
 		end

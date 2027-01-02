@@ -55,6 +55,12 @@ local M = {}
 --: StructuredDataReferenceTarget = { referenced_stored_object = Optional(StoredObject), referenced_object_snapshot = Optional(ObjectSnapshot), referenced_content = Optional(Content) }
 --: StructuredDataReference = Function({}, { StructuredDataReferenceTarget })
 --: StructuredData = record_encoding.StructuredDataTree(StructuredDataReferenceTarget)
+--: ReferableByStructuredData = { structured_data_reference = StructuredDataReference }
+--: extends(StoredObject, ReferableByStructuredData); extends(ObjectSnapshot, ReferableByStructuredData); extends(Content, ReferableByStructuredData)
+--: ReaderOfStructuredDataFields = { structured_data = Function({ String }, { Optional(StructuredData) }) }
+--: extends(StoredObject, ReaderOfStructuredDataFields); extends(ObjectSnapshot, ReaderOfStructuredDataFields)
+--: ReaderOfOneStructuredDataValue = { read_structured_data = Function({}, { Optional(StructuredData) }) }
+--: extends(FieldStatement, ReaderOfOneStructuredDataValue); extends(PastValue, ReaderOfOneStructuredDataValue)
 -- content: Returns nil if the field has none. list_child_objects takes whether to include deleted objects.
 --: ObjectSnapshot = { id = String, structured_data_reference = StructuredDataReference, text = Function({ String }, { Optional(String) }), number = Function({ String }, { Optional(Number) }), flag = Function({ String }, { Optional(Boolean) }),
 --:     content = Function({ String }, { Optional(Content) }), structured_data = Function({ String }, { Optional(StructuredData) }),
