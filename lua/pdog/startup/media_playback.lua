@@ -1,6 +1,6 @@
 -- What plays audio and video for all windows, and what is shown of the sound: one thing plays at a time, and the desktop's media keys reach it.
 --
---   media_playback(settings, path_of, log, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device) -> MediaPlayback. path_of(at): the path of a file of this computer's disks, or nil
+--   media_playback(app_settings, get_path_from_address, log_message, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device) -> MediaPlayback. get_path_from_address(at): the path of a file of this computer's disks, or nil
 local file_systems = require("files.file_system")
 local memories = require("bind.memory")
 local results = require("results")
@@ -34,11 +34,11 @@ local spectrogram_ways = require("pdog.viewers.spectrogram")
 --:   get_spectrogram_appearance = Function({}, { String, String }),
 --:   spectrogram_views = spectrogram_ways.Spectrograms,
 --: }
-return function(settings, path_of, log, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device)
-	--: is(settings, own_settings.Settings); is(path_of, Function({ String }, { Optional(String) })); is(log, Function({ String }, {}))
+return function(app_settings, get_path_from_address, log_message, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, get_storage_properties, connect_dbus, open_video, play_video, sound_output_device)
+	--: is(app_settings, own_settings.Settings); is(get_path_from_address, Function({ String }, { Optional(String) })); is(log_message, Function({ String }, {}))
 	--: is(file_system, file_systems.FileSystem); is(memory_allocator, memories.Memory); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(get_storage_properties, indexed_source.GetStorageProperties); is(connect_dbus, Optional(Function({ OneOf("session", "system") }, { service.Bus }))); is(open_video, Function({ media_sources.MediaSource, video_readers.VideoOpenedCallback }, {})); is(play_video, Function({ video_readers.OpenVideo, Optional(video_player.PlayerOptions) }, { video_player.Player })); is(sound_output_device, sound_output.SoundOutput)
 	--: returns(MediaPlayback)
-	local on_disk = { path_of = path_of }
+	local on_disk = { path_of = get_path_from_address }
 	local cache = find_app_folder_path("cache")
 	-- What a film's container says (video.container_metadata), of a file of the disk.
 	local function film_facts(at, told)
@@ -58,13 +58,13 @@ return function(settings, path_of, log, file_system, memory_allocator, event_loo
 		end)
 	end
 	-- The sound's settings. The output multiplies everything by the master volume, also what plays already.
-	local function sound_now() return settings.now().sound end
+	local function sound_now() return app_settings.now().sound end
 	local volumes = { first = function() return sound_now().default_volume_percent.value / 100 end, master = function() return sound_now().master_volume_percent.value / 100 end,
-		set_master = function(volume) settings.change({ sound_now().master_volume_percent.create_change(math.floor(volume * 100 + 0.5)) }) end,
-		set_first = function(volume) settings.change({ sound_now().default_volume_percent.create_change(math.floor(volume * 100 + 0.5)) }) end }
+		set_master = function(volume) app_settings.change({ sound_now().master_volume_percent.create_change(math.floor(volume * 100 + 0.5)) }) end,
+		set_first = function(volume) app_settings.change({ sound_now().default_volume_percent.create_change(math.floor(volume * 100 + 0.5)) }) end }
 	--: is(volumes, film_ways.Volumes)
 	if sound_output_device then
-		settings.follow(function(now)
+		app_settings.follow(function(now)
 			sound_output_device:set_master_volume(now.sound.master_volume_percent.value / 100)
 			return {}
 		end)
@@ -81,9 +81,9 @@ return function(settings, path_of, log, file_system, memory_allocator, event_loo
 	local function show_sound(kind)
 		local visualization, shape = moving_levels.settings_of(kind)
 		local now = sound_now()
-		settings.change(shape and { now.visualization.create_change(visualization), now.spectrum_shape.create_change(shape) } or { now.visualization.create_change(visualization) })
+		app_settings.change(shape and { now.visualization.create_change(visualization), now.spectrum_shape.create_change(shape) } or { now.visualization.create_change(visualization) })
 	end
-	local sound_peaks = require("pdog.sound_peaks").new({ open = open_video, files = file_system, memory = memory_allocator, place_of = get_storage_properties, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, now_unix_seconds = get_current_unix_seconds, log = log })
+	local sound_peaks = require("pdog.sound_peaks").new({ open = open_video, files = file_system, memory = memory_allocator, place_of = get_storage_properties, cache = cache, most_bytes = function() return sound_now().max_waveform_cache_mebibytes.value * 1048576 end, now_unix_seconds = get_current_unix_seconds, log = log_message })
 	local sound_voices = require("pdog.sound_voices")({ peaks = sound_peaks.wave, open = open_video, play = play_video, path_of = on_disk.path_of, facts = film_facts, first_volume = volumes.first, after = function() return sound_now().after_playing.value end, display = sound_display, show = show_sound })
 	-- An audio file's spectrogram is another view in its window; its rows and colors are the settings'.
 	local spectrogram_tiles = require("pdog.sound_spectrograms").new({ memory = memory_allocator, now_ms = event_loop.now_ms, wake = event_loop.schedule })
@@ -92,10 +92,10 @@ return function(settings, path_of, log, file_system, memory_allocator, event_loo
 		return now.spectrogram_scale.value, now.spectrogram_colors.value
 	end
 	local spectrograms = require("pdog.viewers.spectrogram")({ tiles = spectrogram_tiles, look = spectrogram_look, path_of = on_disk.path_of, peaks_of = sound_peaks.of, view_of = function()
-		local one = settings.now().default_view["audio"]
+		local one = app_settings.now().default_view["audio"]
 		return one and one.value
 	end })
-	settings.follow(function()
+	app_settings.follow(function()
 		spectrograms.restyle()
 		return {}
 	end)

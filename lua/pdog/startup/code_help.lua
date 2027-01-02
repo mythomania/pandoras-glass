@@ -1,7 +1,7 @@
 -- Help with code from installed programs that know a language: which there are, for which files, and where each runs. Whatever shows the help only knows LanguageAssistants (writing.language_assistant).
 --
---   code_help(settings, shipped, path_of, folder_at, file_system, event_loop, get_current_unix_seconds, installed_programs, create_command_runner, cpu_architecture, home_folder_path, get_max_watched_folders) -> help(around, field), for pdog.viewers.text; nil on a system that doesn't say which programs it has
---     shipped: writing.languages' list. path_of(at): the path of a file of the disk, or nil. folder_at(path): the folder there
+--   code_help(app_settings, built_in_languages, get_path_from_address, get_folder, file_system, event_loop, get_current_unix_seconds, installed_programs, create_command_runner, cpu_architecture, home_folder_path, get_max_watched_folders) -> help(around, field), for pdog.viewers.text; nil on a system that doesn't say which programs it has
+--     built_in_languages: writing.languages' list. get_path_from_address(at): the path of a file of the disk, or nil. get_folder(path): the folder there
 --
 -- One server runs for a folder of files that belong together, and all open texts share it. It starts once one of them is edited or something is asked about it, and ends with the last one (writing.language_client).
 -- It reads texts that can come from anybody, and some can be made to run code by them. So it's always shut in, and gets the folder only for reading. There is no way around that here: for a server that needs more, that
@@ -36,8 +36,8 @@ local SHARE, MOST_FOLLOWED = 1 / 8, 4096
 -- A text that is open. helped_by: how to take away the LanguageAssistant of each entry, by its name in the settings
 --: HelpedField = { helped = fields.Field, field_helps = field_help.Help, around_it = way.ViewerContext, in_language = String, helped_by = Map(String, Function({}, {})) }
 
-return function(settings, shipped, path_of, folder_at, file_system, event_loop, get_current_unix_seconds, installed_programs, create_command_runner, cpu_architecture, home_folder_path, get_max_watched_folders)
-	--: is(settings, own_settings.Settings); is(shipped, List(languages.Language)); is(path_of, Function({ String }, { Optional(String) })); is(folder_at, left_out.GetFolder)
+return function(app_settings, built_in_languages, get_path_from_address, get_folder, file_system, event_loop, get_current_unix_seconds, installed_programs, create_command_runner, cpu_architecture, home_folder_path, get_max_watched_folders)
+	--: is(app_settings, own_settings.Settings); is(built_in_languages, List(languages.Language)); is(get_path_from_address, Function({ String }, { Optional(String) })); is(get_folder, left_out.GetFolder)
 	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(installed_programs, Optional(installs.InstalledPrograms)); is(create_command_runner, Optional(Function({ Optional(String) }, { running.ProgramOpener }))); is(cpu_architecture, Optional(String)); is(home_folder_path, String); is(get_max_watched_folders, Function({}, { Optional(Number) }))
 	local installed, commands_in, architecture = installed_programs, create_command_runner, cpu_architecture
 	if not installed or not commands_in or not architecture then return nil end
@@ -98,7 +98,7 @@ return function(settings, shipped, path_of, folder_at, file_system, event_loop, 
 			if not start then return nil, entry.display_name .. " isn't installed" end
 			local commands = commands_now()
 			if not commands then return nil, entry.display_name .. " needs bubblewrap, which isn't installed" end
-			local path, most_bytes = file_system.realpath(start.program_path) or start.program_path, settings.now().code_help.max_server_memory_mebibytes.value * 2 ^ 20
+			local path, most_bytes = file_system.realpath(start.program_path) or start.program_path, app_settings.now().code_help.max_server_memory_mebibytes.value * 2 ^ 20
 			local id = path .. "\0" .. most_bytes .. "\0" .. (confiner or "")
 			local before = made
 			if before and made_for == id then return before end
@@ -108,8 +108,8 @@ return function(settings, shipped, path_of, folder_at, file_system, event_loop, 
 			local list = {} --: is(list, List(words.Argument))
 			for i, one in ipairs(start.arguments) do list[i] = words.create_raw_argument(one) end
 			local limit = get_max_watched_folders()
-			local new = lsp.create_assistant({ event_loop = tools, server_name = entry.display_name, program = program, server_command = words.create_call(program.name, {}, list), folder = folder_at(root), folder_capability = commands.create_path_capability(root, "read"), home_folder_capability = nil,
-				language_id_by_extension = entry.language_id_by_extension, response_timeout_ms = PATIENCE_MS, max_memory_bytes = most_bytes, watch_files = followed_files({ now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, schedule = event_loop.schedule }, folder_at,
+			local new = lsp.create_assistant({ event_loop = tools, server_name = entry.display_name, program = program, server_command = words.create_call(program.name, {}, list), folder = get_folder(root), folder_capability = commands.create_path_capability(root, "read"), home_folder_capability = nil,
+				language_id_by_extension = entry.language_id_by_extension, response_timeout_ms = PATIENCE_MS, max_memory_bytes = most_bytes, watch_files = followed_files({ now_ms = event_loop.now_ms, now_unix_seconds = get_current_unix_seconds, schedule = event_loop.schedule }, get_folder,
 					root, file_system.find_file_type, limit and math.min(MOST_FOLLOWED, math.floor(limit * SHARE)) or MOST_FOLLOWED), on_refresh_needed = function() each_open(function(one) one.field_helps:request_problems_again(own) end) end })
 			made, made_for = new, id
 			return new, nil
@@ -132,10 +132,10 @@ return function(settings, shipped, path_of, folder_at, file_system, event_loop, 
 	local function update(one)
 		--: is(one, HelpedField)
 		--: returns()
-		local now = settings.now().code_help
+		local now = app_settings.now().code_help
 		local switches = { clangd = now.clangd.value, typescript = now.typescript.value, nixd = now.nixd.value, pdog_lua = now.pdog_lua.value }
 		--: is(switches, Map(String, Boolean))
-		local path = path_of(one.around_it.get_address())
+		local path = get_path_from_address(one.around_it.get_address())
 		local folder = path and path:match("^(.*)/[^/]*$")
 		if not path or not folder then return end
 		for _, entry in ipairs(ALL) do
@@ -152,7 +152,7 @@ return function(settings, shipped, path_of, folder_at, file_system, event_loop, 
 			end
 		end
 	end
-	settings.follow(function()
+	app_settings.follow(function()
 		each_open(update)
 		return {}
 	end)
@@ -160,7 +160,7 @@ return function(settings, shipped, path_of, folder_at, file_system, event_loop, 
 	return function(around, field)
 		--: is(around, way.ViewerContext); is(field, fields.Field)
 		if around.is_derived or around.is_draft then return end
-		local language = languages.find_language_by_file(shipped, around.resource.name, field.edited_text:get_text_range(0, 4096))
+		local language = languages.find_language_by_file(built_in_languages, around.resource.name, field.edited_text:get_text_range(0, 4096))
 		if not language then return end
 		local new = { helped = field, field_helps = text_help(around, tools, field, "text"), around_it = around, in_language = language.name, helped_by = {} } --: is(new, HelpedField)
 		open_ones[#open_ones + 1] = new

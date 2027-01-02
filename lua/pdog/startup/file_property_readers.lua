@@ -1,7 +1,7 @@
 -- What is read from inside files, for the Ways and the columns of folders.
 --
---   file_property_readers(saving, path_of, get_folder, find_index_of_path, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, open_image_source) -> FilePropertyReaders. path_of(at): the path of a file of this computer's
---     disks, or nil. get_folder(path): a folder of the disk. find_index_of_path(path): its index, or nil. saving: a files.save_queue
+--   file_property_readers(save_queue, get_path_from_address, get_folder, find_index_of_path, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, open_image_source) -> FilePropertyReaders. get_path_from_address(at): the path of a file of this computer's
+--     disks, or nil. get_folder(path): a folder of the disk. find_index_of_path(path): its index, or nil. save_queue: a files.save_queue
 local file_systems = require("files.file_system")
 local memories = require("bind.memory")
 local app_folders = require("files.app_folders")
@@ -24,11 +24,11 @@ local sources = require("video.media_source")
 --:   file_property_reader = file_finding.PropertyReader,
 --:   folder_property_value_cache = property_caches.FilePropertyCache,
 --: }
-return function(saving, path_of, get_folder, find_index_of_path, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, open_image_source)
-	--: is(saving, savings.SaveQueue); is(path_of, Function({ String }, { Optional(String) })); is(get_folder, left_out.GetFolder); is(find_index_of_path, Function({ String }, { Optional(file_search.Place) }))
+return function(save_queue, get_path_from_address, get_folder, find_index_of_path, file_system, memory_allocator, event_loop, get_current_unix_seconds, find_app_folder_path, open_image_source)
+	--: is(save_queue, savings.SaveQueue); is(get_path_from_address, Function({ String }, { Optional(String) })); is(get_folder, left_out.GetFolder); is(find_index_of_path, Function({ String }, { Optional(file_search.Place) }))
 	--: is(file_system, file_systems.FileSystem); is(memory_allocator, memories.Memory); is(event_loop, results.EventLoop); is(get_current_unix_seconds, Function({}, { Number })); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(open_image_source, Function({ sources.MediaSource, pictures.ImageOpenedCallback, Optional(pictures.ImageInfo) }, { pictures.Request }))
 	--: returns(FilePropertyReaders)
-	local on_disk, disk = { path_of = path_of }, { at = get_folder }
+	local on_disk, disk = { path_of = get_path_from_address }, { at = get_folder }
 	local function open_picture(from, told)
 		--: is(from, sources.MediaSource); is(told, pictures.ImageOpenedCallback)
 		--: returns(pictures.Request)
@@ -73,7 +73,7 @@ return function(saving, path_of, get_folder, find_index_of_path, file_system, me
 			for i, one in ipairs(known.value) do if stamps[i] ~= "" and one.stamp == stamps[i] then found[i] = one.properties end end
 			told(found)
 		end)
-	end, cache_storage = values_at and { read = function() return saving.read(values_at) end, write = function(bytes) saving.replace(values_at, bytes, function() end) end } or nil })
+	end, cache_storage = values_at and { read = function() return save_queue.read(values_at) end, write = function(bytes) save_queue.replace(values_at, bytes, function() end) end } or nil })
 	local out = { image_metadata_reader = metadata, executable_metadata_reader = executables, file_property_reader = properties, folder_property_value_cache = values } --: is(out, FilePropertyReaders)
 	return out
 end
