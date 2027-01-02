@@ -128,7 +128,7 @@ lua/annotated_lua/syntax.lua UnaryNode: type from to op operand
 lua/annotated_lua/syntax.lua VarargNode: type from to
 lua/annotated_lua/syntax.lua WhileNode: type from to test body
 lua/annotated_lua/workers.lua StartedWorkers: send receive stop
-lua/library_process/libraries.lua May: read write sockets network events environment
+lua/library_process/libraries.lua May: read write network events environment
 lua/library_process/libraries.lua LibraryDescription: name version path directories library permissions
 lua/library_process/libraries.lua Trouble: discriminator text domain code
 lua/library_process/libraries.lua LibraryStarterOptions: c memory architecture root socket now_ms log
@@ -574,20 +574,14 @@ lua/data/syntax_tree.lua -: text read
 lua/data/yaml_read.lua Reading: text stop comments named depth pause
 lua/data/yaml_read.lua Key: from to name after why
 lua/dbus/calls.lua EmptyReply: is_done
-lua/dbus/connection.lua Options: sockets now_ms uid close memory log
 lua/dbus/connection.lua Request: to path interface member signature write within no_start may_ask silent
 lua/dbus/connection.lua Rule: from path below interface member first
-lua/dbus/connection.lua Listening: rule heard text
-lua/dbus/connection.lua Owner: name is_known tells stops
-lua/dbus/connection.lua Teller: tell
-lua/dbus/connection.lua Waiting: done
-lua/dbus/connection.lua Sending: bytes
 lua/dbus/connection.lua Call: message body reply refuse
 lua/dbus/description.lua Arg: name signature docs notes
 lua/dbus/description.lua Key: name signature docs is_result
 lua/dbus/description.lua Callable: name inputs outputs docs notes keys is_old
 lua/dbus/description.lua Signal: name args docs notes keys is_old
-lua/dbus/description.lua Property: name signature can_read can_write tells docs notes is_old
+lua/dbus/description.lua Property: name signature can_read can_write docs notes is_old
 lua/dbus/description.lua Interface: name methods signals properties docs notes
 lua/dbus/description.lua Description: interfaces children problems
 lua/dbus/mirrored_objects.lua MirrorSubscription: refresh stop

@@ -55,7 +55,6 @@ lua/data/named_schema.lua: return
 lua/data/schema_fetching.lua: return
 lua/data/schema_of.lua: return
 lua/dbus/calls.lua: M.call M.read M.subscribe_to_signal M.write M.read_empty_reply M.write_nothing M.newer
-lua/dbus/connection.lua: return hear Connection.close Connection.go_on Connection.run_soon
 lua/dbus/description.lua: M.member
 lua/dbus/marshaling.lua: Reader.y Reader.q Reader.u Reader.n Reader.i Reader.b Reader.d Reader.s Reader.o Reader.g Reader.struct Reader.ay M.items M.map Reader.is_done Writer.y Writer.q Writer.n Writer.u Writer.i Writer.struct M.write_items M.write_map Writer.bytes
 lua/dbus/messages.lua: return
@@ -63,7 +62,6 @@ lua/dbus/mirrored_objects.lua: M.mirror_typed_properties
 lua/dbus/notes.lua: return
 lua/dbus/object_discovery.lua: return
 lua/dbus/served_object.lua: served_object
-lua/dbus/service.lua: return
 lua/dbus/xml.lua: M.read
 lua/declarative_configuration/ansible.lua: return
 lua/declarative_configuration/memory_file.lua: return

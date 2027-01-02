@@ -14,7 +14,7 @@ local function check(kind, name)
 	local bun = support.program("BUN", "bun")
 	local browser = kind == "firefox" and support.program("FIREFOX", "firefox") or support.program("CHROMIUM", "chromium")
 	local log, directory = {}, support.directory()
-	local sys = require("linux.system").create_computer({ c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
+	local sys = require("linux.system").create_computer({ create_dbus_bus = require("pdog.startup.dbus").create_dbus_bus, c = support.libc, harfbuzz_library = support.harfbuzz, memory = support.memory, architecture = support.architecture, getenv = function() end,
 		root = support.root, app_id = "org.example.Test", log = function(message) log[#log + 1] = message end })
 	local handing
 	local function has(name) return (pcall(directory.read, name)) end

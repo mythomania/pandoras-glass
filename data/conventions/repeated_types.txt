@@ -32,7 +32,7 @@ lua/bind/call_plan_builder.lua: Fact Derived Word Shape Inside Input Fit
 lua/bind/binding_generator.lua: Outside
 lua/bind/expressions.lua: Value Cursor Type Param Field Record
 lua/bind/fields.lua: Index Level Only Said Condition Field About Found
-lua/bind/handle_ids.lua: Owner Kind Kept
+lua/bind/handle_ids.lua: Kind Kept
 lua/bind/binding_cache.lua: Entry Span Asking
 lua/bind/library.lua: Trouble
 lua/bind/library_file.lua: File
@@ -111,12 +111,12 @@ lua/data/data_outline.lua: Options Line Draft Block More Lines Edited Checked
 lua/data/toml_read.lua: Reading Key
 lua/data/syntax_tree.lua: Span Node Read
 lua/data/yaml_read.lua: Reading Key
-lua/dbus/connection.lua: Options Request Done Rule Listening Owner Waiting Sending Call
+lua/dbus/connection.lua: Request Done Rule Call
 lua/dbus/description.lua: Key Callable Signal Property Description
 lua/dbus/mirrored_objects.lua: Properties Told
 lua/dbus/messages.lua: Message
 lua/dbus/call_errors.lua: Problem
-lua/dbus/service.lua: Rule Ask Service Name Limits
+lua/dbus/service.lua: Rule Ask Service Name
 lua/dbus/signature_types.lua: Type
 lua/dbus/variant_values.lua: NumberValue TextValue Value
 lua/dbus/xml.lua: Element
@@ -191,7 +191,7 @@ lua/pdog/installing_fonts.lua: Found Options
 lua/pdog/journal.lua: Disk New More Step Written Other Take Source
 lua/pdog/persistent_references.lua: Move Hear Source Keeping
 lua/pdog/disk_references.lua: Record Move Options Kept
-lua/pdog/key_setting.lua: Keys Options Listening
+lua/pdog/key_setting.lua: Keys Options
 lua/pdog/file_name_cache.lua: Hit Known Listed Root Tools Options ToRead Counted
 lua/pdog/link_targets.lua: Offer
 lua/pdog/list_neighbors.lua: Options
@@ -206,7 +206,7 @@ lua/pdog/open_folder_search.lua: Root Found Walk Options Only Look Wanted
 lua/pdog/large_selection.lua: Last Tools
 lua/pdog/folder_size_measurement.lua: Options
 lua/pdog/model_files.lua: Beside Options
-lua/pdog/model_views.lua: Camera Limits Draw Described Piece
+lua/pdog/model_views.lua: Camera Draw Described Piece
 lua/pdog/audio_level_animation.lua: Display Options Moving
 lua/pdog/mpris_service.lua: Options Value Named
 lua/pdog/embedded_viewer.lua: Options Nested
