@@ -4,6 +4,7 @@
 --   report_draft_write_failure) -> ScreenshotDraftStorage. start_worker_process: nil where there are no worker processes
 local bmp_encoder = require("draw.bmp_encoder")
 local create_png_row_encoders = require("draw.png_row_encoder")
+local image_halving = require("draw.image_halving")
 local large_images = require("image.large_image")
 local memories = require("bind.memory")
 local pixel_images = require("draw.pixel_image")
@@ -47,7 +48,7 @@ return function(start_worker_process, memory_allocator, event_loop, generate_ran
 			return start_worker_process("start=pdog.startup.screenshot_qoi_encoding_worker", {})
 		end,
 		encode_screenshot_as_bmp = bmp_encoder.encode_binary_alpha_image_as_bmp, encode_screenshot_as_qoi = qoi_encoder.encode_binary_alpha_image_as_qoi,
-		encode_screenshot_as_png = encode_screenshot_as_png, decode_screenshot_qoi = qoi_decoder.decode_qoi_file,
+		encode_screenshot_as_png = encode_screenshot_as_png, create_half_size_screenshot = image_halving.create_half_size_image, decode_screenshot_qoi = qoi_decoder.decode_qoi_file,
 		read_draft_file = function(path) return (file_system.read_file(path)) end, replace_draft_file = function(path, bytes)
 			local is_written, why = file_system.replace_file(path, bytes)
 			return is_written == true, why

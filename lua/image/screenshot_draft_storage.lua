@@ -18,6 +18,9 @@ local streams = require("net.streams")
 -- An encoder process that hasn't got the pixels after this long is given up.
 local ENCODER_PROCESS_TIMEOUT_MS = 10000
 local PLACEHOLDER_RANDOM_BYTE_COUNT = 16
+-- What a window shows of the screenshot until it has read its pixels is scaled in one piece, without reacting to anything
+-- meanwhile. This is about 1920 by 1080.
+local MAX_PREVIEW_PIXEL_COUNT = 2 ^ 21
 
 local M = {}
 
@@ -44,6 +47,7 @@ end
 --:   encode_screenshot_as_bmp = Function({ memories.Memory, pixel_images.PixelImage, Function({}, {}) }, { String }),
 --:   encode_screenshot_as_qoi = Function({ memories.Memory, pixel_images.PixelImage, Function({}, {}) }, { String }),
 --:   encode_screenshot_as_png = Function({ pixel_images.PixelImage, Boolean, Function({}, {}) }, { String }),
+--:   create_half_size_screenshot = Function({ memories.Memory, pixel_images.PixelImage, Function({}, {}) }, { pixel_images.PixelImage }),
 --:   decode_screenshot_qoi = Function({ memories.Memory, String, Function({}, {}) }, { Optional(pixel_images.PixelImage), Boolean, Optional(String) }),
 --:   read_draft_file = Function({ String }, { Optional(String) }), replace_draft_file = Function({ String, String }, { Boolean, Optional(String) }),
 --:   set_placeholder_reader = Function({ large_images.ImageSource, large_images.PlaceholderReader }, {}),
@@ -82,7 +86,7 @@ function M.create_screenshot_draft_storage(dependencies)
 	--: returns(ScreenshotDraftStorage)
 	local event_loop, memory = dependencies.screenshot_event_loop, dependencies.screenshot_pixel_memory
 	-- on_screenshot_stored: nil once the file is written, or can't be.
-	--: CapturedScreenshot = { bmp_bytes = String, captured_screen_image = pictures.Image, qoi_bytes = Optional(String), on_screenshot_stored = Optional(List(Function({ Optional(String) }, {}))) }
+	--: CapturedScreenshot = { bmp_bytes = String, captured_screen_image = pixel_images.PixelImage, screenshot_preview_image = pictures.Image, qoi_bytes = Optional(String), on_screenshot_stored = Optional(List(Function({ Optional(String) }, {}))) }
 	-- Kept for the screenshots that may not be stored yet, and the last one: a window opens its draft again once the file changed.
 	local screenshot_by_placeholder_bytes = {} --: is(screenshot_by_placeholder_bytes, Map(String, CapturedScreenshot))
 
@@ -104,12 +108,12 @@ function M.create_screenshot_draft_storage(dependencies)
 		end)
 	end
 
-	local function begin_preparing_draft(image, bmp_bytes, on_prepared)
-		--: is(image, pixel_images.PixelImage); is(bmp_bytes, String); is(on_prepared, Function({ Optional(PreparedScreenshotDraft), String }, {}))
+	local function begin_preparing_draft(image, preview, bmp_bytes, on_prepared)
+		--: is(image, pixel_images.PixelImage); is(preview, pixel_images.PixelImage); is(bmp_bytes, String); is(on_prepared, Function({ Optional(PreparedScreenshotDraft), String }, {}))
 		--: returns()
 		local placeholder_bytes = "qoif" .. encode_u32_big_endian(image.width) .. encode_u32_big_endian(image.height) .. "\3\0" .. dependencies.generate_placeholder_random_bytes(PLACEHOLDER_RANDOM_BYTE_COUNT)
-		local captured_screen_image = { rgba16_pixels = nil, pixels = image.pixels, width = image.width, height = image.height, frame_number = 0, frame_duration_seconds = nil, frame_durations_seconds = nil, full_width = image.width, full_height = image.height, image_info = nil } --: is(captured_screen_image, pictures.Image)
-		local screenshot = { bmp_bytes = bmp_bytes, captured_screen_image = captured_screen_image, qoi_bytes = nil, on_screenshot_stored = {} } --: is(screenshot, CapturedScreenshot)
+		local screenshot_preview_image = { rgba16_pixels = nil, pixels = preview.pixels, width = preview.width, height = preview.height, frame_number = 0, frame_duration_seconds = nil, frame_durations_seconds = nil, full_width = image.width, full_height = image.height, image_info = nil } --: is(screenshot_preview_image, pictures.Image)
+		local screenshot = { bmp_bytes = bmp_bytes, captured_screen_image = image, screenshot_preview_image = screenshot_preview_image, qoi_bytes = nil, on_screenshot_stored = {} } --: is(screenshot, CapturedScreenshot)
 		for earlier_placeholder_bytes, earlier in pairs(screenshot_by_placeholder_bytes) do
 			if earlier.qoi_bytes and not earlier.on_screenshot_stored then screenshot_by_placeholder_bytes[earlier_placeholder_bytes] = nil end
 		end
@@ -216,9 +220,13 @@ function M.create_screenshot_draft_storage(dependencies)
 	local function prepare_screenshot_draft(image, on_prepared)
 		--: is(image, pixel_images.PixelImage); is(on_prepared, Function({ Optional(PreparedScreenshotDraft), String }, {}))
 		--: returns()
-		dependencies.compute_bytes_in_slices(function(pause) return dependencies.encode_screenshot_as_bmp(memory, image, pause) end, function(encoded)
+		local preview = image
+		dependencies.compute_bytes_in_slices(function(pause)
+			while preview.width * preview.height > MAX_PREVIEW_PIXEL_COUNT do preview = dependencies.create_half_size_screenshot(memory, preview, pause) end
+			return dependencies.encode_screenshot_as_bmp(memory, image, pause)
+		end, function(encoded)
 			if encoded.discriminator ~= "done" then return on_prepared(nil, results.error_message_from_result(encoded)) end
-			begin_preparing_draft(image, encoded.value, on_prepared)
+			begin_preparing_draft(image, preview, encoded.value, on_prepared)
 		end)
 	end
 
@@ -230,10 +238,8 @@ function M.create_screenshot_draft_storage(dependencies)
 		local screenshot = screenshot_by_placeholder_bytes[content]
 		dependencies.compute_bytes_in_slices(function(pause)
 			if screenshot then
-				local captured = screenshot.captured_screen_image
-				local image = { pixels = captured.pixels, width = captured.width, height = captured.height } --: is(image, pixel_images.PixelImage)
 				-- Its BMP file has an alpha channel only if a pixel is transparent: the masks for that make its header longer.
-				return dependencies.encode_screenshot_as_png(image, screenshot.bmp_bytes:byte(15) == 108, pause)
+				return dependencies.encode_screenshot_as_png(screenshot.captured_screen_image, screenshot.bmp_bytes:byte(15) == 108, pause)
 			end
 			local image, has_transparent_pixels, why = dependencies.decode_screenshot_qoi(memory, content, pause)
 			if not image then error(why or "the screenshot can't be read", 0) end
@@ -266,7 +272,7 @@ function M.create_screenshot_draft_storage(dependencies)
 				local screenshot = unencoded or bytes and find_screenshot_with_qoi_bytes(bytes)
 				if not screenshot then return open_image(media_source, on_image_opened) end
 				return open_image(unencoded and { bytes = unencoded.bmp_bytes } or media_source, function(opened, why)
-					if opened then dependencies.set_placeholder_reader(opened, function(give_placeholder) give_placeholder(screenshot.captured_screen_image) end) end
+					if opened then dependencies.set_placeholder_reader(opened, function(give_placeholder) give_placeholder(screenshot.screenshot_preview_image) end) end
 					on_image_opened(opened, why)
 				end)
 			end

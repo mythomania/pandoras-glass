@@ -1,6 +1,7 @@
 -- What a screenshot is written as: BMP (draw.bmp_encoder) and QOI (draw.qoi_encoder, draw.qoi_decoder), which the image reader has to read with the
 -- same pixels, PNG with fast compression (draw.png_row_encoder), and the draft file that holds it (image.screenshot_draft_storage).
 local bmp_encoder = require("draw.bmp_encoder")
+local image_halving = require("draw.image_halving")
 local pictures = require("image.image_reader")
 local png_row_encoders = require("draw.png_row_encoder")
 local qoi_decoder = require("draw.qoi_decoder")
@@ -87,7 +88,7 @@ end
 
 -- A storage on a file system in a table. has_encoder_process: one that is connected, and receives what the test hands it.
 local function storage_in_memory(has_encoder_process)
-	local files, set_placeholder_reader_call_count, write_failures = {}, 0, {}
+	local files, set_placeholder_reader_call_count, write_failures, previews = {}, 0, {}, {}
 	local encoder_process = { sent_bytes = "", handlers = nil }
 	local storage = screenshot_draft_storages.create_screenshot_draft_storage({ screenshot_pixel_memory = memory, generate_placeholder_random_bytes = function(count) return ("r"):rep(count) end,
 		screenshot_event_loop = { now_ms = function() return 0 end, schedule = function() end },
@@ -95,14 +96,17 @@ local function storage_in_memory(has_encoder_process)
 			if not has_encoder_process then return nil, "none here" end
 			return {}
 		end,
-		encode_screenshot_as_bmp = bmp_encoder.encode_binary_alpha_image_as_bmp, encode_screenshot_as_qoi = qoi_encoder.encode_binary_alpha_image_as_qoi,
+		create_half_size_screenshot = image_halving.create_half_size_image, encode_screenshot_as_bmp = bmp_encoder.encode_binary_alpha_image_as_bmp, encode_screenshot_as_qoi = qoi_encoder.encode_binary_alpha_image_as_qoi,
 		encode_screenshot_as_png = function(image, has_transparent_pixels) return (has_transparent_pixels and "transparent" or "opaque") .. " PNG of " .. image.width .. " by " .. image.height end, decode_screenshot_qoi = qoi_decoder.decode_qoi_file,
 		read_draft_file = function(path) return files[path] end,
 		replace_draft_file = function(path, bytes)
 			files[path] = bytes
 			return true
 		end,
-		set_placeholder_reader = function() set_placeholder_reader_call_count = set_placeholder_reader_call_count + 1 end, report_draft_write_failure = function(why) write_failures[#write_failures + 1] = why end,
+		set_placeholder_reader = function(_, read_placeholder)
+			set_placeholder_reader_call_count = set_placeholder_reader_call_count + 1
+			read_placeholder(function(preview) previews[#previews + 1] = preview end)
+		end, report_draft_write_failure = function(why) write_failures[#write_failures + 1] = why end,
 		compute_bytes_in_slices = function(compute_bytes, on_bytes_computed)
 			local has_succeeded, computed = pcall(compute_bytes, never_pause)
 			on_bytes_computed(has_succeeded and results.success(computed) or results.failed(computed))
@@ -112,7 +116,7 @@ local function storage_in_memory(has_encoder_process)
 			encoder_process.handlers = handlers
 			return { send = function(_, bytes) encoder_process.sent_bytes = encoder_process.sent_bytes .. bytes end, close = function() end }
 		end })
-	return storage, files, encoder_process, function() return set_placeholder_reader_call_count end, write_failures
+	return storage, files, encoder_process, function() return set_placeholder_reader_call_count end, write_failures, previews
 end
 
 local function png_of(storage, path)
@@ -177,6 +181,21 @@ function T.a_draft_that_is_not_stored_yet_is_shown_and_handed_out_from_the_captu
 		encoder_process.handlers.on_ended()
 		eq(stored_count, 1)
 		eq(#write_failures, 0)
+	end
+end
+
+-- A window scales the preview in one piece, which takes a quarter of a second for 3840 by 2160 pixels.
+function T.the_preview_of_a_large_screenshot_is_smaller()
+	for _, case in ipairs({ { 1920, 1080, 1920, 1080 }, { 2561, 1441, 1281, 721 } }) do
+		local pixels = memory.UInt32s(case[1] * case[2])
+		for i = 0, case[1] * case[2] - 1 do pixels:set(i, 0xff336699) end
+		local storage, _, _, _, _, previews = storage_in_memory(false)
+		local draft
+		storage.prepare_screenshot_draft({ pixels = pixels, width = case[1], height = case[2] }, function(prepared) draft = prepared end)
+		storage.wrap_image_opener_for_screenshot_placeholders(function(_, on_image_opened) on_image_opened({}, nil) end)({ bytes = draft.draft_content }, function() end)
+		eq(previews[1].width, case[3]) eq(previews[1].height, case[4])
+		eq(previews[1].full_width, case[1]) eq(previews[1].full_height, case[2])
+		eq(previews[1].pixels:get(case[3] * case[4] - 1), 0xff336699)
 	end
 end
 
