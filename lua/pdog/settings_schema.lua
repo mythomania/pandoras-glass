@@ -475,7 +475,7 @@ local function read_views(at)
 	--: returns(Views)
 	local out = {} --: is(out, Views)
 	for _, one in ipairs(format_names.formats) do out[one.id] = optional(at, one.id, choice({ "tree", "text" }), one.label .. " files. Default: tree, or text for large files.", { unset = "by size" }) end
-	for _, one in ipairs({ { id = "markdown", label = "Markdown" }, { id = "html", label = "HTML" }, { id = "org", label = "Org" } }) do
+	for _, one in ipairs({ { id = "markdown", label = "Markdown" }, { id = "html", label = "HTML" }, { id = "org", label = "Org" }, { id = "rst", label = "reStructuredText" }, { id = "asciidoc", label = "AsciiDoc" } }) do
 		out[one.id] = optional(at, one.id, choice({ "formatted", "text" }), one.label .. " files. Default: formatted, or text for very large files.", { unset = "by size" })
 	end
 	out.board = optional(at, "board", choice({ "board", "text" }), "Excalidraw and JSON Canvas files. Default: board.", { unset = "board" })

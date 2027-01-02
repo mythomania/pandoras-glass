@@ -566,6 +566,9 @@ client?": what is open is kept on the computer and can be listed and brought bac
 - MPRIS and levels-driven page visuals for folder audio aren't built (media.md).
 - Sound connections: window titles in the list update only with the next sound server change.
 - Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
+- **Documents don't say what of them isn't shown.** The readers report it for every format, docx included, but no view shows it, which settled.md requires ("Graceful degradation"). Needs the place for a
+  window's notices from the UI design. Also: lists numbered with letters or Roman numerals show ordinary numbers in RTF, reStructuredText and AsciiDoc, and a file of several megabytes in one line blocks
+  the window for up to 0.7 s.
 - Not asked for: a place in the info panel for a window's notices and their details (which textures, which items); a help page or expandable part for the sharing window's five paragraphs; a
   progress bar and Cancel button for uploads in the page; a countdown on the one-time browser link.
 - History has no times for typing from before the last start.
