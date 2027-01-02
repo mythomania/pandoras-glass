@@ -612,7 +612,7 @@ client?": what is open is kept on the computer and can be listed and brought bac
   is untried; by key it works.
 - Trash: notes without items, `directorysizes`, searching the trash, and Windows aren't handled.
 - Conditions for loading from the web: "eventually arbitrary conditions right? host, host+path, https only, all (i personally would be fine with enabling all) etc. optionally blocklists for e.g. tracking pixels too :0", "eventually the same language as everything else". Blocklists aren't read yet; folder trust for language servers such as rust-analyzer isn't built (documents.md).
-- MPRIS and levels-driven page visuals for folder audio aren't built (media.md).
+- The desktop gets cover art over MPRIS only from inside the media file. A picture beside it, such as a folder's `cover.jpg` or `folder.jpg`, isn't looked for anywhere in pdog (media.md).
 - Lists: no search source for services, and no notice for a new row that a filter hides (lists.md).
 - **Documents don't say what of them isn't shown.** The readers report it for every format, docx included, but no view shows it, which settled.md requires ("Graceful degradation"). Needs the place for a
   window's notices from the UI design. Also: lists numbered with letters or Roman numerals show ordinary numbers in RTF, reStructuredText and AsciiDoc, and a file of several megabytes in one line blocks

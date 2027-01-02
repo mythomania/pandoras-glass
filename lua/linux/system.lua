@@ -170,7 +170,7 @@ function M.create_computer(options)
 		end
 	end
 	local home_folder_path, own_name = get_nonempty_variable("HOME") or "/", options.name
-	local own_app_folders = linux_app_folders(options.c, memory, file_functions, options.getenv, own_name)
+	local own_app_folders, lock_directory = linux_app_folders(options.c, memory, file_functions, options.getenv, own_name)
 	local get_base_folder_path, resolve_app_folder = own_app_folders.get_base_directory, own_app_folders.resolve_app_folder
 	local function find_app_folder_path(folder_name)
 		--: is(folder_name, app_folders.AppFolderKind)
@@ -603,6 +603,7 @@ function M.create_computer(options)
 		create_app_folder = create_app_folder,
 		-- While deferred, a request to terminate the program waits.
 		set_termination_deferred = termination_signals.create_termination_signals(options.c).set_termination_deferred,
+		lock_directory_exclusively = function(directory_path) return lock_directory(directory_path, true) end,
 		find_app_folder_path = find_app_folder_path,
 		app_folders = own_app_folders,
 		replace_database_file = sqlite_library and function(source_path, target_path, on_before_rename) return require("object_store.replace_database_file")(sqlite_library, files, source_path, target_path, on_before_rename) end or nil,
