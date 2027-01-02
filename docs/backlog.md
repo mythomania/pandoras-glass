@@ -282,6 +282,10 @@ The design, what exists of it and the order of work are in [changeable_ui.md](ch
 - **When this happens, do that:** notifications and sounds for anything; custom actions (the user's script for file pages: random item, next numbered file, copy path, open an address made
   from the name); automation over many files such as renaming, and "i'm not a fan of string formatting" as its general form. A small interpreted language is expected but can't be designed
   properly yet.
+- **Repeating what was done, without having recorded it.** Proposed: a history entry also says which action made the change and with which arguments. Today it has the time, the author and a description as
+  text. Undo still goes to the earlier value and doesn't need the action. Arguments refer to things and values in the history instead of copying them, and passwords are never among them. To repeat an action,
+  arguments such as the file become parameters, and the files it's used on next have to be permitted as for any other program. Edits by hand have no such function: renaming a file says only the new name. There
+  the function is worked out from the names before and after ("Many ways to make a function", below).
 - **Putting programs together by hand.** "*direct manip* is the right idea", not typing ("almost a century of ux design"); it "IS" programming, for anything that takes files. Nothing built;
   the user said "sure" to how it runs.
   - Work on files in groups; sorting a group and dragging a divider splits it ("webp if over 5mb else png"); yes/no or kind splits without a line; first fit counts; several dividers, named
