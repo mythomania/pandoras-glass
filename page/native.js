@@ -80,6 +80,39 @@ export const native = {
 			}));
 		};
 	},
+	/**
+	 * Runs `change`, which can replace the elements in `node`. What is selected in it stays selected if its text is still the same.
+	 * @param {Element} node
+	 * @param {() => void} change
+	 */
+	keep_selection(node, change) {
+		const selection = getSelection(), text = node.textContent;
+		if (!selection || !node.contains(selection.anchorNode) && !node.contains(selection.focusNode)) return change();
+		const end_of = (/** @type {Node | null} */ inside, /** @type {number} */ offset) => {
+			if (!inside || !node.contains(inside)) return { inside, offset };
+			const range = document.createRange();
+			range.setStart(node, 0);
+			range.setEnd(inside, offset);
+			return { inside: undefined, offset: range.toString().length };
+		};
+		const anchor = end_of(selection.anchorNode, selection.anchorOffset), focus = end_of(selection.focusNode, selection.focusOffset);
+		change();
+		if (node.textContent !== text) return;
+		const place_of = (/** @type {{ inside: Node | null | undefined, offset: number }} */ end) => {
+			if (end.inside !== undefined) return end;
+			const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+			let left = end.offset, inside = /** @type {Node} */ (node), length = 0;
+			while (walker.nextNode()) {
+				inside = walker.currentNode;
+				length = inside.textContent?.length ?? 0;
+				if (left <= length) return { inside, offset: left };
+				left -= length;
+			}
+			return { inside, offset: length };
+		};
+		const from = place_of(anchor), to = place_of(focus);
+		if (from.inside && to.inside) selection.setBaseAndExtent(from.inside, from.offset, to.inside, to.offset);
+	},
 	select_again: (/** @type {Text} */ node, /** @type {Field} */ field) => field.select_again(node),
 	note: (/** @type {Text} */ node, /** @type {Field} */ field) => field.note(node),
 	take_focus(/** @type {Text} */ node, /** @type {Field} */ field) {

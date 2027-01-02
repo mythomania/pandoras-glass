@@ -1,5 +1,6 @@
 -- Operations on texts that have the same result in UTF-8 and in UTF-16, for code that also runs in a page. There,
--- page/unicode/text_operations.js replaces this file. The operations take and return no positions. The only length is that in UTF-8.
+-- page/unicode/text_operations.js replaces this file. No operation returns a position, and byte counts
+-- and offsets are those in UTF-8.
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -17,6 +18,17 @@ function M.strip_prefix(text, prefix)
 	--: is(prefix, String)
 	--: returns(Optional(String))
 	return M.starts_with(text, prefix) and text:sub(#prefix + 1) or nil
+end
+
+-- Returns the text with the first occurrence of `searched`, taken literally, replaced. The text itself if there is none.
+function M.replace_first_occurrence(text, searched, replacement)
+	--: is(text, String)
+	--: is(searched, String)
+	--: is(replacement, String)
+	--: returns(String)
+	local first_byte, last_byte = text:find(searched, 1, true)
+	if not first_byte or not last_byte then return text end
+	return text:sub(1, first_byte - 1) .. replacement .. text:sub(last_byte + 1)
 end
 
 -- Converts A to Z to lowercase, and nothing else.
@@ -66,6 +78,19 @@ function M.last_code_points(text, count)
 	local _, byte_offsets = utf8.decode_lossy(text)
 	local start_offset = byte_offsets[#byte_offsets - count]
 	return start_offset and text:sub(start_offset + 1) or text
+end
+
+-- Splits the text at byte offsets in UTF-8, which must be in ascending order and between code points. Returns one part more than there are
+-- offsets.
+function M.split_at_utf8_byte_offsets(text, byte_offsets)
+	--: is(text, String)
+	--: is(byte_offsets, List(Number))
+	--: returns(List(String))
+	local parts, part_start = {}, 0
+	--: is(parts, List(String))
+	for i, byte_offset in ipairs(byte_offsets) do parts[i], part_start = text:sub(part_start + 1, byte_offset), byte_offset end
+	parts[#parts + 1] = text:sub(part_start + 1)
+	return parts
 end
 
 return M

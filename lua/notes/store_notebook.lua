@@ -8,6 +8,7 @@
 --   " ^name" at the end of a paragraph, an item or a heading: what a link calls it. #tag, ==highlighted==, %%a comment%%
 -- "tagged" links it to its tags, things of the kind "tag" as collections.store_collection has them. Any other property is a part of it (`of`), of the kind "property" with name, and text, number, flag or time.
 -- A file: kind "file" with title and content. Titles needn't be different, and all of it can be taken back in the store as well.
+local html_serializers = require("documents.html_serializer")
 local boxes = require("notes.checkbox_tasks")
 local by_id = require("notes.id_linked_notes")
 local day_names = require("notes.day_names")
@@ -27,7 +28,8 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Write = keepings.Write
---: Options = { tools = results.EventLoop, clock = day_names.Clock, name = String, store = stores.Store }
+--: Options = { html_serializer = html_serializers.HtmlSerializer, tools = results.EventLoop, clock = day_names.Clock, name = String, store = stores.Store }
+--: extends(Options, html_serializers.HtmlSerializerDependency)
 --: Texts = { parts = markdown.MarkdownSyntax, own = markdown.MarkdownSerializerExtension, take_tag = boxes.Take }
 
 -- How long until it's asked again whether a list is done, as docs/store.md says; and whether anybody has changed something.
@@ -325,7 +327,7 @@ function M.open(options)
 		local title = address:match("^title:(.+)$")
 		return title and noted.decoded(title)
 	end } --: is(scheme, by_id.Scheme)
-	return kept({ tools = tools, name = options.name, keeping = keeping, notation = by_id.notation({ tools = tools, clock = options.clock, scheme = scheme, parts = M.TEXTS.parts, own = M.TEXTS.own, take_tag = M.TEXTS.take_tag, headings = nil, has_parts = true, can_have = function() return nil end, only_one = {}, always = {}, shows_notes = true, has_days = true, to_dos = false }), unfinished = nil })
+	return kept({ tools = tools, name = options.name, keeping = keeping, notation = by_id.notation({ html_serializer = options.html_serializer, tools = tools, clock = options.clock, scheme = scheme, parts = M.TEXTS.parts, own = M.TEXTS.own, take_tag = M.TEXTS.take_tag, headings = nil, has_parts = true, can_have = function() return nil end, only_one = {}, always = {}, shows_notes = true, has_days = true, to_dos = false }), unfinished = nil })
 end
 
 return M

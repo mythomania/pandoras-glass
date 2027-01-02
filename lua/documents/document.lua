@@ -13,13 +13,21 @@ local M = {}
 -- "spoken" is direct speech, including its quotation marks.
 --: InlineStyle = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted", "spoken")
 --: FormulaNotation = OneOf("TeX", "MathML", "Office")
+-- The types whose names contain "With" have parameters for what they contain: D is the type of a link's destination, B that of the blocks,
+-- and K that of the marks. A library user can add kinds of blocks and marks with a OneOf of their own:
+--   --: function ChartBlock(D) return { discriminator = "chart", caption_blocks = List(BlockOrChart(D)) } end
+--   --: function BlockOrChart(D) return OneOf(documents.ParagraphBlockWithMarks(documents.InlineMarkWithDestination(D)), ChartBlock(D)) end
+-- Functions that only support the kinds below take a BuiltInDocumentBlock or a BuiltInInlineMark, so passing them another kind is a type
+-- error.
+--
 -- A mark describes the bytes from start_byte to end_byte of a block's text. If both are the same, it's at a position between two
 -- characters, and nothing of it is in the text.
+--: MarkedTextRange = { start_byte = Number, end_byte = Number }
 --: StyleMark = { discriminator = "style", start_byte = Number, end_byte = Number, text_style = InlineStyle }
 -- Code within a line of text.
 --: CodeMark = { discriminator = "code", start_byte = Number, end_byte = Number }
 -- destination: The URL or path as in the source.
---: LinkMark = { discriminator = "link", start_byte = Number, end_byte = Number, destination = results.Content(String), title = Optional(results.Content(String)) }
+--: function LinkMarkWithDestination(D) return { discriminator = "link", start_byte = Number, end_byte = Number, destination = D, title = Optional(results.Content(String)) } end
 -- The text of the mark is the alternative text of the image.
 -- destination: The URL or path as in the source.
 -- html_width, html_height: The size at which the document wants the image to be shown, as in the attributes of HTML: "128" for CSS pixels
@@ -28,7 +36,7 @@ local M = {}
 -- source: The formula in its notation.
 -- is_display: It's on a line of its own.
 --: FormulaMark = { discriminator = "formula", start_byte = Number, end_byte = Number, notation = FormulaNotation, source = results.Content(String), is_display = Boolean }
---: FootnoteMark = { discriminator = "footnote", start_byte = Number, end_byte = Number, blocks = List(DocumentBlock) }
+--: function FootnoteMarkWithBlocks(B) return { discriminator = "footnote", start_byte = Number, end_byte = Number, blocks = List(B) } end
 -- prefix, suffix: What the citation says before and after the source, such as "see" or "p. 3".
 --: CitedSource = { key = results.Content(String), prefix = results.Content(String), suffix = results.Content(String) }
 --: CitationMark = { discriminator = "citation", start_byte = Number, end_byte = Number, cited_sources = List(CitedSource) }
@@ -48,29 +56,59 @@ local M = {}
 -- Something that the reader doesn't support.
 -- description: Shown to the user.
 --: UnknownMark = { discriminator = "unknown", start_byte = Number, end_byte = Number, description = results.Content(String) }
---: InlineMark = OneOf(StyleMark, CodeMark, LinkMark, ImageMark, FormulaMark, FootnoteMark, CitationMark, InsertionMark, DeletionMark, CommentMark, TagMark, EmbedMark, PlaceholderMark, UnknownMark)
---: ParagraphBlock = { discriminator = "paragraph", text = results.Content(String), marks = List(InlineMark) }
+--: function BuiltInInlineMark(D, B) return OneOf(StyleMark, CodeMark, LinkMarkWithDestination(D), ImageMark, FormulaMark, FootnoteMarkWithBlocks(B), CitationMark, InsertionMark, DeletionMark, CommentMark, TagMark, EmbedMark, PlaceholderMark, UnknownMark) end
+--: extends(StyleMark, MarkedTextRange)
+--: extends(CodeMark, MarkedTextRange)
+--: extends(LinkMarkWithDestination(D), MarkedTextRange)
+--: extends(ImageMark, MarkedTextRange)
+--: extends(FormulaMark, MarkedTextRange)
+--: extends(FootnoteMarkWithBlocks(B), MarkedTextRange)
+--: extends(CitationMark, MarkedTextRange)
+--: extends(InsertionMark, MarkedTextRange)
+--: extends(DeletionMark, MarkedTextRange)
+--: extends(CommentMark, MarkedTextRange)
+--: extends(TagMark, MarkedTextRange)
+--: extends(EmbedMark, MarkedTextRange)
+--: extends(PlaceholderMark, MarkedTextRange)
+--: extends(UnknownMark, MarkedTextRange)
+--: function ParagraphBlockWithMarks(K) return { discriminator = "paragraph", text = results.Content(String), marks = List(K) } end
 -- level: 1 is the highest.
 -- name: What links within the document use as their target.
---: HeadingBlock = { discriminator = "heading", text = results.Content(String), marks = List(InlineMark), level = Number, name = Optional(String) }
+--: function HeadingBlockWithMarks(K) return { discriminator = "heading", text = results.Content(String), marks = List(K), level = Number, name = Optional(String) } end
 -- language: nil if the document doesn't say.
---: CodeBlock = { discriminator = "code", text = results.Content(String), marks = List(InlineMark), language = Optional(String) }
---: TextBlock = OneOf(ParagraphBlock, HeadingBlock, CodeBlock)
+--: function CodeBlockWithMarks(K) return { discriminator = "code", text = results.Content(String), marks = List(K), language = Optional(String) } end
 -- is_checked: nil if the item has no checkbox.
---: ListItem = { blocks = List(DocumentBlock), is_checked = Optional(Boolean) }
---: ListBlock = { discriminator = "list", items = List(ListItem), is_ordered = Boolean, first_item_number = Number }
---: QuoteBlock = { discriminator = "quote", blocks = List(DocumentBlock) }
+--: function ListItemWithBlocks(B) return { blocks = List(B), is_checked = Optional(Boolean) } end
+--: function ListBlockWithBlocks(B) return { discriminator = "list", items = List(ListItemWithBlocks(B)), is_ordered = Boolean, first_item_number = Number } end
+--: function QuoteBlockWithBlocks(B) return { discriminator = "quote", blocks = List(B) } end
 -- group_role: Shown to the user, such as "footer". A group "details" is collapsed until the user expands it, except for a group "summary"
 -- at its beginning.
---: GroupBlock = { discriminator = "group", group_role = results.Content(String), blocks = List(DocumentBlock) }
+--: function GroupBlockWithBlocks(B) return { discriminator = "group", group_role = results.Content(String), blocks = List(B) } end
 -- align: "left", "center" or "right", or nil if the document doesn't say.
---: DocumentTableCell = { blocks = List(DocumentBlock), is_header = Boolean, align = Optional(String), column_span = Number, row_span = Number }
---: TableBlock = { discriminator = "table", rows = List(List(DocumentTableCell)) }
+--: function DocumentTableCellWithBlocks(B) return { blocks = List(B), is_header = Boolean, align = Optional(String), column_span = Number, row_span = Number } end
+--: function TableBlockWithBlocks(B) return { discriminator = "table", rows = List(List(DocumentTableCellWithBlocks(B))) } end
 --: ThematicBreakBlock = { discriminator = "thematic break" }
 -- Something that the reader doesn't support.
 -- description: Shown to the user.
 --: UnknownBlock = { discriminator = "unknown", description = results.Content(String) }
---: DocumentBlock = OneOf(ParagraphBlock, HeadingBlock, CodeBlock, ListBlock, QuoteBlock, GroupBlock, TableBlock, ThematicBreakBlock, UnknownBlock)
+--: function BuiltInDocumentBlock(B, K) return OneOf(ParagraphBlockWithMarks(K), HeadingBlockWithMarks(K), CodeBlockWithMarks(K), ListBlockWithBlocks(B), QuoteBlockWithBlocks(B), GroupBlockWithBlocks(B), TableBlockWithBlocks(B), ThematicBreakBlock, UnknownBlock) end
+--: function InlineMarkWithDestination(D) return BuiltInInlineMark(D, DocumentBlockWithDestination(D)) end
+--: function DocumentBlockWithDestination(D) return BuiltInDocumentBlock(DocumentBlockWithDestination(D), InlineMarkWithDestination(D)) end
+-- What readers return and writers take: the destination of a link is as in the source.
+--: InlineMark = InlineMarkWithDestination(results.Content(String))
+--: DocumentBlock = DocumentBlockWithDestination(results.Content(String))
+--: LinkMark = LinkMarkWithDestination(results.Content(String))
+--: FootnoteMark = FootnoteMarkWithBlocks(DocumentBlock)
+--: ParagraphBlock = ParagraphBlockWithMarks(InlineMark)
+--: HeadingBlock = HeadingBlockWithMarks(InlineMark)
+--: CodeBlock = CodeBlockWithMarks(InlineMark)
+--: TextBlock = OneOf(ParagraphBlock, HeadingBlock, CodeBlock)
+--: ListItem = ListItemWithBlocks(DocumentBlock)
+--: ListBlock = ListBlockWithBlocks(DocumentBlock)
+--: QuoteBlock = QuoteBlockWithBlocks(DocumentBlock)
+--: GroupBlock = GroupBlockWithBlocks(DocumentBlock)
+--: DocumentTableCell = DocumentTableCellWithBlocks(DocumentBlock)
+--: TableBlock = TableBlockWithBlocks(DocumentBlock)
 --: Passage = { block = TextBlock, start_byte = Number, end_byte = Number }
 -- A part of the content of a document.
 --: SourceRange = { start_byte = Number, end_byte = Number }

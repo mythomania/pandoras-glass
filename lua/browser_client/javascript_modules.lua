@@ -6,8 +6,8 @@ local browsers = require("web.browser")
 local colorers = require("writing.syntax_highlighter")
 local controls = require("ui.control")
 local documents = require("ui.window_renderer")
+local markup = require("ui.markup")
 local document_way = require("pdog.viewers.document")
-local pdf = require("browser_client.pdf")
 local elements = require("ui.elements")
 local fields = require("ui.text_field")
 local files = require("files.file")
@@ -29,6 +29,7 @@ local thing = require("pdog.resource")
 local thing_windows = require("pdog.resource_window")
 local things = require("ui.page_description")
 local ways = require("pdog.viewer")
+local described = require("web.type_descriptions")
 
 --: local Own = thing_windows.ResourceWindow
 --: local Thing = thing.Resource
@@ -47,9 +48,9 @@ local ways = require("pdog.viewer")
 -- One of the two ranges can be empty. Lines are counted from 0, and `to` isn't included.
 --: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
 --: Difference = { before = List(String), after = List(String), regions = List(Region) }
--- What browser_client.presentation needs. native: for browser_client.dom_renderer. document_in: what a view has under that name, as browser_client.dom_renderer takes it. addressed: the same pictures; those of a page have an address. difference: what was changed in a text, if that is to be shown. read_only: the text of a field that can't be changed. is_text: whether that is a field for text.
+-- What browser_client.presentation needs. formatted_text_converter: creates the nodes for the formatted texts of pages. native: for browser_client.dom_renderer. document_in: what a view has under that name, as browser_client.dom_renderer takes it. addressed: the same pictures; those of a page have an address. difference: what was changed in a text, if that is to be shown. read_only: the text of a field that can't be changed. is_text: whether that is a field for text.
 -- show_line: selects that line of a textarea, counted from 1.
---: Bridge = { picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), native = showing.Native, addressed = Function({ Function({ String }, { Optional(pixel_images.PixelImage) }) }, { filling_css.GetPictureResource }), document_in = Function({ ways.View, String }, { Optional(surfaces.Surface) }),
+--: Bridge = { formatted_text_converter = markup.CreateFormattedTextNodes, picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), native = showing.Native, addressed = Function({ Function({ String }, { Optional(pixel_images.PixelImage) }) }, { filling_css.GetPictureResource }), document_in = Function({ ways.View, String }, { Optional(surfaces.Surface) }),
 --:   difference = Function({ fields.Field }, { Optional(Difference) }), read_only = Function({ things.FieldElement }, { things.TextElement }), is_read_only = Function({ Optional(browsers.EventTarget) }, { Boolean }), is_text = Function({ Optional(browsers.EventTarget) }, { Boolean }), show_line = Function({ browsers.Element, Number }, {}) }
 -- language_of(name): what `color` calls the language that the text of a document calls so. picture_at(from, address, told): the file that a picture in the thing at `from` has as its address, or nil. file_at(at, told): the file of the thing there, or nil. file_of(part): of a thing that is one
 --: FileAt = Function({ String, Function({ Optional(files.File) }, {}) }, {})
@@ -61,7 +62,13 @@ local ways = require("pdog.viewer")
 -- bytes, is_old_wanted: for browser_client.resource_requests.
 --: Color = Function({ text_colors.TextAnalysisRequest, results.ResultCallback(text_colors.Colors) }, { results.Operation })
 --: local PictureAt = Function({ String, Number, Number }, { pixel_images.PixelImage })
+-- The page's only conversion of what browser_client.canvas_document shows into what ui.window_renderer.View has as a document: put(element) once it is there.
+--: MakeElementDocumentView = Function({ Function({ browsers.Element }, {}) }, { documents.DocumentView })
+-- The file at address() in a frame with the browser's PDF viewer. pdf_document_view: the content of its `document` element. reload_pdf_file(): after the file has changed
+--: PdfFrame = { pdf_document_view = documents.DocumentView, reload_pdf_file = Function({}, {}) }
+--: is_data_type(PdfFrame)
+--: NewPdfFrame = Function({ Function({}, { String }) }, { PdfFrame })
 --: Parts = { person_of = Function({ Function({}, { seens.Theme }) }, { elements.UserPreferences }), colorer = Function({ Color }, { colorers.SyntaxHighlighter }), picture_of = Function({ String, Number, Number }, { pixel_images.PixelImage }), bytes = asking.Bytes, is_old_wanted = Function({}, { Boolean }), bridge = Bridge,
---:   put_there = Function({ Function({ browsers.Element }, {}) }, { documents.DocumentView }), canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), framed_pdf = Optional(pdf.NewFramed), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
+--:   put_there = MakeElementDocumentView, canvas_shown = Function({ Function({}, { controls.ControlProperties }), Function({ Number, Number }, {}), Function({ browsers.HTMLCanvasElement }, {}) }, { documents.DocumentView }), picture_at = PictureAt, image_of = Function({ String, Function({ Optional(pixel_images.PixelImage) }, {}) }, {}), let_go = Function({ pixel_images.PixelImage }, {}), drawing_documents = Function({ DocumentOptions }, { document_way.Drawing }), new_pdf_viewer = Function({ described.TypeDescriptions }, { ways.Viewer }), font_specimen = opening_fonts.NewSpecimen, help_with = Function({ fields.Field, Helping }, {}) }
 
 return {}

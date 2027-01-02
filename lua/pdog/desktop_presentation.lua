@@ -25,7 +25,9 @@ local desktop_palette = require("pdog.desktop_palette")
 local window_borders = require("ui.window_border")
 local elements = require("ui.elements")
 local opaque_regions = require("draw.opaque_region")
+local formatted_text_view = require("ui.formatted_text_view")
 local help_popups = require("ui.help_popup")
+--: local markdown_elements = require("ui.markdown_elements")
 local json = require("web.json")
 local kinds = require("backdrop.effect_interface")
 local keeping = require("ui.persistent_state")
@@ -62,12 +64,12 @@ local windows = require("window.window")
 -- a button, whose popup then stays open. control_rows_width_limit_px: the width that the rows of buttons were wrapped at.
 --: AdjacentControlsStateBeforeContentReplacement = { popups_released_for_replacement_content = Optional(besides.ReleasedAdjacentControlPopups), is_pointer_over_control_rows = Boolean, control_rows_width_limit_px = Optional(Number), dismissed_button_hint_text = Optional(String) }
 --: is_data_type(AdjacentControlsStateBeforeContentReplacement)
---: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
+--: Options = { formatted_text_view_constructor = formatted_text_view.CreateFormattedTextView, create_markdown_elements = markdown_elements.CreateMarkdownElements, states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.UserPreferences, bindings = bindings.BindingIndex, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}), create_window_path_popup = window_path_popups.CreateWindowPathPopup,
 --:   create_row_control_area = Function({ row_control_areas.RowControlAreaDependencies }, { user_interface_control_areas.UserInterfaceControlArea, user_interface_control_drop_targets.UserInterfaceControlDropTarget }),
 --:   create_action_button_control = Function({ action_button_controls.ActionButtonControlDependencies }, { user_interface_controls.UserInterfaceControl }),
 --:   create_height_limited_scrolling_element = Function({ elements.Element, Number, elements.ScrollingLayout, bars.ScrollBarState }, { elements.Element }),
 --: }
---: is_data_type(Options)
+--: is_data_type(Options); extends(Options, formatted_text_view.FormattedTextViewDependency); extends(Options, markdown_elements.MarkdownElementsDependency)
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
 -- compositors add them one at a time, at a cost that grows with the number already there.
@@ -333,8 +335,13 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				local text = on:get_text()
 				done(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
+		local column = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } --: is(column, List(elements.Element))
+		-- What is said about what is typed, such as where it will be saved.
+		for _, line in ipairs(now.lines) do
+			column[#column + 1] = { discriminator = "group", layout_manager = WRAPPED, control = { role = "status", name = line }, children = { { discriminator = "text", text = line, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo } } }
+		end
 		return { discriminator = "group", layout_manager = PADDED, children = { { discriminator = "drawing", width = 0, height = 0, draw = plate, draw_arguments = { colors.background_color, colors.border_color, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
-			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = { { discriminator = "text", text = now.label, style = person.get_text_style(12), color = colors.secondary_text_color, text_halo = colors.text_halo, is_single_line = true }, field } } } } } }
+			{ discriminator = "group", layout_manager = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", layout_manager = arranges.create_column_layout(4), children = column } } } } }
 	end
 	local function copy_near()
 		--: returns(elements.Element)
@@ -1121,12 +1128,15 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			if as and drops then drops.take(e.data_offer, index) else e.data_offer.finish_reading() end
 			return true
 		end
-		local helps = help_popups.new({ user_preferences = person, get_colors = function() return options.get_theme().panel end, get_pixels_per_unit = function() return win.scale end, open_popup = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
+		local helps = help_popups.new({ create_markdown_elements = o.create_markdown_elements, user_preferences = person, get_colors = function() return options.get_theme().panel end, get_pixels_per_unit = function() return win.scale end, open_popup = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
 		local size = ""
 		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
 		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
 		-- The keys of held bindings that are down in this window.
 		local holding = bindings.create_held_keys()
+		-- A text is asked for before the popup with its field is there. What is pressed until then is for that field, and not for the window's bindings.
+		-- Escape isn't held, so that a text can be given up even if the popup can't be opened.
+		local key_presses_waiting_for_text_field = {} --: is(key_presses_waiting_for_text_field, List(windows.KeyPressEvent))
 		local function key_event(e)
 			--: is(e, windows.KeyPressEvent)
 			--: returns(Boolean)
@@ -1156,6 +1166,9 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 			local near, ends = asked and shown_now:find_attached_popup("typed"), asked and asked.offer_ends
 			if ends then
 				if not bindings.is_modifier(key) then offer_ends = ends end
+			elseif asked and not near and key.key_name ~= "escape" then
+				key_presses_waiting_for_text_field[#key_presses_waiting_for_text_field + 1] = e
+				return true
 			elseif near then
 				if not near:handle_key(key) and name then options.press(name, true, event) end
 				return true
@@ -1367,6 +1380,14 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 				rests_idle = shown_now.is_hidden_until_pointer_moves
 			end
 			shown_now:show_popups()
+			if #key_presses_waiting_for_text_field > 0 then
+				local near = shown_now:find_attached_popup("typed")
+				if near then
+					local waiting = key_presses_waiting_for_text_field
+					key_presses_waiting_for_text_field = {}
+					for _, press in ipairs(waiting) do key_event(press) end
+				elseif not control("typed") then key_presses_waiting_for_text_field = {} end
+			end
 			if popups_of_this_window.window_path_popup then popups_of_this_window.window_path_popup.draw_window_path_popup_if_changed() end
 			show_tip()
 			show_hover()
@@ -1433,7 +1454,7 @@ local function open_window(o, options, over, is_added, state_before_content_repl
 		local now = placed.placement_from_json(remembered.place)
 		own.on_drop_or_paste(given, now and x and y and { monitor_connector_name = now.monitor_connector_name, x = now.x + x, y = now.y + y } or nil)
 	end } --: is(passing, ui_windows.DataTransferCallbacks)
-	local content = shown.new({ user_preferences = options.person or person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents })
+	local content = shown.new({ user_preferences = options.person or person, ui_state = options.ui_state, get_page = options.page, find_large_image = view.find_large_image, find_picture = view.pictures, get_document_view = view.documents, create_formatted_text_view = o.formatted_text_view_constructor })
 	local wanted = { title = options.title, user_preferences = person, ui_state = options.ui_state, is_undecorated = true, prefers_floating = true, compute_size = view.size, initial_size = options.initial_size, session = { desktop_session_id = type(id) == "string" and id or nil, on_session_id_received = function(new)
 			options.remember("session", new)
 		end, saved_placement = place, initial_position = options.spot, on_placement_changed = function(now) options.remember("place", placed.json_from_placement(now)) end, on_placement_restored = function(workspace) if workspace then options.restored(workspace) end end }, get_aspect_ratio = view.shape and function()
@@ -1517,6 +1538,6 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local made = { nest_in = nested_parts, preview_beside = side_preview, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false, nil) end } --: is(made, presentations.Presentation)
+	local made = { nest_in = function(nest_options) return nested_parts(o.formatted_text_view_constructor, nest_options) end, preview_beside = function(preview_options) return side_preview(o.formatted_text_view_constructor, preview_options) end, REMEMBERED = { "session", "place", "preview_grew" }, open_palette = desktop_palette({ windows = o.windows, person = o.person, bindings = o.bindings, blurs = o.blurs, log = o.log }), open = function(options) return open_window(o, options, nil, false, nil) end } --: is(made, presentations.Presentation)
 	return made
 end

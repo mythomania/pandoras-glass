@@ -18,6 +18,17 @@ export function strip_prefix(text, prefix) {
 }
 
 /**
+ * Returns the text with the first occurrence of `searched`, taken literally, replaced. The text itself if there is none.
+ * @param {string} text
+ * @param {string} searched
+ * @param {string} replacement
+ */
+export function replace_first_occurrence(text, searched, replacement) {
+	// A function, as "$" in a replacement string has a meaning of its own.
+	return text.replace(searched, () => replacement);
+}
+
+/**
  * Converts A to Z to lowercase, and nothing else.
  * @param {string} text
  */
@@ -63,6 +74,18 @@ export function last_code_points(text, count) {
 }
 
 const utf8_encoder = new TextEncoder();
+const utf8_decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+
+/**
+ * Splits the text at byte offsets in UTF-8, which must be in ascending order and between code points. Returns one part more than there are
+ * offsets.
+ * @param {string} text
+ * @param {number[]} byte_offsets
+ */
+export function split_at_utf8_byte_offsets(text, byte_offsets) {
+	const bytes = utf8_encoder.encode(text);
+	return [...byte_offsets, bytes.length].map((part_end, i) => utf8_decoder.decode(bytes.subarray(i > 0 ? byte_offsets[i - 1] : 0, part_end)));
+}
 
 /**
  * Returns the length in bytes that the text has in UTF-8.
