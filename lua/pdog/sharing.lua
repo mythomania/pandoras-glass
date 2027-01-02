@@ -6,6 +6,7 @@
 --     prepare(told): gets ready what serve needs, which can take half a minute; told(why): why it can't, or nil
 --     serve(settings, bases, devices, keep) -> web.server's Handing, or nil and why. addresses(): linux.local_ip_addresses'
 --   Sharing: settings(): as they are now. change(f) -> nil, or why it doesn't work: saves and applies the Change that f(pdog.settings_schema' Sharing) gives
+--     show_changed_layer(layer_description): the layer that a change went to, until the next one. get_description_of_changed_layer(): that one, or nil
 --     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil. is_preparing(): it's about to be on
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
 --     changes: object_store.change_tracking, "sharing"
@@ -19,6 +20,7 @@ local json = require("web.json")
 local own_settings = require("pdog.settings")
 local servers = require("web.server")
 local values = require("web.json_validation")
+--: local settings_editors = require("pdog.settings_editor")
 
 local M = {}
 
@@ -27,9 +29,9 @@ M.HERE, M.NETWORK = "localhost", "0.0.0.0"
 
 --: local Json = json.Json
 --: Settings = { is_on = Boolean, listen = List(String), port = Number, addresses = List(String), changes_without_encryption = Boolean, keeps_versions = Boolean }
---: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), handing = Function({}, { Optional(servers.HostedSite) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.ChangeLog }
+--: Sharing = { settings = Function({}, { Settings }), change = Function({ Function({ declared_settings.Sharing }, { declared.Change }) }, { Optional(String) }), show_changed_layer = Function({ String }, {}), get_description_of_changed_layer = Function({}, { Optional(String) }), handing = Function({}, { Optional(servers.HostedSite) }), problem = Function({}, { Optional(String) }), is_preparing = Function({}, { Boolean }), bases = Function({ Settings }, { List(String) }), stop = Function({}, {}), changes = changes.ChangeLog }
 --: Options = { settings = own_settings.Settings, read_devices = Function({}, { Optional(String) }), write_devices = Function({ String }, {}), prepare = Function({ Function({ Optional(String) }, {}) }, {}), serve = Function({ Settings, List(String), List(devices.Device), Function({ List(devices.Device) }, {}) }, { Optional(servers.HostedSite), Optional(String) }), addresses = Function({}, { List(String) }), log = Function({ String }, {}) }
---: is_data_type(Options)
+--: is_data_type(Options); extends(Sharing, settings_editors.ShowChangedLayerDependency)
 
 -- An error: they can't be used.
 local function read_settings(own)
@@ -185,7 +187,7 @@ function M.new(o)
 		end
 		noted:record_change("sharing")
 	end
-	local is_wrong = false
+	local is_wrong, changed_layer_description = false, nil --: is(changed_layer_description, Optional(String))
 	o.settings.follow(function(all)
 		local worked, now_or_why = pcall(function() return read_settings(all.sharing) end)
 		local was_wrong = is_wrong
@@ -213,7 +215,16 @@ function M.new(o)
 	end, is_preparing = function()
 		noted:record_read("sharing")
 		return is_preparing
-	end, change = function(f) return o.settings.change({ f(o.settings.now().sharing) }) or problem end, bases = bases }
+	end, change = function(f)
+		changed_layer_description = nil
+		return o.settings.change({ f(o.settings.now().sharing) }) or problem
+	end, show_changed_layer = function(layer_description)
+		changed_layer_description = layer_description
+		noted:record_change("sharing")
+	end, get_description_of_changed_layer = function()
+		noted:record_read("sharing")
+		return changed_layer_description
+	end, bases = bases }
 end
 
 return M

@@ -135,7 +135,6 @@ function DeviceRegistry:list_devices()
 	return devices
 end
 
--- Removes a device. Its path and key are no longer accepted.
 function DeviceRegistry:list_device_ids()
 	--: returns(List(String))
 	local device_ids = {} --: is(device_ids, List(String))
@@ -143,6 +142,7 @@ function DeviceRegistry:list_device_ids()
 	return device_ids
 end
 
+-- Removes a device. Its path and key are no longer accepted.
 function DeviceRegistry:remove_device(device_id)
 	--: is(device_id, String)
 	--: returns()

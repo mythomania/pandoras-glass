@@ -31,9 +31,10 @@ local MAX_REMEMBERED_FOLDER_COUNT = 200
 local MAX_SHOWN_SUGGESTED_ACTION_COUNT = 6
 
 -- default_suggested_action_ids_by_view_id: our own selection (pdog.default_configuration). find_action_label(id): the action's label.
-return function(settings, settings_editor, default_main_row_control_ids_by_view_id, default_suggested_action_ids_by_view_id, find_action_label)
+-- show_changed_layer(layer_description): tells the person that their change went to a preset.
+return function(settings, settings_editor, default_main_row_control_ids_by_view_id, default_suggested_action_ids_by_view_id, find_action_label, show_changed_layer)
 	--: is(settings, program_settings.Settings); is(settings_editor, settings_editors.SettingsEditor); is(default_main_row_control_ids_by_view_id, Map(String, List(String)))
-	--: is(default_suggested_action_ids_by_view_id, Map(String, List(String))); is(find_action_label, Function({ String }, { String }))
+	--: is(default_suggested_action_ids_by_view_id, Map(String, List(String))); is(find_action_label, Function({ String }, { String })); is(show_changed_layer, Function({ String }, {}))
 	--: returns(window_control_rows.CreateWindowControlRows)
 	return function(saved_action_use)
 		local view_id = saved_action_use.view_id_of_shown_type
@@ -66,7 +67,9 @@ return function(settings, settings_editor, default_main_row_control_ids_by_view_
 					local layer_table, rejection_message = settings_editor.choose_layer_table_to_change({ names }, { settings_subject = settings_subject, settings_group = "thing", usual_thing_kind = nil, is_kept_to_thing = false, is_dark_appearance = false })
 					if not layer_table then return rejection_message end
 					local step, error_message = settings_editor.change_layer_table(layer_table, { { names = names, value = new_arranged_control_ids and { discriminator = "list", items = new_items } or nil } }, settings_subject, nil)
-					return not step and error_message or nil
+					if not step then return error_message end
+					if step.changed_layer_description then show_changed_layer(step.changed_layer_description) end
+					return nil
 				end,
 			} })
 			return { control_arrangement_store = control_arrangement_store, default_arranged_control_ids = default_arranged_control_ids }

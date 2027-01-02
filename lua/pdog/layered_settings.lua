@@ -8,8 +8,9 @@ local values = require("web.json_validation")
 local M = {}
 
 --: local own_settings = require("pdog.settings")
---: LayeredSettingsDependencies = { settings_for_everything = own_settings.Settings, settings_of_device = own_settings.Settings }
---: is_data_type(LayeredSettingsDependencies); extends(LayeredSettingsDependencies, own_settings.SettingsForEverythingDependency); extends(LayeredSettingsDependencies, own_settings.SettingsOfDeviceDependency)
+-- show_changed_layer: called for a change that went to a preset.
+--: LayeredSettingsDependencies = { settings_for_everything = own_settings.Settings, settings_of_device = own_settings.Settings, show_changed_layer = Function({ String }, {}) }
+--: is_data_type(LayeredSettingsDependencies); extends(LayeredSettingsDependencies, settings_editors.ShowChangedLayerDependency); extends(LayeredSettingsDependencies, own_settings.SettingsForEverythingDependency); extends(LayeredSettingsDependencies, own_settings.SettingsOfDeviceDependency)
 
 -- Returns the settings that count, and the documents that they are from. fields, applied and is_readable are those of the settings for everything, which the settings window shows.
 function M.create_layered_settings(dependencies)
@@ -52,6 +53,31 @@ function M.create_layered_settings(dependencies)
 		end
 		return cascades.SETTINGS_FOR_EVERYTHING_ID
 	end
+	-- The changes for each of the two files, and the names of the presets that they change.
+	local function sort_changes_by_file(changes)
+		--: is(changes, List(declared.Change))
+		--: returns(List(declared.Change), List(declared.Change), List(String))
+		local changes_for_everything, changes_of_device = {}, {} --: is(changes_for_everything, List(declared.Change)); is(changes_of_device, List(declared.Change))
+		local changed_preset_names, is_listed = {}, {} --: is(changed_preset_names, List(String)); is(is_listed, Set(String))
+		for _, change in ipairs(changes) do
+			local settings_document_id = find_changed_document_id(change.names)
+			local stored_document_id, first_names = cascades.stored_document_from_id(settings_document_id)
+			local changes_of_file = stored_document_id == cascades.SETTINGS_OF_DEVICE_ID and changes_of_device or changes_for_everything
+			changes_of_file[#changes_of_file + 1] = { names = settings_editors.join_names(first_names, change.names), value = change.value }
+			local preset_name = cascades.preset_name_from_layer_kind(settings_document_id)
+			if preset_name and not is_listed[preset_name] then
+				is_listed[preset_name] = true
+				changed_preset_names[#changed_preset_names + 1] = preset_name
+			end
+		end
+		return changes_for_everything, changes_of_device, changed_preset_names
+	end
+	local function find_change_error(changes)
+		--: is(changes, List(declared.Change))
+		--: returns(Optional(String))
+		local changes_for_everything, changes_of_device = sort_changes_by_file(changes)
+		return #changes_for_everything > 0 and for_everything.find_change_error(changes_for_everything) or #changes_of_device > 0 and of_device.find_change_error(changes_of_device) or nil
+	end
 	local function refresh()
 		--: returns()
 		for_everything.again()
@@ -71,21 +97,14 @@ function M.create_layered_settings(dependencies)
 			stop_following_everything()
 			stop_following_device()
 		end
-	end, fields = for_everything.fields, is_readable = for_everything.is_readable, change = function(changes)
-		local document_ids, is_listed = {}, {} --: is(document_ids, List(String)); is(is_listed, Set(String))
-		local document_id_by_change = {} --: is(document_id_by_change, Map(declared.Change, String))
-		for _, change in ipairs(changes) do
-			local settings_document_id = find_changed_document_id(change.names)
-			document_id_by_change[change] = settings_document_id
-			if not is_listed[settings_document_id] then document_ids[#document_ids + 1] = settings_document_id end
-			is_listed[settings_document_id] = true
-		end
-		for _, settings_document_id in ipairs(document_ids) do
-			local own_changes = {} --: is(own_changes, List(declared.Change))
-			for _, change in ipairs(changes) do if document_id_by_change[change] == settings_document_id then own_changes[#own_changes + 1] = change end end
-			local error_message = change_settings_document(settings_document_id, own_changes)
-			if error_message then return error_message end
-		end
+	end, fields = for_everything.fields, is_readable = for_everything.is_readable, find_change_error = find_change_error, change = function(changes)
+		-- Both files are checked before either is changed, so that not only a part of the change is made.
+		local error_message = find_change_error(changes)
+		if error_message then return error_message end
+		local changes_for_everything, changes_of_device, changed_preset_names = sort_changes_by_file(changes)
+		if #changes_for_everything > 0 then for_everything.change(changes_for_everything) end
+		if #changes_of_device > 0 then of_device.change(changes_of_device) end
+		for _, preset_name in ipairs(changed_preset_names) do dependencies.show_changed_layer(settings_editors.describe_preset(preset_name)) end
 		return nil
 	end, again = refresh, applied = for_everything.applied, flush = function()
 		for_everything.flush()

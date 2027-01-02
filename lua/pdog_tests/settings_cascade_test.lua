@@ -25,12 +25,13 @@ local function create_settings_file(text)
 end
 
 local function create_program(text_for_everything, text_of_device)
+	local changed_layers = {}
 	local for_everything, read_text_for_everything = create_settings_file(text_for_everything)
 	local of_device, read_text_of_device = create_settings_file(text_of_device)
-	local settings, settings_document_store = layered_settings.create_layered_settings({ settings_for_everything = for_everything, settings_of_device = of_device })
+	local settings, settings_document_store = layered_settings.create_layered_settings({ settings_for_everything = for_everything, settings_of_device = of_device, show_changed_layer = function(layer_description) changed_layers[#changed_layers + 1] = layer_description end })
 	local appearance = appearances.new({ first = shipped.default_appearance, settings = settings, settings_document_store = settings_document_store })
 	local tab_settings = {}
-	return { settings = settings, appearance = appearance, editor = appearance.appearance_editor, read_text_for_everything = read_text_for_everything, read_text_of_device = read_text_of_device,
+	return { changed_layers = changed_layers, settings = settings, appearance = appearance, editor = appearance.appearance_editor, read_text_for_everything = read_text_for_everything, read_text_of_device = read_text_of_device,
 		picture = { subject_type_name = "picture", address_key = "/a.png", tab_settings_store = { read_tab_settings = function() return tab_settings end, write_tab_settings = function(new_tab_settings) tab_settings = new_tab_settings end } },
 		read_tab_settings = function() return tab_settings end }
 end
@@ -104,6 +105,46 @@ function T.what_the_device_and_the_tab_say_counts_more()
 	eq(program.read_text_for_everything():find("master_volume_percent = 40", 1, true) ~= nil, true)
 	eq(program.settings.change({ program.settings.now().sound.master_volume_percent.create_change(nil) }), nil)
 	eq(program.settings.now().sound.master_volume_percent.value, 40)
+end
+
+local function get_volume_changes(program, master_volume_percent, default_volume_percent)
+	local sound = program.settings.now().sound
+	return { sound.master_volume_percent.create_change(master_volume_percent), sound.default_volume_percent.create_change(default_volume_percent) }
+end
+
+function T.a_change_of_two_files_is_made_completely_or_not_at_all()
+	local text_for_everything, text_of_device = "[sound]\nmaster_volume_percent = 40\n", "[sound]\ndefault_volume_percent = 20\n"
+	local program = create_program(text_for_everything, text_of_device)
+	eq(program.settings.change(get_volume_changes(program, 50, 30)), nil)
+	eq(program.settings.now().sound.master_volume_percent.value, 50)
+	eq(program.settings.now().sound.default_volume_percent.value, 30)
+
+	for broken_file = 1, 2 do
+		local texts = { text_for_everything, text_of_device }
+		local files = {}
+		for i = 1, 2 do
+			files[i] = program_settings.new({ description = { names = {}, initially_expanded_paths = {}, has_all = true }, now_ms = function() return 0 end, wake = function() end, told = function() end, problem = function() end,
+				read = function() return texts[i] end, write = function() error("nothing may be written") end })
+		end
+		local settings = layered_settings.create_layered_settings({ settings_for_everything = files[1], settings_of_device = files[2], show_changed_layer = function() error("nothing was changed") end })
+		texts[broken_file] = texts[broken_file] .. "[[["
+		settings.again()
+		assert(settings.change(get_volume_changes({ settings = settings }, 50, 30)))
+		eq(settings.now().sound.master_volume_percent.value, 40)
+		eq(settings.now().sound.default_volume_percent.value, 20)
+		eq(settings.out(), nil)
+	end
+end
+
+function T.a_change_that_goes_to_a_preset_is_told()
+	local program = create_program('enabled_presets = ["Quiet"]\n[sound]\ndefault_volume_percent = 20\n[presets.Quiet.sound]\nmaster_volume_percent = 10\n')
+	eq(program.settings.change(get_volume_changes(program, nil, 30)), nil)
+	eq(table.concat(program.changed_layers, ", "), "Preset “Quiet”")
+	eq(program.settings.change({ program.settings.now().sound.default_volume_percent.create_change(40) }), nil)
+	eq(#program.changed_layers, 1)
+	-- A list of files, which isn't among the steps that can be undone.
+	program = create_program('enabled_presets = ["Sorted"]\n[presets.Sorted.appearance.by_path."/f"]\nlists.folder.sort_by = "size"\n')
+	eq(assert(program.editor.arrange_list({ subject_type_name = "folder", address_key = "/f" }, "folder", { sort = { by = "name" } })).changed_layer_description, "Preset “Sorted”, only this folder")
 end
 
 function T.an_appearance_is_changed_where_it_comes_from()

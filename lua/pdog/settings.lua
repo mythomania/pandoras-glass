@@ -9,7 +9,8 @@
 --     now() -> pdog.settings_schema' Settings: the same table until they change
 --     follow(f) -> stop: f(now()), now and after any change. It gives back what it can't use, for the person
 --     fields(): as they are in the file. is_readable(): whether the file can be read now. If not, now() has the settings from before, or none at the start
---     change(changes) -> why it isn't possible, or nil. They're made with those of now(), such as { now().desktop.accept_drops_on_desktop.to(true) }
+--     find_change_error(changes) -> why change(changes) isn't possible, or nil. Nothing is changed
+--     change(changes) -> why it isn't possible, or nil. All of them are made or none. They're made with those of now(), such as { now().desktop.accept_drops_on_desktop.to(true) }
 --     again(): the file may have changed
 --     applied: for the window that shows the file (pdog.viewer)
 --     flush(): writes pending changes
@@ -48,6 +49,10 @@ function Settings.fields()
 end
 function Settings.is_readable()
 	--: returns(Boolean)
+end
+function Settings.find_change_error(changes)
+	--: is(changes, List(declared.Change))
+	--: returns(Optional(String))
 end
 function Settings.change(changes)
 	--: is(changes, List(declared.Change))
@@ -268,16 +273,18 @@ function M.new(o)
 		tell()
 		o.wake(flush, o.now_ms() + SAVE_MS)
 	end
-	local function write(all)
-		--: is(all, List(Change))
-		--: returns(Optional(String))
-		local text = text_now()
+	local function text_after_changes(changes)
+		--: is(changes, List(declared.Change))
+		--: returns(Optional(String), Optional(String))
+		local all, text = {}, text_now() --: is(all, List(Change))
+		for _, one in ipairs(changes) do
+			local before = declared.find_value(fields, one.names)
+			-- What isn't there can't be taken out.
+			if one.value ~= nil or before ~= nil then all[#all + 1] = { names = one.names, value = one.value, added = added(before, one.value) } end
+		end
 		local _, no = data_value.read(spoken, text)
-		if no then return "Can't read " .. file_name .. ": " .. no end
-		local new, why = changed_text(text, all)
-		if not new then return why end
-		if new ~= text then hold(new) end
-		return nil
+		if no then return nil, "Can't read " .. file_name .. ": " .. no end
+		return changed_text(text, all)
 	end
 	local applied = { description = o.description, problem = o.problem, open = function(window)
 		--: is(window, way.Shown)
@@ -320,14 +327,14 @@ function M.new(o)
 		takers[#takers + 1] = take
 		tell_ignored(take(now))
 		return function() for i, one in ipairs(takers) do if one == take then table.remove(takers, i) break end end end
-	end, fields = function() return fields end, is_readable = function() return is_readable(text_now()) end, change = function(changes)
-		local all = {} --: is(all, List(Change))
-		for _, one in ipairs(changes) do
-			local before = declared.find_value(fields, one.names)
-			-- What isn't there can't be taken out.
-			if one.value ~= nil or before ~= nil then all[#all + 1] = { names = one.names, value = one.value, added = added(before, one.value) } end
-		end
-		return write(all)
+	end, fields = function() return fields end, is_readable = function() return is_readable(text_now()) end, find_change_error = function(changes)
+		local _, why = text_after_changes(changes)
+		return why
+	end, change = function(changes)
+		local new, why = text_after_changes(changes)
+		if not new then return why end
+		if new ~= text_now() then hold(new) end
+		return nil
 	end,
 		again = again, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
 			return held and object({ held = held, base = base }) or nil

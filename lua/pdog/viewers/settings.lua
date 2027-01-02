@@ -57,7 +57,7 @@ function M.create_settings_viewers(dependencies)
 			--: is(subject, settings_editors.SettingsSubject); is(changes_or_nil, Optional(settings_overview.SettingsDocumentChanges)); is(error_message, String); is(change_text, String)
 			--: returns(Boolean)
 			local step = nil --: is(step, Optional(settings_editors.SettingsChangeStep))
-			if changes_or_nil then step, error_message = settings_editor.change_documents(changes_or_nil, subject) end
+			if changes_or_nil then step, error_message = settings_editor.change_documents(changes_or_nil, subject, nil) end
 			message = error_message
 			change_log:record_change("message")
 			if not step or not changes_or_nil then return false end

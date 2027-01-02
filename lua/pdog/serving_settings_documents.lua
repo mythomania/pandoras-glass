@@ -1,4 +1,4 @@
--- Implements pdog.settings_documents_for_device on the computer, for one device. The device gets only settings that the page uses, and by_path only for what is shared with it. What it doesn't get isn't changed by it either.
+-- Implements pdog.settings_documents_for_device on the computer, for one device. The device gets only settings that the page uses, and by_path only for what is shared with it. What it doesn't get isn't changed by it either, also not indirectly, such as by turning on a preset that has other settings.
 local cascades = require("pdog.settings_cascade")
 local declared = require("data.declared")
 local declared_settings = require("pdog.settings_schema")
@@ -11,11 +11,15 @@ local M = {}
 
 --: local Fields = declared.Fields
 --: local Json = json.Json
+-- list_settings_documents_of_computer(): those that the settings of the computer are composed of.
+--: SettingsDocumentsOfComputerDependency = { list_settings_documents_of_computer = Function({}, { List(cascades.SettingsDocument) }) }
+--: is_data_type(SettingsDocumentsOfComputerDependency)
 -- settings_of_device: of this device only. can_change_settings_for_everything: otherwise the device can only change its own.
 -- address_key_from_path, path_from_address_key: for what is shared with the device. nil: it isn't shared.
 -- background_picture_name_from_path(path): what the device gets instead of the path of a background picture.
 --: DeviceSettingsAccessDependencies = {
 --:   settings_for_everything = own_settings.Settings,
+--:   list_settings_documents_of_computer = Function({}, { List(cascades.SettingsDocument) }),
 --:   settings_of_device = own_settings.Settings,
 --:   can_change_settings_for_everything = Boolean,
 --:   address_key_from_path = Function({ String }, { Optional(String) }),
@@ -23,7 +27,7 @@ local M = {}
 --:   background_picture_name_from_path = Function({ String }, { String }),
 --:   response_event_loop = results.EventLoop,
 --: }
---: is_data_type(DeviceSettingsAccessDependencies); extends(DeviceSettingsAccessDependencies, own_settings.SettingsForEverythingDependency); extends(DeviceSettingsAccessDependencies, own_settings.SettingsOfDeviceDependency)
+--: is_data_type(DeviceSettingsAccessDependencies); extends(DeviceSettingsAccessDependencies, SettingsDocumentsOfComputerDependency); extends(DeviceSettingsAccessDependencies, own_settings.SettingsForEverythingDependency); extends(DeviceSettingsAccessDependencies, own_settings.SettingsOfDeviceDependency)
 
 -- Nothing here makes the computer run a program, connect to another one or give out more files.
 local IS_USED_BY_PAGE = { appearance = true, by_path = true, by_type = true, color_notation = true, default_view = true, disabled_presets = true, enabled_presets = true, layer_order = true, presets = true, sound = true, tabs = true,
@@ -51,6 +55,28 @@ local function is_used_by_page(setting_path_names)
 	return name ~= nil and IS_USED_BY_PAGE[name] == true
 end
 
+-- Presets with settings that the page doesn't use, and those that turn such presets on or off.
+local function find_presets_to_switch_on_computer(fields)
+	--: is(fields, Fields)
+	--: returns(Set(String))
+	local presets, is_found = declared.fields_at(fields, { "presets" }), {} --: is(is_found, Set(String))
+	for preset_name in pairs(presets) do
+		for setting_name in pairs(declared.fields_at(presets, { preset_name })) do if not is_used_by_page({ "presets", preset_name, setting_name }) then is_found[preset_name] = true end end
+	end
+	local is_any_added = true
+	while is_any_added do
+		is_any_added = false
+		for preset_name in pairs(presets) do
+			for _, setting_name in ipairs({ "enabled_presets", "disabled_presets" }) do
+				for _, switched_preset_name in ipairs(cascades.read_texts(declared.find_value(presets, { preset_name, setting_name }))) do
+					if is_found[switched_preset_name] and not is_found[preset_name] then is_found[preset_name], is_any_added = true, true end
+				end
+			end
+		end
+	end
+	return is_found
+end
+
 local function with_name(names, name)
 	--: is(names, List(String)); is(name, String)
 	--: returns(List(String))
@@ -69,26 +95,78 @@ local function for_each_value(fields, names, use)
 	end
 end
 
+-- By the name of each setting that the page doesn't use: its values in the layers that count now, in their order. Where these stay the same, so does the setting.
+local function list_values_of_unused_settings(documents)
+	--: is(documents, List(cascades.SettingsDocument))
+	--: returns(Map(String, String))
+	local values_by_setting_name = {} --: is(values_by_setting_name, Map(String, String))
+	for _, settings_layer in ipairs(cascades.resolve_settings_cascade(documents, { subject_type_name = nil, address_key = nil }).settings_layers) do
+		for setting_name, value in pairs(settings_layer.document_fields) do
+			if not is_used_by_page({ setting_name }) then values_by_setting_name[setting_name] = (values_by_setting_name[setting_name] or "") .. json.serialize_surrogateescape(value) .. "\n" end
+		end
+	end
+	return values_by_setting_name
+end
+
+-- By where they are: the lists of presets to turn on or off, with only the presets that is_kept has.
+local function list_preset_switches(fields, is_kept)
+	--: is(fields, Fields); is(is_kept, Set(String))
+	--: returns(Map(String, String))
+	local switches_by_path = {} --: is(switches_by_path, Map(String, String))
+	for_each_value(fields, {}, function(names, value)
+		local setting_name, texts = names[#names], {} --: is(texts, List(String))
+		if setting_name ~= "enabled_presets" and setting_name ~= "disabled_presets" then return end
+		for _, preset_name in ipairs(cascades.read_texts(value)) do if is_kept[preset_name] then texts[#texts + 1] = preset_name end end
+		if #texts > 0 then switches_by_path[declared.path(names)] = table.concat(texts, "\n") end
+	end)
+	return switches_by_path
+end
+local function list_layer_orders_of_presets(fields)
+	--: is(fields, Fields)
+	--: returns(Map(String, String))
+	local layer_orders, presets = {}, declared.fields_at(fields, { "presets" }) --: is(layer_orders, Map(String, String))
+	for preset_name in pairs(presets) do layer_orders[preset_name] = table.concat(cascades.read_texts(declared.find_value(presets, { preset_name, "layer_order" })), "\n") end
+	return layer_orders
+end
+
+local function find_difference(texts, other_texts)
+	--: is(texts, Map(String, String)); is(other_texts, Map(String, String))
+	--: returns(Optional(String))
+	for name, text in pairs(texts) do if other_texts[name] ~= text then return name end end
+	for name in pairs(other_texts) do if texts[name] == nil then return name end end
+	return nil
+end
+
 -- Returns what the page uses, and the functions for the root of the page. describe_settings_documents(): the same as read_settings_documents gives, immediately. list_background_picture_paths(): by the names that the device gets instead.
 function M.create_device_settings_access(dependencies)
 	--: is(dependencies, DeviceSettingsAccessDependencies)
 	--: returns(settings_documents_for_device.DeviceSettingsAccess, Function({}, { settings_documents_for_device.SettingsDocumentsForDevice }), Function({}, { Map(String, String) }))
 	local for_everything, of_device, event_loop = dependencies.settings_for_everything, dependencies.settings_of_device, dependencies.response_event_loop
 
+	-- nil: the device doesn't get it.
+	local function names_for_device(names, is_own)
+		--: is(names, List(String)); is(is_own, Boolean)
+		--: returns(Optional(List(String)))
+		if not is_used_by_page(names) then return nil end
+		local translated, table_names = {}, {} --: is(translated, List(String)); is(table_names, List(String))
+		for _, name in ipairs(names) do
+			local new_name = name --: is(new_name, Optional(String))
+			-- In the device's own document, what isn't a path is the address of something that was opened in the page, such as a file in an archive.
+			if has_paths_as_keys(table_names) then new_name = dependencies.address_key_from_path(name) or is_own and name:sub(1, 1) ~= "/" and name or nil end
+			if not new_name then return nil end
+			translated[#translated + 1], table_names[#table_names + 1] = new_name, name
+		end
+		return translated
+	end
 	local function fields_for_device(fields, is_own)
 		--: is(fields, Fields); is(is_own, Boolean)
 		--: returns(Fields)
 		local changes = {} --: is(changes, List(declared.Change))
+		-- The names of all presets, as the order of the layers and other settings have them too.
+		for preset_name in pairs(declared.fields_at(fields, { "presets" })) do changes[#changes + 1] = { names = { "presets", preset_name }, value = { discriminator = "object", fields = {} } } end
 		for_each_value(fields, {}, function(names, value)
-			if not is_used_by_page(names) then return end
-			local translated, table_names = {}, {} --: is(translated, List(String)); is(table_names, List(String))
-			for _, name in ipairs(names) do
-				local new_name = name --: is(new_name, Optional(String))
-				-- In the device's own document, what isn't a path is the address of something that was opened in the page, such as a file in an archive.
-				if has_paths_as_keys(table_names) then new_name = dependencies.address_key_from_path(name) or is_own and name:sub(1, 1) ~= "/" and name or nil end
-				if not new_name then return end
-				translated[#translated + 1], table_names[#table_names + 1] = new_name, name
-			end
+			local translated = names_for_device(names, is_own)
+			if not translated then return end
 			if is_background_picture_path(names) and type(value) == "string" then value = dependencies.background_picture_name_from_path(value) end
 			changes[#changes + 1] = { names = translated, value = value }
 		end)
@@ -116,6 +194,34 @@ function M.create_device_settings_access(dependencies)
 			for_each_value(fields, {}, function(names, value) if is_background_picture_path(names) and type(value) == "string" then paths_by_name[dependencies.background_picture_name_from_path(value)] = value end end)
 		end
 		return paths_by_name
+	end
+
+	local function list_values_not_for_device(fields, is_own)
+		--: is(fields, Fields); is(is_own, Boolean)
+		--: returns(Map(String, String))
+		local values_by_path = {} --: is(values_by_path, Map(String, String))
+		for_each_value(fields, {}, function(names, value) if not names_for_device(names, is_own) then values_by_path[declared.path(names)] = json.serialize_surrogateescape(value) end end)
+		return values_by_path
+	end
+	-- Whether the changed document for everything changes something that the device can't change directly. Returns why it isn't possible, or nil.
+	local function find_indirect_change_error(stored_fields, new_fields)
+		--: is(stored_fields, Fields); is(new_fields, Fields)
+		--: returns(Optional(String))
+		-- What has no effect now could have one later, when somebody turns on a preset without knowing what the device has put into it.
+		local is_switched_on_computer = find_presets_to_switch_on_computer(stored_fields)
+		if find_difference(list_preset_switches(stored_fields, is_switched_on_computer), list_preset_switches(new_fields, is_switched_on_computer)) then
+			return "This preset has settings that can't be changed from a web page, so it can only be turned on or off on the computer."
+		end
+		local layer_orders, new_layer_orders = list_layer_orders_of_presets(stored_fields), list_layer_orders_of_presets(new_fields)
+		for preset_name, layer_order in pairs(new_layer_orders) do
+			if layer_order ~= (layer_orders[preset_name] or "") then return "The order of the layers that a preset sets can only be changed on the computer." end
+		end
+		local documents, new_documents = dependencies.list_settings_documents_of_computer(), {} --: is(new_documents, List(cascades.SettingsDocument))
+		for i, document in ipairs(documents) do
+			new_documents[i] = { settings_document_id = document.settings_document_id, document_fields = document.settings_document_id == cascades.SETTINGS_FOR_EVERYTHING_ID and new_fields or document.document_fields }
+		end
+		local setting_name = find_difference(list_values_of_unused_settings(documents), list_values_of_unused_settings(new_documents))
+		return setting_name and "This would also change “" .. setting_name .. "”, which can't be changed from a web page." or nil
 	end
 
 	local function list_mistakes(fields)
@@ -160,6 +266,8 @@ function M.create_device_settings_access(dependencies)
 				-- Otherwise a device could have any picture of this computer sent to it.
 				if not value then error_message = "A background image can only be chosen on the computer." end
 			end
+			-- Nothing is left that the device gets, but there can be something that it doesn't get.
+			if type(value) == "table" and value.discriminator == "object" and next(value.fields) == nil and next(declared.fields_at(stored_fields, translated)) ~= nil then return end
 			stored_changes[#stored_changes + 1] = { names = translated, value = value }
 		end
 		for_each_value(before, {}, function(names) if declared.find_value(after, names) == nil then add_stored_change(names, nil) end end)
@@ -167,18 +275,25 @@ function M.create_device_settings_access(dependencies)
 			local value_before = declared.find_value(before, names)
 			if value_before == nil or json.serialize_surrogateescape(value_before) ~= json.serialize_surrogateescape(value) then add_stored_change(names, value) end
 		end)
+		for preset_name in pairs(declared.fields_at(before, { "presets" })) do
+			if declared.find_value(after, { "presets", preset_name }) == nil then stored_changes[#stored_changes + 1] = { names = { "presets", preset_name }, value = nil } end
+		end
 		if error_message then return error_message end
 		local new_fields = declared.apply_changes(stored_fields, stored_changes)
 		-- Tables that nothing is left of.
 		for _, change in ipairs(stored_changes) do
 			if change.value == nil then
-				for count = #change.names - 1, 1, -1 do
+				-- A preset without settings is still a preset.
+				for count = #change.names - 1, change.names[1] == "presets" and 3 or 1, -1 do
 					local table_names = { unpack(change.names, 1, count) } --: is(table_names, List(String))
 					if declared.find_value(new_fields, table_names) == nil or next(declared.fields_at(new_fields, table_names)) ~= nil then break end
 					new_fields = declared.apply_changes(new_fields, { { names = table_names, value = nil } })
 				end
 			end
 		end
+		if find_difference(list_values_not_for_device(stored_fields, is_own), list_values_not_for_device(new_fields, is_own)) then return "This would also remove settings that this device can't see. It can only be done on the computer." end
+		local indirect_change_error = not is_own and find_indirect_change_error(stored_fields, new_fields) or nil
+		if indirect_change_error then return indirect_change_error end
 		if is_own and #json.serialize_surrogateescape({ discriminator = "object", fields = new_fields }) > MAX_DOCUMENT_BYTES then return "These are too many settings for one device." end
 		return stored.change(declared.differences(stored_fields, new_fields))
 	end

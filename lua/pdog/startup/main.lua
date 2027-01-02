@@ -441,8 +441,8 @@ return function(outside, start)
 		end, create_device_settings_folder = function()
 			local is_there, error_message = sys.files.create_private_directories(state .. "/device_settings")
 			return not is_there and "Can't create " .. state .. "/device_settings: " .. tostring(error_message) or nil
-		end, settings_description = { data_type = settings_data_type, names = {}, initially_expanded_paths = {}, has_all = true, find_default_text = function() return nil end, find_value_note = function() return nil end }, settings_file_event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, log_settings_file_error = log })
-	local settings, settings_document_store = require("pdog.layered_settings").create_layered_settings({ settings_for_everything = settings_for_everything, settings_of_device = device_settings.get_settings_of_this_device(tell) })
+		end, settings_description = { data_type = settings_data_type, names = {}, initially_expanded_paths = {}, has_all = true, find_default_text = function() return nil end, find_value_note = function() return nil end }, settings_file_event_loop = { now_ms = sys.now_ms, schedule = sys.schedule }, log_settings_file_error = log, show_settings_of_this_device_error = tell })
+	local settings, settings_document_store = require("pdog.layered_settings").create_layered_settings({ settings_for_everything = settings_for_everything, settings_of_device = device_settings.get_settings_of_this_device(), show_changed_layer = function(layer_description) if program then app().show_changed_layer(layer_description) end end })
 	-- Its path without links; it's created if necessary. Or nil and why.
 	local function settings_file()
 		settings.flush()
@@ -624,7 +624,7 @@ return function(outside, start)
 		sys.files, tools_, sys.now_unix_seconds, sys.find_app_folder_path, sys.create_disk_folders, sys.open_index, sys.get_storage_properties, sys.find_free_disk_bytes, sys.get_max_watched_folders, sys.find_power_supply, sys.set_frequent_garbage_collection)
 	indexes_early = indexes
 	local sources = require("pdog.startup.search_sources")(tools_, sys.now_unix_seconds, sys.random_bytes, zone)
-	local shares = require("pdog.startup.sharing")({ character_names = character_names, log = log, state = state, source = source, home = home, saving = saving, settings = settings, settings_for_everything = settings_for_everything, device_settings = device_settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
+	local shares = require("pdog.startup.sharing")({ character_names = character_names, log = log, state = state, source = source, home = home, saving = saving, settings = settings, settings_for_everything = settings_for_everything, list_settings_documents_of_computer = settings_document_store.list_settings_documents, device_settings = device_settings, look = look, reach = reach, types = types, disk = disk, trash = trash, models = models, ways = ways, coloring = coloring, schemas = schemas, sources = sources,
 		notebook_folders = notebooks.folders, index_of = index_of, container_formats = archive_formats,
 		-- In the usual state folder even if `state=` names another one, because browsers don't know that one.
 		browser_origin_ports = require("pdog.browser_origin_ports").create_browser_origin_ports(sys.files, place_for("state").path .. "/browser_origin_ports", log) },
@@ -830,7 +830,7 @@ return function(outside, start)
 			return app_external_question_source.create_app_external_question_source({ external_question_access = question_access, create_condition_variable = coroutine_condition_variable.create_condition_variable })
 		end,
 		create_control_rows_of_file_type = require("pdog.startup.window_control_rows")(settings, look.settings_editor, shipped.main_row_control_ids_by_view_id, shipped.default_suggested_action_ids_by_view_id,
-			function(action_id) return people[action_id] and people[action_id].label or action_id end),
+			function(action_id) return people[action_id] and people[action_id].label or action_id end, function(layer_description) app().show_changed_layer(layer_description) end),
 		shipped = {
 			anywhere = shipped.default_global_shortcuts,
 			sources = shipped.sources,

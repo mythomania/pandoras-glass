@@ -19,12 +19,13 @@ local look_layers = require("pdog.appearance_layers")
 --:   settings_description = descriptions.Description,
 --:   settings_file_event_loop = results.EventLoop,
 --:   log_settings_file_error = Function({ String }, {}),
+--:   show_settings_of_this_device_error = Function({ String }, {}),
 --: }
 --: is_data_type(DeviceSettingsFileDependencies)
--- get_settings_of_device(device_id): always the same object for a device.
+-- get_settings_of_this_device(): always the same object. get_settings_of_device(device_id): always the same object for a device.
 -- copy_settings_to_device(from_device_id, to_device_id): for a browser that got another id.
 --: DeviceSettingsFiles = {
---:   get_settings_of_this_device = Function({ Function({ String }, {}) }, { app_settings.Settings }),
+--:   get_settings_of_this_device = Function({}, { app_settings.Settings }),
 --:   get_settings_of_device = Function({ String }, { app_settings.Settings }),
 --:   copy_settings_to_device = Function({ String, String }, {}),
 --:   remove_settings_of_devices = Function({ List(String) }, {}),
@@ -48,6 +49,7 @@ return function(dependencies)
 				dependencies.replace_state_file(state_file_name, bytes, function(is_replaced, error_message) on_written(is_replaced, error_message and "Can't save " .. name_for_messages .. ": " .. error_message or "") end)
 			end })
 	end
+	local settings_of_this_device = create_settings("this_device", "the settings of this device", dependencies.show_settings_of_this_device_error)
 	local function get_settings_of_device(device_id)
 		--: is(device_id, String)
 		--: returns(app_settings.Settings)
@@ -65,7 +67,7 @@ return function(dependencies)
 		local error_message = dependencies.read_state_file(state_file_name) and dependencies.remove_state_file(state_file_name)
 		if error_message then dependencies.log_settings_file_error("Can't remove the settings of a browser: " .. error_message) end
 	end
-	return { get_settings_of_this_device = function(tell) return create_settings("this_device", "the settings of this device", tell) end, get_settings_of_device = get_settings_of_device, copy_settings_to_device = function(from_device_id, to_device_id)
+	return { get_settings_of_this_device = function() return settings_of_this_device end, get_settings_of_device = get_settings_of_device, copy_settings_to_device = function(from_device_id, to_device_id)
 		local changes = {} --: is(changes, List(declared.Change))
 		for name, value in pairs(get_settings_of_device(from_device_id).fields()) do changes[#changes + 1] = { names = { name }, value = value } end
 		local error_message = get_settings_of_device(to_device_id).change(changes)

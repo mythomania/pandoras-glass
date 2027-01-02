@@ -49,7 +49,7 @@ end
 --: SettingsDocumentChange = { settings_document_id = String, stored_setting_names = List(String), new_setting_value = Optional(Json) }
 --: SettingsDocumentChangePart = { settings_document_id = String, stored_setting_names = List(String), setting_value_before = Optional(Json), setting_value_after = Optional(Json) }
 -- A change that was made. undo_settings_change, redo_settings_change: return why it isn't possible, or nil. serialize_settings_change: gets the change's label.
--- changed_layer_description: the changed layer, if a person might not expect that it's the one that was changed.
+-- changed_layer_description: the changed layer, if a person might not expect that it's the one that was changed. A preset always has one.
 --: SettingsChangeStep = { changed_layer_description = Optional(String), undo_settings_change = Function({}, { Optional(String) }), redo_settings_change = Function({}, { Optional(String) }), serialize_settings_change = Function({ String }, { Json }) }
 -- A table with settings in a layer. table_names: where it is in the layer's document. settings_group: "document": the whole document; "thing": what by_type and by_path have; "appearance": a table of `appearance`.
 --: SettingsGroup = OneOf("document", "thing", "appearance")
@@ -66,12 +66,15 @@ end
 --:   can_change_layer = Function({ cascades.SettingsLayer, SettingsSubject }, { Boolean }),
 --:   choose_layer_table_to_change = Function({ List(List(String)), SettingsChangeOptions }, { Optional(SettingsLayerTable), String }),
 --:   change_layer_table = Function({ SettingsLayerTable, List(Change), SettingsSubject, Optional(String) }, { Optional(SettingsChangeStep), String }),
---:   change_documents = Function({ List(SettingsDocumentChange), SettingsSubject }, { Optional(SettingsChangeStep), String }),
+--:   change_documents = Function({ List(SettingsDocumentChange), SettingsSubject, Optional(String) }, { Optional(SettingsChangeStep), String }),
 --:   read_settings_document = Function({ String, SettingsSubject }, { Fields }),
 --:   list_changeable_document_ids = Function({ SettingsSubject }, { List(String) }),
 --:   step_from_saved = Function({ Json, SettingsSubject }, { Optional(SettingsChangeStep) }),
 --: }
 
+-- show_changed_layer(layer_description): tells the person which layer their change went to.
+--: ShowChangedLayerDependency = { show_changed_layer = Function({ String }, {}) }
+--: is_data_type(ShowChangedLayerDependency)
 --: SettingsEditorDependency = { settings_editor = SettingsEditor }
 --: is_data_type(SettingsEditorDependency)
 
@@ -92,16 +95,28 @@ local function begins_with_names(names, first_names)
 	return true
 end
 
+function M.describe_preset(preset_name)
+	--: is(preset_name, String)
+	--: returns(String)
+	return "Preset “" .. preset_name .. "”"
+end
 -- What a person calls the layer. type_name: of the subject.
 function M.describe_settings_layer(settings_layer, type_name)
 	--: is(settings_layer, cascades.SettingsLayer); is(type_name, Optional(String))
 	--: returns(String)
 	local preset_name = cascades.preset_name_from_layer_kind(settings_layer.settings_document_id)
 	local thing_text = settings_layer.thing_kind == "type" and "this type of file" or settings_layer.thing_kind == "path" and (type_name == "folder" and "this folder" or "this file") or nil
-	local document_text = preset_name and "Preset “" .. preset_name .. "”" or settings_layer.settings_document_id == cascades.SETTINGS_OF_TAB_ID and "This tab" or settings_layer.settings_document_id == cascades.SETTINGS_OF_DEVICE_ID and "This device" or nil
+	local document_text = preset_name and M.describe_preset(preset_name) or settings_layer.settings_document_id == cascades.SETTINGS_OF_TAB_ID and "This tab" or settings_layer.settings_document_id == cascades.SETTINGS_OF_DEVICE_ID and "This device" or nil
 	if document_text and thing_text then return document_text .. ", only " .. thing_text end
 	if thing_text then return (thing_text:gsub("^t", "T")) end
 	return document_text or "Everywhere"
+end
+
+-- nil: it isn't the layer of a preset.
+function M.describe_changed_preset(settings_layer, type_name)
+	--: is(settings_layer, cascades.SettingsLayer); is(type_name, Optional(String))
+	--: returns(Optional(String))
+	return cascades.preset_name_from_layer_kind(settings_layer.settings_document_id) and M.describe_settings_layer(settings_layer, type_name) or nil
 end
 
 -- What is undone and redone: whole tables where they weren't there before or are gone afterwards, so that no empty ones are left behind.
@@ -307,12 +322,12 @@ function M.create_settings_editor(dependencies)
 		end
 		return cascades.resolve_settings_cascade(documents, { subject_type_name = subject.subject_type_name, address_key = subject.address_key })
 	end
-	return { resolve_settings_after_changes = resolve_settings_after_changes, resolve_settings = resolve_settings, list_layer_tables = list_layer_tables, read_settings_of_thing = read_settings_of_thing, find_value_origins = find_value_origins, can_change_layer = can_change_layer, choose_layer_table_to_change = choose_layer_table_to_change, read_settings_document = read_document, change_documents = function(changes, subject) return change_documents(changes, subject, nil) end,
+	return { resolve_settings_after_changes = resolve_settings_after_changes, resolve_settings = resolve_settings, list_layer_tables = list_layer_tables, read_settings_of_thing = read_settings_of_thing, find_value_origins = find_value_origins, can_change_layer = can_change_layer, choose_layer_table_to_change = choose_layer_table_to_change, read_settings_document = read_document, change_documents = change_documents,
 		change_layer_table = function(layer_table, changes, subject, changed_layer_description)
 			local settings_document_id, first_names = cascades.stored_document_from_id(layer_table.settings_layer.settings_document_id)
 			local document_changes = {} --: is(document_changes, List(SettingsDocumentChange))
 			for i, change in ipairs(changes) do document_changes[i] = { settings_document_id = settings_document_id, stored_setting_names = join_names(join_names(first_names, layer_table.table_names), change.names), new_setting_value = change.value } end
-			return change_documents(document_changes, subject, changed_layer_description)
+			return change_documents(document_changes, subject, changed_layer_description or M.describe_changed_preset(layer_table.settings_layer, subject.subject_type_name))
 		end, list_changeable_document_ids = function(subject)
 			local document_ids = {} --: is(document_ids, List(String))
 			for _, document in ipairs(list_documents(subject)) do if can_change_stored_document(document.settings_document_id, subject) then document_ids[#document_ids + 1] = document.settings_document_id end end

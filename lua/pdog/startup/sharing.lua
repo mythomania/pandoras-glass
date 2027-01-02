@@ -37,6 +37,7 @@ local tiles_of = require("image.tiles")
 local names = require("unicode.character_names")
 local note_files = require("pdog.note_files")
 local open_text = require("pdog.open_text")
+local layered_settings = require("pdog.layered_settings")
 local own_settings = require("pdog.settings")
 local file_search = require("pdog.file_search")
 local reaching = require("pdog.resource_client")
@@ -57,6 +58,7 @@ local trashes = require("files.trash")
 local web_page = require("pdog.web_page")
 local serving_settings_documents = require("pdog.serving_settings_documents")
 local settings_documents_codec = require("pdog.settings_documents_for_device_codec")
+--: local cascades = require("pdog.settings_cascade")
 --: local device_settings_files = require("pdog.startup.device_settings")
 local written_of = require("image.encoded_image_cache")
 local zip_format = require("files.formats.zip")
@@ -70,6 +72,7 @@ local zip_format = require("files.formats.zip")
 --:   saving = savings.SaveQueue,
 --:   settings = own_settings.Settings,
 --:   settings_for_everything = own_settings.Settings,
+--:   list_settings_documents_of_computer = Function({}, { List(cascades.SettingsDocument) }),
 --:   device_settings = device_settings_files.DeviceSettingsFiles,
 --:   look = looks.Looks,
 --:   reach = reaching.ResourceClient,
@@ -86,7 +89,7 @@ local zip_format = require("files.formats.zip")
 --:   browser_origin_ports = browser_origin_ports.BrowserOriginPorts,
 --:   container_formats = List(insides.ContainerFormat),
 --: }
---: is_data_type(Options); extends(Options, own_settings.SettingsForEverythingDependency)
+--: is_data_type(Options); extends(Options, own_settings.SettingsForEverythingDependency); extends(Options, serving_settings_documents.SettingsDocumentsOfComputerDependency)
 
 -- The folder at a path below another one, looked up each time it's used. Links are followed only within that one (folders.path_lookup), so
 -- a path that a device names can't lead out of what is shared with it.
@@ -230,7 +233,7 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 			--: returns(web_page.CreateDeviceSettingsAccess)
 			return function(background_picture_name_from_path)
 				local address_translation = shared_addresses.create_shared_address_translation({ address_resource_client = reach, shared_folder_path = folder_path, address_of_shared_folder = web_page.SHARED_FOLDER_ADDRESS, only_file_name = file_name })
-				return serving_settings_documents.create_device_settings_access({ settings_for_everything = o.settings_for_everything, settings_of_device = o.device_settings.get_settings_of_device(device),
+				return serving_settings_documents.create_device_settings_access({ settings_for_everything = o.settings_for_everything, list_settings_documents_of_computer = o.list_settings_documents_of_computer, settings_of_device = o.device_settings.get_settings_of_device(device),
 					can_change_settings_for_everything = sharings.may_change_settings(now, gives, is_private), address_key_from_path = address_translation.find_address_of_path, path_from_address_key = address_translation.find_path_of_address,
 					background_picture_name_from_path = background_picture_name_from_path, response_event_loop = event_loop })
 			end
@@ -316,7 +319,10 @@ return function(o, file_system, memory_allocator, event_loop, get_current_unix_s
 		return nil, port_error
 	end
 	local devices_path = state .. "/devices.json"
-	local sharing = sharings.new({ settings = settings, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
+	local sharing = nil --: is(sharing, Optional(sharings.Sharing))
+	-- The window for sharing tells itself where its changes went, as the person looks at that one.
+	local settings_changed_by_sharing_window = layered_settings.create_layered_settings({ settings_for_everything = o.settings_for_everything, settings_of_device = o.device_settings.get_settings_of_this_device(), show_changed_layer = function(layer_description) if sharing then sharing.show_changed_layer(layer_description) end end })
+	sharing = sharings.new({ settings = settings_changed_by_sharing_window, read_devices = function() return saving.read(devices_path) end, write_devices = function(text)
 		saving.replace(devices_path, text, function(ok, trouble)
 			if not ok then log("Can't save which devices are connected: " .. (trouble or "unknown")) end
 		end)

@@ -181,7 +181,7 @@ function M.new(o)
 				all[#all + 1] = { settings_document_id = settings_document_id, stored_setting_names = own_names, new_setting_value = nil }
 			end
 		end
-		return settings_editor.change_documents(all, subject)
+		return settings_editor.change_documents(all, subject, nil)
 	end
 	local function find_documents_with_own_settings(subject)
 		--: is(subject, SettingsSubject)
@@ -244,11 +244,11 @@ function M.new(o)
 		for _, one in ipairs(arranged(read_layer(layer_table.layer_table_fields), kind, new, nil)) do
 			all[#all + 1] = { settings_document_id = stored_document_id, stored_setting_names = settings_editors.join_names(settings_editors.join_names(first_names, layer_table.table_names), one.names), new_setting_value = one.value }
 		end
-		return settings_editor.change_documents(all, subject)
+		return settings_editor.change_documents(all, subject, settings_editors.describe_changed_preset(layer_table.settings_layer, subject.subject_type_name))
 	end, remove_appearance_of_thing = function(subject)
 		local all, address_key = {}, subject.address_key or "" --: is(all, List(settings_editors.SettingsDocumentChange))
 		for i, settings_document_id in ipairs(find_documents_with_own_settings(subject)) do all[i] = { settings_document_id = settings_document_id, stored_setting_names = { "appearance", "by_path", address_key }, new_setting_value = nil } end
-		return settings_editor.change_documents(all, subject)
+		return settings_editor.change_documents(all, subject, nil)
 	end, has_appearance_of_thing = function(subject) return #find_documents_with_own_settings(subject) > 0 end, update_moved_addresses = function(after)
 		local subject = { subject_type_name = nil, address_key = nil, tab_settings_store = nil } --: is(subject, SettingsSubject)
 		local all = {} --: is(all, List(settings_editors.SettingsDocumentChange))
@@ -266,7 +266,7 @@ function M.new(o)
 			end
 		end
 		if #all == 0 then return nil end
-		local step, error_message = settings_editor.change_documents(all, subject)
+		local step, error_message = settings_editor.change_documents(all, subject, nil)
 		if step then return nil end
 		return error_message
 	end, change_from_saved = settings_editor.step_from_saved }

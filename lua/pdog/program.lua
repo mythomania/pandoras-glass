@@ -23,7 +23,7 @@
 --     journal: the state from the last run. now_unix_seconds, now_ms, wake: as in linux.system. log(message)
 --   Program_: start(): restores the windows of the last run; opens the command palette if there were none. asked(paths, token): the program was started, possibly while already running, to open these files and folders; without any, it opens the command palette. token: as for ui.window's in_name_of, or nil. is_opening(): a window is being opened, or something is still being written
 --     follow_keys(): asks the desktop for the keys from anywhere once more. offered_without_window(ids) -> those of these actions that can be done now without a window, and "find", with their labels
---     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet. rewrite_texts_typed_since_start(): as pdog.edited_texts'
+--     stays(): whether it's to go on without a window, until quit() is called. say(text): shows a message beside the front window. show_changed_layer(layer_description): says there which layer a change of settings went to. quit(): ends the program, and all windows are restored next time. is_ending(): whether that was called, or the desktop has ended. finish(): saves what isn't saved yet. rewrite_texts_typed_since_start(): as pdog.edited_texts'
 --     open_list(listed): opens the command palette with this list (finder's Listed). open(at, name): in a window. front() -> the path of what the front window shows, or nil
 --     confirm(asked): as in pdog.confirmation_dialog. small(at): the preview of a thing in the command palette, or nil until it's known
 --     act(id, args, token, asker, done): does an action that was asked for from outside (`pdog do`). args: a JSON object as text, or "". asker: pdog.external_questions' Asker, who gets its
@@ -339,6 +339,7 @@ end
 --: extends(Options, draft_keeping.DraftsSetAsideDependency); extends(Options, screenshot_draft_storages.StoredScreenshotDraftAccess); extends(Options, execute_permission.CopyExecutePermissionDependency)
 --: extends(Options, remote_file_transfers.RandomNameDependency)
 --: extends(thing_windows.ResourceWindow, deleting.From)
+--: extends(thing_windows.ResourceWindow, settings_editors.ShowChangedLayerDependency); extends(Program, settings_editors.ShowChangedLayerDependency)
 --: extends(thing_windows.ResourceWindow, trash_places.From)
 --: Program = {
 --:   remote_changed = Function({ String }, {}),
@@ -352,6 +353,7 @@ end
 --:   stays = Function({}, { Boolean }),
 --:   start = Function({}, {}),
 --:   say = Function({ String }, {}),
+--:   show_changed_layer = Function({ String }, {}),
 --:   key_binding_index = bindings.BindingIndex,
 --:   external_question_source = external_question_sources.ExternalQuestionSource,
 --:   notify = Function({ String, Function({}, {}) }, {}),
@@ -3161,6 +3163,9 @@ function M.new(folder_change_json_codecs, disk_addresses, expected_content_size_
 	end, quit = quit, is_ending = function() return is_ending end, say = function(text)
 		local own = all[#all]
 		if own then own.show_message(text) else notice(text, nil) end
+	end, show_changed_layer = function(layer_description)
+		local own = all[#all]
+		if own then own.show_changed_layer(layer_description) else notice(thing_windows.create_changed_layer_message(layer_description), function() end) end
 	end, asked = function(paths, token)
 		if #paths == 0 then
 			if find_anywhere then find_anywhere() end

@@ -170,6 +170,7 @@ end
 --:   view = Function({}, { Optional(Json) }),
 --:   close = Function({}, {}),
 --:   show_message = Function({ String }, {}),
+--:   show_changed_layer = Function({ String }, {}),
 --:   say_until = Function({ String }, { Function({}, {}) }),
 --:   on_action_finished = doing.Done,
 --:   take_over_finished_step = Function({ way.Change, Boolean, Boolean }, {}),
@@ -581,6 +582,12 @@ local function end_of(path)
 	return last == path and path or "…" .. last
 end
 
+function M.create_changed_layer_message(layer_description)
+	--: is(layer_description, String)
+	--: returns(String)
+	return "Changed in: " .. layer_description
+end
+
 -- into: shows it instead of the program's own presentation (Own.again_here).
 function M.open(expected_content_size_json_codec, file_byte_range_codec, program, first, saved, told, as, spot, inside, into, wanted)
 	--: is(expected_content_size_json_codec, json_codec_types.ExpectedContentSizeJsonCodec)
@@ -715,6 +722,29 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 			said = ""
 			noted:record_change("said")
 		end)
+	end
+	-- Beside what is said otherwise, so that neither hides the other.
+	local changed_layer_message, changed_layer_timer = "", nil --: is(changed_layer_timer, Optional(timers.Timer))
+	local function show_changed_layer(layer_description)
+		--: is(layer_description, String)
+		--: returns()
+		local previous_timer = changed_layer_timer
+		changed_layer_message = M.create_changed_layer_message(layer_description)
+		noted:record_change("said")
+		if previous_timer then kept:get_timer_queue():cancel_timer(previous_timer) end
+		changed_layer_timer = kept:get_timer_queue():schedule_after(SAID_MS, function()
+			changed_layer_message = ""
+			noted:record_change("said")
+		end)
+	end
+	local message_functions = { say_until = function(text)
+		--: is(text, String)
+		say(text)
+		return function() if said == text then say("") end end
+	end, show_changed_layer = show_changed_layer }
+	local function get_shown_message()
+		--: returns(String)
+		return said .. (said ~= "" and changed_layer_message ~= "" and " · " or "") .. changed_layer_message
 	end
 	local is_saving = false
 	local is_copied, copied_timer = false, nil --: is(copied_timer, Optional(timers.Timer))
@@ -2459,7 +2489,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 		if save_prompt_control then
 			out[#out + 1] = save_prompt_control
 		elseif now then
-			if now.is_offered and said ~= "" then out[#out + 1] = { id = "said", label = said, lines = {}, is_kept = true } end
+			if now.is_offered and get_shown_message() ~= "" then out[#out + 1] = { id = "said", label = get_shown_message(), lines = {}, is_kept = true } end
 			out[#out + 1] = { id = "typed", offer_ends = now.is_offered and end_offer or nil, label = now.label, lines = {}, is_kept = true, at = now.at, is_wide = now.is_wide, field = now.field, on_editing_finished = function(text)
 				--: is(text, Optional(String))
 				typed = nil
@@ -2467,7 +2497,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 				now.got(text)
 			end }
 		elseif dropping ~= "" then out[#out + 1] = { id = "said", label = dropping, lines = {}, is_kept = true }
-		elseif said ~= "" then out[#out + 1] = { id = "said", label = said, lines = {}, is_kept = true }
+		elseif get_shown_message() ~= "" then out[#out + 1] = { id = "said", label = get_shown_message(), lines = {}, is_kept = true }
 		elseif mine.name ~= "" then
 			local says, path = says_now(), program.display_path_from_address(mine.address)
 			local lines = {} --: is(lines, List(String))
@@ -2772,10 +2802,7 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 			if not save or #save.required_parameters > 0 then return told("save or discard the changes first", false) end
 			run("save", { mine }, { input_surface = "key", position_px = nil }, nil)
 			told(nil, false)
-		end, show_message = say, say_until = function(text)
-			say(text)
-			return function() if said == text then say("") end end
-		end, on_action_finished = did, take_over_finished_step = function(change, is_redone, has_same_undo_history)
+		end, show_message = say, show_changed_layer = message_functions.show_changed_layer, say_until = message_functions.say_until, on_action_finished = did, take_over_finished_step = function(change, is_redone, has_same_undo_history)
 			local from, to = is_redone and undone or done, is_redone and done or undone
 			-- What it was opened with still has the step where it was before.
 			if has_same_undo_history then table.remove(from) end
@@ -3247,13 +3274,15 @@ function M.open(expected_content_size_json_codec, file_byte_range_codec, program
 		local function arrange(kind, arranged)
 			--: is(kind, String); is(arranged, arranging.Arranged)
 			--: returns()
-			local _, why = program.appearance.appearance_editor.arrange_list(get_settings_subject(kind), kind, arranged)
+			local step, why = program.appearance.appearance_editor.arrange_list(get_settings_subject(kind), kind, arranged)
+			if step and step.changed_layer_description then show_changed_layer(step.changed_layer_description) end
 			if why ~= "" then say(why) end
 		end
 		local function change_model(f)
 			--: is(f, Function({ declared_settings.Model }, { declared.Change }))
 			--: returns()
-			local _, why = program.appearance.appearance_editor.change_appearance_of_thing(get_settings_subject("model"), function(layer) return { f(layer.model) } end)
+			local step, why = program.appearance.appearance_editor.change_appearance_of_thing(get_settings_subject("model"), function(layer) return { f(layer.model) } end)
+			if step and step.changed_layer_description then show_changed_layer(step.changed_layer_description) end
 			if why ~= "" then say(why) end
 		end
 		-- A click waits to see whether it becomes a double click, but only if that does something else.

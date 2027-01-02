@@ -57,7 +57,7 @@ enabled_presets = ["Presentation"]
 - **`enabled_presets`** can be in every layer, also in a preset. A preset is right above the layer that turns it on, unless `layer_order` names it. `disabled_presets` turns off what layers that count less turn on.
 - **The order and the presets are settings themselves,** so they're resolved by starting with the default order, reading them with it, and repeating that with the result until it stays the same. If a result comes up again instead, they contradict each other. The settings
   view says so, and the order reached by then is used.
-- **A change** goes to the layer that the value comes from, so that it has an effect. Without a value, it goes to the usual layer of that setting. Sorting and filtering a list is for that list only. A browser that can't change the layer changes its own instead.
+- **A change** goes to the layer that the value comes from, so that it has an effect. Without a value, it goes to the usual layer of that setting. Sorting and filtering a list is for that list only. A browser that can't change the layer changes its own instead. If the layer is a preset, the window says so ("Changed in: Preset “Presentation”").
 - **"Settings for this file or folder…"** in the menu of its window lists all values that are set for it, with the layer of each. They can be removed there or moved to another layer. It also turns presets on and off, and changes the order.
 - **Presets are only in `settings.toml`.** Turning one on for a device or a tab is stored there.
 

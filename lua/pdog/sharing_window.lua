@@ -107,6 +107,8 @@ function M.open(o, path)
 		end
 		local problem = trouble or sharing.problem()
 		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live_region_politeness = "alert" } end
+		local changed_layer_description = sharing.get_description_of_changed_layer()
+		if changed_layer_description then children[#children + 1] = { discriminator = "text", key = "changed layer", text = "Changed in: " .. changed_layer_description, live_region_politeness = "status" } end
 		local handing = sharing.handing()
 		for i, one in ipairs(handing and handing.error_messages or {}) do children[#children + 1] = { discriminator = "text", key = "trouble " .. i, text = one } end
 		children[#children + 1] = { discriminator = "group", key = "switch", style_rule = look.actions, children = {
