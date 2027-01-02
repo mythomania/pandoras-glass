@@ -6,6 +6,7 @@
 -- A zero-width space separates a character from what would make it markup. It isn't in the texts.
 -- The destination of a link is as in Org: "file:a.org::*Heading", "id:…", "*Heading", "https://…".
 local documents = require("documents.document")
+local document_parsing_session = require("documents.document_parsing_session")
 local html = require("documents.html")
 local markdown = require("documents.markdown")
 local nested_markup = require("documents.nested_markup")
@@ -587,8 +588,8 @@ local function create_org_document_syntax(org_serializer)
 		if data_loss_message then return nil, data_loss_message end
 		return text, nil
 	end
-	return { parse = function(texts)
-		local parsed_document, error_message = parse_with_org_rules(texts)
+	return { parse = function(texts, pause_if_slice_is_over)
+		local parsed_document, error_message = parse_with_org_rules(texts, pause_if_slice_is_over)
 		if parsed_document then
 			for name, value in ("\n" .. (texts[1] or "")):gmatch("\n#%+(%a+):[ \t]*([^\r\n]*)") do
 				if name:lower() == "title" and not parsed_document.title then parsed_document.title = value elseif name:lower() == "author" and value ~= "" then parsed_document.author_names[#parsed_document.author_names + 1] = value end
@@ -632,23 +633,23 @@ function M.create_org_parser(org_serializer, event_loop)
 	--: is(org_serializer, org_interfaces.OrgSerializer); is(event_loop, results.EventLoop)
 	--: returns(org_interfaces.OrgParser)
 	local document_syntax = create_org_document_syntax(org_serializer)
-	return { parse_org_text = function(org_text)
-		local parsed_document, error_message = document_syntax.parse({ org_text })
+	return { parse_org_text = function(org_text, pause_if_slice_is_over)
+		local parsed_document, error_message = document_syntax.parse({ org_text }, pause_if_slice_is_over)
 		if not parsed_document then return nil, nil, error_message end
 		return source_mapped_document.create_document(event_loop, M.FORMAT, document_syntax, { content = org_text, part_texts = { org_text }, parsed_document = parsed_document, pack_parts = source_mapped_document.pack_text(event_loop), add_format_functions = function() end, is_text = true }), parsed_document, nil
 	end }
 end
 
-function M.create_reader(org_parser, event_loop)
-	--: is(org_parser, org_interfaces.OrgParser); is(event_loop, results.EventLoop)
+function M.create_reader(org_parser, run_in_slices)
+	--: is(org_parser, org_interfaces.OrgParser); is(run_in_slices, results.RunInSlices)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument); is(callback, results.ResultCallback(results.WithDataLosses(documents.Document)))
-		local document, _, error_message = org_parser.parse_org_text(serialized_document.content)
-		local data_losses = {}
-		--: is(data_losses, List(results.DataLoss))
-		if not document then return results.deliver_later(event_loop, callback, results.failed(error_message or "")) end
-		return results.deliver_later(event_loop, callback, results.success_with_data_losses(document, data_losses))
+		return document_parsing_session.read_document_in_slices(run_in_slices, serialized_document.content, false, function(session, content)
+			local document, _, error_message = org_parser.parse_org_text(content, session.pause_if_slice_is_over)
+			if not document then return nil, error_message or "" end
+			return document, nil
+		end, callback)
 	end }
 end
 

@@ -6,6 +6,7 @@
 local zip_archive = require("documents.archive")
 local timestamps = require("documents.timestamps")
 local documents = require("documents.document")
+local document_parsing_session = require("documents.document_parsing_session")
 local json = require("web.json")
 local results = require("results")
 local source_mapped_document = require("documents.source_mapped_document")
@@ -87,14 +88,14 @@ local function update_inline_styles(properties, inline_styles)
 	if fonts and FIXED_WIDTH_FONTS[source_mapped_xml.find_attribute_by_local_name(fonts, "ascii") or ""] then inline_styles.code = true end
 end
 
-local function parse_parts(part_texts)
-	--: is(part_texts, List(String))
+local function parse_parts(part_texts, pause_if_slice_is_over)
+	--: is(part_texts, List(String)); is(pause_if_slice_is_over, Optional(Function({}, {})))
 	--: returns(Optional(ParsedDocument), Optional(String))
 	local parsed_document = source_mapped_document.create_parsed_document()
 	local root_elements = {}
 	--: is(root_elements, List(Element))
 	for part_index, text in ipairs(part_texts) do
-		local document_node, error_message = source_mapped_xml.parse(text, "XML")
+		local document_node, error_message = source_mapped_xml.parse(text, "XML", pause_if_slice_is_over)
 		if not document_node then return nil, error_message end
 		root_elements[part_index] = list_child_elements(document_node, nil)[1] or document_node
 	end
@@ -331,6 +332,7 @@ local function parse_parts(part_texts)
 			--: returns()
 			local add_child_content = add_inline_content
 			for _, child_element in ipairs(list_child_elements(parent_element, nil)) do
+				if pause_if_slice_is_over then pause_if_slice_is_over() end
 				local start_byte = text_builder.get_byte_length()
 				local function add_element_mark(inline_mark)
 					--: is(inline_mark, Mark)
@@ -434,6 +436,7 @@ local function parse_parts(part_texts)
 			--: is(parent_element, Element)
 			--: returns()
 			for _, child_element in ipairs(list_child_elements(parent_element, nil)) do
+				if pause_if_slice_is_over then pause_if_slice_is_over() end
 				local block_place = { part_index = part_index, source_start_byte = child_element.start_byte, source_end_byte = child_element.end_byte, line_prefix = "" }
 				--: is(block_place, source_mapped_document.BlockPlace)
 				if child_element.name == "p" then
@@ -910,8 +913,8 @@ local function create_syntax()
 	return syntax
 end
 
-function M.create_reader(dependencies)
-	--: is(dependencies, zip_format.ZipFormatDependencies)
+function M.create_reader(dependencies, run_in_slices)
+	--: is(dependencies, zip_format.ZipFormatDependencies); is(run_in_slices, results.RunInSlices)
 	--: returns(documents.DocumentReader)
 	return { supported_formats = { M.FORMAT }, read_document = function(serialized_document, callback)
 		--: is(serialized_document, documents.SerializedDocument)
@@ -927,15 +930,7 @@ function M.create_reader(dependencies)
 				--: returns()
 				local folder = document_path:match("^(.*/)") or ""
 				local function finish()
-					local syntax, data_losses = create_syntax(), {}
-					--: is(data_losses, List(results.DataLoss))
-					local is_successful, outcome = pcall(function()
-						local parsed_document, error_message = syntax.parse(part_texts)
-						return { parsed_document = parsed_document, error_message = error_message }
-					end)
-					if not is_successful then return callback(results.failed("it isn't a readable Word document: " .. outcome)) end
-					local initial_parsed_document = outcome.parsed_document
-					if not initial_parsed_document then return callback(results.failed("it isn't a readable Word document: " .. (outcome.error_message or ""))) end
+					local syntax = create_syntax()
 					local function create_part_packer(packed_archive)
 						--: is(packed_archive, zip_archive.ZipArchive)
 						--: returns(source_mapped_document.PackParts)
@@ -951,13 +946,20 @@ function M.create_reader(dependencies)
 						end
 					end
 					local pack_parts = create_part_packer(archive)
-					callback(results.success_with_data_losses(source_mapped_document.create_document(dependencies, M.FORMAT, syntax, { content = serialized_document.content, part_texts = part_texts, parsed_document = initial_parsed_document, pack_parts = pack_parts, is_text = false, add_format_functions = function(document, parsed_document)
-						document.link_targets = source_mapped_document.find_link_targets(parsed_document, source_mapped_document.resolve_fragment)
-						document.read_embedded_image = function(image_mark, read_callback)
-							local image_path = image_mark.destination:gsub("^/", "")
-							return archive.read(archive.file_by_path[folder .. image_path] and folder .. image_path or image_path, read_callback)
-						end
-					end }), data_losses))
+					operation_sequence.set_current_operation(document_parsing_session.read_document_in_slices(run_in_slices, serialized_document.content, false, function(session, content)
+						local initial_parsed_document, error_message = syntax.parse(part_texts, session.pause_if_slice_is_over)
+						if not initial_parsed_document then return nil, error_message or "" end
+						return source_mapped_document.create_document(dependencies, M.FORMAT, syntax, { content = content, part_texts = part_texts, parsed_document = initial_parsed_document, pack_parts = pack_parts, is_text = false, add_format_functions = function(document, parsed_document)
+							document.link_targets = source_mapped_document.find_link_targets(parsed_document, source_mapped_document.resolve_fragment)
+							document.read_embedded_image = function(image_mark, read_callback)
+								local image_path = image_mark.destination:gsub("^/", "")
+								return archive.read(archive.file_by_path[folder .. image_path] and folder .. image_path or image_path, read_callback)
+							end
+						end }), nil
+					end, function(result)
+						if result.discriminator == "failed" then return callback(results.failed("it isn't a readable Word document: " .. result.error_message)) end
+						callback(result)
+					end))
 				end
 				local function read_next(part_index)
 					--: is(part_index, Number)

@@ -9,6 +9,7 @@ local html_serializer = require("pdog.startup.html_serializer")
 local neighbors = require("pdog_tests.neighbors")
 local sliced_computations = require("pdog.startup.sliced_computations")
 local support = ...
+local samples = require("pdog_tests.document_samples")(support)
 local eq = support.eq
 
 local tests = {}
@@ -318,6 +319,49 @@ test("divides_long_blocks", function(world)
 	eq(row_count, 5000, "rows")
 end)
 
+test("reads_long_documents_of_all_formats_in_slices", function(world)
+	local function repeat_paragraph(paragraph) return (paragraph .. "\n"):rep(6000) end
+	local function create_archive(files) return samples.archived(world, files) end
+	local html_body = "<body>" .. repeat_paragraph("<p>one <b>word</b></p>") .. "</body>"
+	local content_by_format = {
+		markdown = repeat_paragraph("one **word**\n"), org = repeat_paragraph("one *word*\n"), html = "<!DOCTYPE html><html>" .. html_body .. "</html>",
+		rst = repeat_paragraph("one **word**\n"), asciidoc = repeat_paragraph("one *word*\n"), rtf = "{\\rtf1 " .. repeat_paragraph("one {\\b word}\\par") .. "}",
+		docx = create_archive({
+			["_rels/.rels"] = '<Relationships><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+			["word/document.xml"] = '<w:document xmlns:w="w"><w:body>' .. repeat_paragraph("<w:p><w:r><w:t>one word</w:t></w:r></w:p>") .. "</w:body></w:document>",
+		}),
+		odt = create_archive({
+			["content.xml"] = "<office:document-content><office:body><office:text>" .. repeat_paragraph("<text:p>one word</text:p>") .. "</office:text></office:body></office:document-content>",
+		}),
+		epub = create_archive({
+			["META-INF/container.xml"] = '<container><rootfiles><rootfile full-path="book.opf"/></rootfiles></container>',
+			["book.opf"] = '<package><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>',
+			["a.xhtml"] = "<html>" .. html_body .. "</html>",
+		}),
+	}
+	for format_id, content in pairs(content_by_format) do
+		-- Each look at the clock takes a millisecond, so the number of slices doesn't depend on the computer.
+		local tools_with_advancing_clock, clock_ms, slice_count = samples.archive_tools(world), 0, 0
+		tools_with_advancing_clock.now_ms = function()
+			clock_ms = clock_ms + 1
+			return clock_ms
+		end
+		tools_with_advancing_clock.schedule = function(callback)
+			slice_count = slice_count + 1
+			return world.tools.schedule(callback, world.tools.now_ms())
+		end
+		local entry = document_readers.create_document_readers(html_serializer.create_html_serializer(), tools_with_advancing_clock)[format_id]
+		local result, is_stopped = nil, false
+		entry.reader_for_document_format.read_document({ content = content, format = entry.document_format }, function(reading_result) result = reading_result end)
+		world.run(function() return result ~= nil end)
+		eq(result.discriminator, "done", format_id)
+		eq(#result.value.value.blocks, 6000, format_id)
+		assert(slice_count > 50, format_id .. " was read in " .. slice_count .. " slices")
+		entry.reader_for_document_format.read_document({ content = content, format = entry.document_format }, function(reading_result) is_stopped = reading_result.discriminator == "stopped" end).cancel()
+		world.run(function() return is_stopped end)
+	end
+end)
+
 test("prepares_a_long_document_in_slices", function(world)
 	local all_fonts = support.fonts("C")
 	local own_fonts = fonts.create(all_fonts, { system_fonts = nil, generic_families = {}, last_resort_face = assert(all_fonts.load_face(support.BUNDLED)) })
@@ -353,8 +397,11 @@ test("prepares_a_long_document_in_slices", function(world)
 	local old_width = get_second_leaf_width()
 	viewed_document:set_viewport({ width = 300, height = 300, screen_width = 1920, screen_height = 1080, device_pixel_ratio = 1 })
 	eq(get_second_leaf_width(), old_width, "the previous layout stays until the new one is done")
+	local function get_second_leaf_version() return viewed_document:get_leaf_version(viewed_document:list_leaf_keys()[2])[1] end
+	local old_version = get_second_leaf_version()
 	world.run(function() return get_second_leaf_width() ~= old_width end)
 	eq(old_width - get_second_leaf_width(), 200, "the new width")
+	assert(get_second_leaf_version() ~= old_version, "the leaf is drawn again, although its height is the same")
 	assert(slice_count > 100, "it ran in " .. slice_count .. " slices")
 	show(last_source, function() error("a canceled source was shown") end)
 	viewed_document:cancel_source_preparation()

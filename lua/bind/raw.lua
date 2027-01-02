@@ -512,6 +512,13 @@ return function(outside)
 		end
 		return nil, nil, nil
 	end
+	-- The same for Bytes, which are only read, and whether they are in the same memory as `other_memory`, which has to be a memory.
+	function raw.find_bytes_memory_address(value, other_memory)
+		if type(value) == "table" and value.layout == raw.plain.Bytes then
+			return value.p, value.length, value.store == other_memory.store
+		end
+		return nil, nil, nil
+	end
 
 	-- The methods of all layouts.
 	local function add_common(class, layout)

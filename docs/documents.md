@@ -133,6 +133,7 @@ JoyPixels' as emojibase-data has them, which are close to Discord's (`writing/fr
   longer than about 0.1 s to lay out is divided into several (`documents.long_block_division`), as a view lays out a block in one go.
 - **Long documents are read, prepared and laid out in slices of 4 ms.** A window keeps the previous document or layout until the next one is done.
   An 8 MB RTF file with 60,000 paragraphs takes about 4 s and 0.9 GB to open, and blocks the window for at most 60 ms at a time.
+  Not solved: a single very long block in the formats whose long blocks aren't divided. A Markdown table with 5,000 rows blocks the window for about 2 s.
 
 ## Comparing versions and proposing edits
 

@@ -6,6 +6,7 @@ comment at its top. This file has what that leaves out.
 ## Running it
 
     bin/pdog [PATH]...            the app, or a request to the instance that runs already
+    bin/pdog serve=FOLDER ...     a folder as a static website ([web.md](web.md), "Serving a folder")
     bin/pdog state=DIR            with its state in DIR instead of $XDG_STATE_HOME/pdog
     bin/pdog start=MODULE ...     another program in lua/, such as the checker
 

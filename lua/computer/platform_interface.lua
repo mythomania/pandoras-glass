@@ -25,7 +25,7 @@ local global_shortcuts = require("keys.global_shortcuts")
 local languages = require("writing.languages")
 local previews = require("image.preview_cache")
 local memories = require("bind.memory")
-local vector_operation_interface = require("vector_operations.vector_operation_interface")
+local pixel_row_blenders = require("draw.pixel_row_blender")
 local model_reader = require("model_3d.model_reader")
 local file_system = require("files.file_system")
 local app_folders = require("files.app_folders")
@@ -90,9 +90,6 @@ function FileAssociation.set_registered(is_registered)
 	--: is(is_registered, Boolean)
 	--: returns(Boolean, Optional(String))
 end
--- What has a compiler of vector operations to hand on: the computer, and what it is made from.
-local VectorOperationCompilerHolder = {} --: is_interface(VectorOperationCompilerHolder)
-VectorOperationCompilerHolder.vector_operation_compiler = {} --: is_interface_field(VectorOperationCompilerHolder.vector_operation_compiler, vector_operation_interface.VectorOperationCompiler)
 
 -- A field is only optional if one of the systems doesn't support it: it's nil then, never a function that does nothing. Each implementation
 -- has to name the fields that it sets to nil, which is_whole checks.
@@ -206,6 +203,7 @@ VectorOperationCompilerHolder.vector_operation_compiler = {} --: is_interface_fi
 --   calls.
 -- network: All access to other computers. Without the library "tls", no secure connections are possible.
 -- list_local_ip_addresses(): Returns the addresses at which other computers can reach this one.
+-- listen_for_incoming_connections(port, on_connection, address): As linux.listeners describes `listen`. windows.network only listens on "localhost".
 -- web_server: Serves pages to other devices. It only listens once something is served.
 --
 -- Other programs:
@@ -233,7 +231,7 @@ function Computer.random_bytes(byte_count)
 	--: returns(String)
 end
 Computer.memory = {} --: is_interface_field(Computer.memory, memories.Memory)
-Computer.vector_operation_compiler = VectorOperationCompilerHolder.vector_operation_compiler
+Computer.pixel_row_blender = {} --: is_interface_field(Computer.pixel_row_blender, pixel_row_blenders.PixelRowBlender)
 function Computer.schedule(scheduled_callback, callback_time_ms)
 	--: is(scheduled_callback, Function({}, {}))
 	--: is(callback_time_ms, Optional(Number))
@@ -416,6 +414,10 @@ Computer.network = {} --: is_interface_field(Computer.network, networks.Network)
 function Computer.list_local_ip_addresses()
 	--: returns(List(String))
 end
+function Computer.listen_for_incoming_connections(port, on_connection, address)
+	--: is(port, Number); is(on_connection, Function({ server.Connection }, {})); is(address, Optional(String))
+	--: returns(Optional(server.Listener), Optional(String))
+end
 Computer.web_server = {} --: is_interface_field(Computer.web_server, server.WebServer)
 Computer.open_url_with_default_app = {} --: is_interface_field(Computer.open_url_with_default_app, Optional(Function({ String, Function({ Optional(String) }, {}) }, {})))
 Computer.create_application_list = {} --: is_interface_field(Computer.create_application_list, Optional(Function({ Function({ String }, { folders.Folder }) }, { applications.Applications })))
@@ -429,6 +431,6 @@ Computer.create_process_listing = {} --: is_interface_field(Computer.create_proc
 function Computer.find_power_supply()
 	--: returns(Optional(power_supply.PowerSupply))
 end
---: extends(Computer, VectorOperationCompilerHolder)
+--: extends(Computer, pixel_row_blenders.PixelRowBlenderHolder)
 
-return { GpuSelector = GpuSelector, FileAssociation = FileAssociation, Computer = Computer, VectorOperationCompilerHolder = VectorOperationCompilerHolder }
+return { GpuSelector = GpuSelector, FileAssociation = FileAssociation, Computer = Computer }
