@@ -84,7 +84,7 @@ local FIELDS = {
 	ordered = { { "level", "value" }, { "base", "type" }, { "closed", "value" }, { "file", "file" }, { "found_in", "of" } },
 	handled = { { "key", "value" }, { "is_impossible", "value" } },
 	constructor = { { "name", "value" }, { "file", "file" }, { "is_table", "value" }, { "is_record", "value" },
-		{ "is_wrong", "value" }, { "params", "types" }, { "body", "type" }, { "parents", "types" }, { "is_data", "value" } },
+		{ "is_wrong", "value" }, { "params", "types" }, { "body", "type" }, { "parents", "types" }, { "is_interface", "value" }, { "is_data", "value" } },
 }
 -- What a variable that isn't of a finished file is only asked for while its own file is checked.
 local ONLY_CLOSED = { file = true, of = true, found_in = true, origin = true, is_settled = true }

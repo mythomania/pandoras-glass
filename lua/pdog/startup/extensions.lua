@@ -1,14 +1,17 @@
 -- The programs on this computer that have extensions (docs/extensions.md), and what is done with those. This is the place that knows which programs there are; another kind of program is another
 -- module beside extensions.vscode_relatives, and a line in `found`.
 --
---   extensions(options) -> { extensions_here, extension_actions, change_kept }
---     options: on_computer: a Computer. open_archive: pdog.resource_opener's. folder_on_disk(path): a folder.Folder. new_archives: files.archive_writer's. person_home: the home folder. shows_at(at, name). address_on_disk(path)
+--   extensions.start(options, file_system, event_loop, find_app_folder_path, get_environment_variable, installed_programs, create_command_runner) -> { extensions_here, extension_actions, change_kept }
+--     options: open_archive: pdog.resource_opener's. folder_on_disk(path): a folder.Folder. new_archives: files.archive_writer's. person_home: the home folder. shows_at(at, name). address_on_disk(path)
 --       asks_person(asked): pdog.confirmation_dialog's window. tells_person(text)
 --     extensions_here: for pdog.viewers.extension. AT: the address of the list
 --     extension_actions(things, done) -> "uninstall_extension" and "update_extension" for rows of the list. done: as pdog.undoable_actions's
 --     change_kept(data) -> a change of an extension that a window kept, or nil
 --
 -- A program is found by its command in the search path (PATH). Several names that lead to the same file are one program, under the first name of extensions.vscode_relatives' KNOWN.
+local file_systems = require("files.file_system")
+local app_folders = require("files.app_folders")
+local process_runner = require("commands.process_runner")
 local abilities = require("computer.platform_interface")
 local changing = require("pdog.changing_extensions")
 local confirms = require("pdog.confirmation_dialog")
@@ -33,7 +36,6 @@ local M = {}
 
 --: local Thing = thing.Resource
 --: StartingExtensions = {
---:   on_computer = abilities.Computer,
 --:   open_archive = Function({ openers.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }),
 --:   folder_on_disk = Function({ String }, { folders.Folder }),
 --:   new_archives = packings.ArchivePacker,
@@ -63,11 +65,11 @@ local function folder_and_name(path)
 	return path:match("^(.*)/([^/]+)/*$")
 end
 
-function M.start(o)
+function M.start(o, file_system, event_loop, find_app_folder_path, get_environment_variable, installed_programs, create_command_runner)
 	--: is(o, StartingExtensions)
+	--: is(file_system, file_systems.FileSystem); is(event_loop, results.EventLoop); is(find_app_folder_path, Function({ app_folders.AppFolderKind }, { Optional(String), Optional(String) })); is(get_environment_variable, Function({ String }, { Optional(String) })); is(installed_programs, Optional(installs.InstalledPrograms)); is(create_command_runner, Optional(Function({ Optional(String) }, { process_runner.ProgramOpener })))
 	--: returns(StartedExtensions)
-	local sys = o.on_computer
-	local tools = { now_ms = sys.now_ms, schedule = sys.schedule } --: is(tools, results.EventLoop)
+	local tools = event_loop
 
 	-- A new file at this path with what fill(writing.write, told) writes. Nothing is there unless all of it is.
 	local function write_new(path, fill, told)
@@ -95,7 +97,7 @@ function M.start(o)
 	local function pack_folder(folder, path, told)
 		--: is(folder, String); is(path, String); is(told, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
-		local real = sys.files.realpath(folder) or folder
+		local real = file_system.realpath(folder) or folder
 		local parent, name = folder_and_name(real)
 		local writer = o.new_archives.create_archive_writer("zip")
 		if not parent or not name or not writer then return results.deliver_later(tools, told, results.failed("no archive can be written")) end
@@ -121,28 +123,28 @@ function M.start(o)
 	local function found()
 		--: returns(List(extensible.ExtensibleProgram))
 		local all, taken = {}, {} --: is(all, List(extensible.ExtensibleProgram)); is(taken, Set(String))
-		local installed, commands_in = sys.installed_programs, sys.create_command_runner
+		local installed, commands_in = installed_programs, create_command_runner
 		if not installed or not commands_in then return all end
 		local environment = {} --: is(environment, List(String))
 		for _, name in ipairs(HANDED) do
-			local value = sys.getenv(name)
+			local value = get_environment_variable(name)
 			if value then environment[#environment + 1] = name .. "=" .. value end
 		end
 		local commands = commands_in(nil)
 		for _, one in ipairs(relatives.KNOWN) do
 			local path = installs.find_program_path(installed, one.command_name)
-			local real = path and (sys.files.realpath(path) or path)
+			local real = path and (file_system.realpath(path) or path)
 			local program = path and real and not taken[real] and commands.open(path) or nil
 			if real and program then
 				taken[real] = true
-				all[#all + 1] = relatives.new({ relative = one, own_command = program, command_working_directory = commands.create_path_capability(o.person_home, "read"), handed_environment = environment, command_event_loop = tools, disk_files = sys.files, pack_folder = pack_folder })
+				all[#all + 1] = relatives.new({ relative = one, own_command = program, command_working_directory = commands.create_path_capability(o.person_home, "read"), handed_environment = environment, command_event_loop = tools, disk_files = file_system, pack_folder = pack_folder })
 			end
 		end
 		return all
 	end
 	local programs = found()
 	local known = listed(tools, programs)
-	local changes = changing.new({ listed_extensions = known, extensible_programs = programs, packages_folder = (sys.find_app_folder_path("state") or o.person_home) .. "/extension_packages", package_files = sys.files,
+	local changes = changing.new({ listed_extensions = known, extensible_programs = programs, packages_folder = (find_app_folder_path("state") or o.person_home) .. "/extension_packages", package_files = file_system,
 		copy_package = function(file, path, told)
 			return write_new(path, function(write, filled)
 				return files.read_in_chunks(file, files.COPY_CHUNK_BYTES, write, function(read)
