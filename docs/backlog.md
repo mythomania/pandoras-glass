@@ -29,6 +29,8 @@ All folders. Most folders of `lua/` are done; `lua/pdog`, `lua/annotated_lua` an
 - Names in files without types aren't compared yet in the tests that `unchecked_names` in `lua/pdog/conventions.lua` lists as not gone through, nor in the checker's own files.
 - The methods of a resource are found by their names as text (`remote_methods` in `lua/web/resource_server.lua`), so an old name isn't noticed.
 - The checker reports no wrong arguments for a generic function that is a field of a record: `{ wrap = Function({ T }, { T }) }`.
+- A generic function declared with `local function` can't be used from another file if the module returns it, by itself or in a table that is written out: it is refused as needing
+  a type. Declared as `function M.name` it can.
 - **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". `library_test.lua` compares `lua_library.lua` with LuaJIT on random arguments only.
   Add arguments chosen from the manual and LuaJIT's source; expected results come from running LuaJIT.
 
@@ -109,9 +111,9 @@ A part of the app for any project and language ("pdog is meant to be everything"
 - **Change** it where shown; only what the change breaks is shown, apart from what was broken before.
 - **Remove:** what still needs it, and what nothing needs afterwards.
 - One general, composable query for rare questions (what something reaches, who implements an interface, who reads or writes a field, duplicates). Answers say where they may be incomplete.
-- **Change every place at once,** "ideally eventually this would be THE control surface for semantic refactors". Built for Lua (`change.lua`, [changing_code.md](changing_code.md)). Missing:
-  renaming locals, file moves and `Mutable` on the same base; moving code to another file; previewing and listing what can't be decided, then checking and saving all or nothing; keeping the
-  request so it can be undone, varied and compared. Nothing about a single change is built in ("hard coding is forbidden").
+- **Change every place at once,** "ideally eventually this would be THE control surface for semantic refactors". Built for Lua (`change.lua`, [changing_code.md](changing_code.md)), with
+  renaming locals and moving files and declarations. Missing: `Mutable` on the same base; moving declarations out of a function; several kinds of change in one request; keeping the request so
+  it can be undone, varied and compared. Nothing about a single change is built in ("hard coding is forbidden").
 - **Functions over code** for viewing and editing: "arbitrary functions that we can do to code". Views such as graphs don't know it's code.
 - **Vocabulary:** a word is defined before a name uses it ("dont names have to be defined first"), one entry with meaning and aliases, used by search, the name check and the docs page. An
   undefined word or an alias (`delete_file` when "delete" is an alias of "remove") is an error, per piece as it's rebuilt, with no exception list. Names from C, protocols and formats are
@@ -143,7 +145,7 @@ A part of the app for any project and language ("pdog is meant to be everything"
 Decided in settled.md, "Safety and privacy". Notifications are the first part built this way (`lua/pdog/startup/notifications.lua`).
 
 1. **`require` only finds interfaces and helper modules;** only the composition root gets the loading function (not built). The checker reports violations
-   (`data/conventions/loaded_implementations.txt`), but not for interfaces in `undeclared_interfaces.txt` (interfaces as code can't have type parameters or methods with `self`).
+   (`data/conventions/loaded_implementations.txt`), but not for interfaces in `undeclared_interfaces.txt` (interfaces as code can't have methods with `self`).
    `serving_editor.lua` and `workers_apart.lua` must be handed the socket event loop; `pdog/start.lua` adds it for every `start=` program; helper start files load implementations too.
 2. **No exchange through a shared module:** needs `Mutable` checked, and a rule that helper modules have no state that changes after loading (up to 155 files break it).
 3. The checker reports a function behind a revocable proxy whose results don't allow `nil` and the revoked-access failure.
@@ -194,7 +196,7 @@ Decided in settled.md, "Safety and privacy". Notifications are the first part bu
   replaces `search.property`, its fixed kinds of values, `set_property` and extended attributes. Also for our own code (typed, a weak table keyed by the function, "should be an
   implementation detail"; `shows_danger` moves there first).
   - Proposed: the relational model, with a repository for each type; folder columns, sorting and filters are functions from a thing to a value; a browser gets columns and editors as
-    interfaces and knows nothing of the types. Parts of a picture as in W3C Web Annotation. Needs type parameters in interfaces.
+    interfaces and knows nothing of the types. Parts of a picture as in W3C Web Annotation. A list of columns for values of different types needs a type for "some `T`", which the checker doesn't have.
   - "who the fuck says fs is authoritative": a picture is an object of pdog's, and a file is a place where its content is stored. Whether a copy is the same thing "depends on semantics":
     the types say it (an invoice has a number), and so do different actions (a backup, a new invoice from an old one), each recording what it did.
   - Open: changing a type that has stored values; which object changes when a value shown for a copy came from the original.
