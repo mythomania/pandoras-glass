@@ -20,7 +20,8 @@ local M = {}
 -- align_read_position(): Moves it to the next multiple of 4, if it isn't at one.
 -- claim_shared_bytes(start, byte_count): These are content too, and several items can have them.
 -- get_item_end(): Where the next item of the list begins, or the chunk ends.
--- fail_as_other_layout(): The chunk doesn't have the layout that is being tried.
+-- fail_as_other_layout(): The chunk doesn't have the layout that is being tried. Reading then gives zeros, so a loop that depends on what it reads has to check
+-- has_data_layout_failed().
 -- count_expanded_values(count): Of values that take less space in the file than one byte each, so that the limit on the number of values holds for them.
 local DataChunkCursor = {} --: is_interface(DataChunkCursor)
 function DataChunkCursor.read_data_number(number_encoding)
@@ -43,6 +44,9 @@ function DataChunkCursor.claim_shared_bytes(shared_start_byte, shared_byte_count
 end
 function DataChunkCursor.get_item_end()
 	--: returns(Number)
+end
+function DataChunkCursor.has_data_layout_failed()
+	--: returns(Boolean)
 end
 function DataChunkCursor.fail_as_other_layout()
 	--: returns()
@@ -89,16 +93,16 @@ M.DataChunkBuilder = DataChunkBuilder
 
 -- What is in the data file and read from it.
 -- original_data_file_bytes: From "FORM" to its end. original_data_strings: In the order of the chunk "STRG".
--- read_original_chunk(chunk_name): Raises an error for the user if it can't be read. nil if the layout is unknown.
+-- read_original_chunk(chunk_name): nil if the layout is unknown, and nil and the reason if it can't be read.
 -- find_original_reference(word): The index, from 1, of the variable, or the negative index of the function, that the instruction in this 32-bit word of
--- the chunk "CODE" uses, or 0.
+-- the chunk "CODE" uses, or 0; nil and the reason if that is unknown.
 --: OriginalDataFile = {
 --:   original_data_file_bytes = String, original_data_chunks = List(game_maker_data.GameMakerDataChunk), original_data_strings = List(String),
---:   original_code_format_version = Number, original_engine_build_number = Number, read_original_chunk = Function({ String }, { Optional(ReadDataChunk) }), find_original_reference = Function({ Number }, { Number })
+--:   original_code_format_version = Number, original_engine_build_number = Number, read_original_chunk = Function({ String }, { Optional(ReadDataChunk), Optional(String) }), find_original_reference = Function({ Number }, { Optional(Number), Optional(String) })
 --: }
 --: is_data_type(OriginalDataFile)
--- The new bytes of the data file. Raises an error for the user if it can't be written.
---: EncodeChangedDataFile = Function({ OriginalDataFile, game_maker_data.GameMakerDataChanges, Function({}, {}) }, { String })
+-- The new bytes of the data file, or nil and why it can't be written.
+--: EncodeChangedDataFile = Function({ OriginalDataFile, game_maker_data.GameMakerDataChanges, Function({}, {}) }, { Optional(String), String })
 
 -- "text": The address of a string, or 0. "pointer": The address of something in the same chunk, or 0. "pointer list": A count, the addresses of the items, and the
 -- items. "list": A count and the items. "byte range": Its value is where the bytes are. "unread": All until the next item, which this doesn't read.
@@ -674,7 +678,7 @@ local function read_compressed_tiles(context, cursor)
 	local tile_count, tiles = width * height, {} --: is(tiles, List(json.Json))
 	-- A run of a few bytes can be of many tiles, so this can't rely on the size of the chunk.
 	if tile_count > 2 ^ 22 then cursor.fail_as_other_layout() end
-	while #tiles < tile_count do
+	while #tiles < tile_count and not cursor.has_data_layout_failed() do
 		local run_byte = cursor.read_data_number("u8")
 		if #tiles + (run_byte >= 128 and run_byte - 127 or run_byte) > tile_count then cursor.fail_as_other_layout() end
 		if run_byte >= 128 then
@@ -851,11 +855,21 @@ local shader_layout = record_layout({
 	layout_field("compiled_programs", special_layout(read_shader_programs, write_shader_programs)),
 })
 
+-- Since 2.3, the size of a font can be a floating-point number, which is stored negated, so that its highest bit is set.
+local font_size_storage_flag_layout = special_layout(function(_, cursor) return cursor.peek_data_number("i32") < 0 end, function(_, builder, value)
+	if type(value) ~= "boolean" then builder.fail_writing("whether the size of a font is stored as a floating-point number is missing") end
+end)
+local negated_float32_layout = special_layout(function(_, cursor)
+	local negated_number = cursor.read_data_number("f32")
+	if negated_number >= 0 then cursor.fail_as_other_layout() end
+	return -negated_number
+end, function(_, builder, value)
+	if type(value) ~= "number" or not (value > 0) then builder.fail_writing("the size of a font isn't a positive number") else builder.write_data_number("f32", -value) end
+end)
+
 local font_layout = record_layout({
-	-- Since 2.3, the size is a floating-point number, negated, so that its highest bit is set.
-	layout_field("name", text_address_layout), layout_field("display_name", text_address_layout), layout_field("size", { discriminator = "choice",
-		choose_layout = function(_, cursor) return cursor.peek_data_number("i32") < 0 and float32_layout or uint32_layout end,
-		choose_layout_for_value = function(value) return type(value) == "number" and value < 0 and float32_layout or uint32_layout end }), layout_field("is_bold", boolean_layout), layout_field("is_italic", boolean_layout), layout_field("first_character", uint16_layout), layout_field("character_set", uint8_layout), layout_field("antialiasing", uint8_layout), layout_field("last_character", uint32_layout), layout_field("texture_item_index", texture_item_address_layout),
+	layout_field("name", text_address_layout), layout_field("display_name", text_address_layout), layout_field("is_font_size_stored_as_float", font_size_storage_flag_layout),
+	layout_field("size", choice_layout(function(context) return context.read_fields.is_font_size_stored_as_float == true and negated_float32_layout or uint32_layout end)), layout_field("is_bold", boolean_layout), layout_field("is_italic", boolean_layout), layout_field("first_character", uint16_layout), layout_field("character_set", uint8_layout), layout_field("antialiasing", uint8_layout), layout_field("last_character", uint32_layout), layout_field("texture_item_index", texture_item_address_layout),
 	layout_field("scale_x", float32_layout), layout_field("scale_y", float32_layout), layout_field("ascender_offset", int32_layout, is_since_code_format(17)), layout_field("ascender", uint32_layout, is_since_version(version_number(2022, 2))), layout_field("signed_distance_field_spread", uint32_layout, is_since_version_without_long_term_support(version_number(2023, 2))), layout_field("line_height", uint32_layout, is_since_version(version_number(2023, 6))),
 	layout_field("glyphs", pointer_list_layout(record_layout({
 		layout_field("character", uint16_layout), layout_field("source_x", uint16_layout), layout_field("source_y", uint16_layout), layout_field("source_width", uint16_layout), layout_field("source_height", uint16_layout), layout_field("shift", int16_layout), layout_field("offset", int16_layout), layout_field("always_zero", int16_layout, is_since_version(version_number(2024, 11))),

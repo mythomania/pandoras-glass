@@ -59,18 +59,27 @@ local function create_output_byte_builder()
 	}
 end
 
--- Raises an error for the user if a value can't be written.
+-- nil and the reason if it can't be written.
 local function encode_data_file(original, changes, pause)
 	--: is(original, layouts.OriginalDataFile); is(changes, game_maker_data.GameMakerDataChanges); is(pause, Function({}, {}))
-	--: returns(String)
+	--: returns(Optional(String), String)
 	local original_bytes = original.original_data_file_bytes
 	local output_builder = create_output_byte_builder()
 	local write_output_bytes = output_builder.write_output_bytes
 
+	-- The first reason why the file can't be written. Writing goes on only as far as it is cheap and safe, and what it builds isn't used.
+	local writing_failure_reason = nil --: is(writing_failure_reason, Optional(String))
 	local function fail_data_file_writing(reason)
 		--: is(reason, String)
 		--: returns()
-		error("the data file can't be written: " .. reason, 0)
+		writing_failure_reason = writing_failure_reason or "the data file can't be written: " .. reason
+	end
+	local function read_original_chunk(chunk_name)
+		--: is(chunk_name, String)
+		--: returns(Optional(layouts.ReadDataChunk))
+		local read_chunk, read_failure_reason = original.read_original_chunk(chunk_name)
+		if read_failure_reason then writing_failure_reason = writing_failure_reason or read_failure_reason end
+		return read_chunk
 	end
 
 	-- Texts ----------------------------------------------------------------------------------------
@@ -188,7 +197,7 @@ local function encode_data_file(original, changes, pause)
 		--: returns(Optional(json.Json))
 		local replacement = changes.changed_chunk_values[chunk_name]
 		if replacement then return replacement end
-		local read_original = original.read_original_chunk(chunk_name)
+		local read_original = read_original_chunk(chunk_name)
 		return read_original and read_original.chunk_value
 	end
 	local function find_chunk(chunk_name)
@@ -213,7 +222,11 @@ local function encode_data_file(original, changes, pause)
 		-- What the last operand of each chain has: usually the index of the name.
 		local original_last_operands = {} --: is(original_last_operands, Map(Number, Number))
 		for word = 0, floor(code_byte_count / 4) - 2 do
-			local reference = original.find_original_reference(word)
+			local reference, reference_failure_reason = original.find_original_reference(word)
+			if not reference then
+				writing_failure_reason = writing_failure_reason or reference_failure_reason
+				return
+			end
 			if reference ~= 0 then original_last_operands[reference] = little_endian_numbers.decode_little_endian_uint32(original_bytes, code_start + word * 4 + 5) end
 			if word % 65536 == 0 then pause() end
 		end
@@ -239,7 +252,7 @@ local function encode_data_file(original, changes, pause)
 				local original_start = block.original_code_start
 				if original_start then
 					for offset = 0, #block.code_block_bytes - 8, 4 do
-						local reference = original.find_original_reference((original_start - code_start + offset) / 4)
+						local reference = original.find_original_reference((original_start - code_start + offset) / 4) or 0
 						if reference ~= 0 then add_site(reference, block_index, offset) end
 					end
 				end
@@ -249,7 +262,7 @@ local function encode_data_file(original, changes, pause)
 
 		local operand_patches = {} --: is(operand_patches, List(Map(Number, Number)))
 		for index = 1, #blocks do operand_patches[index] = {} end
-		local version = original.read_original_chunk("VARI")
+		local version = read_original_chunk("VARI")
 		-- A "break" that uses a function pushes a script, and has the type of asset above the index of the name.
 		local script_asset_type = version and version.read_layout_version_number >= layouts.create_version_number(2024, 4) and 5 or 6
 		for _, reference in ipairs(references) do
@@ -267,7 +280,7 @@ local function encode_data_file(original, changes, pause)
 						if low_bits >= 2 ^ 27 then fail_data_file_writing("two uses of a variable or function are too far apart") end
 					else
 						local name_index = find_name_string_index(chunk_name, owner_index, get_chunk_value(chunk_name))
-						local original_value = original.read_original_chunk(chunk_name)
+						local original_value = read_original_chunk(chunk_name)
 						local original_name_index = find_name_string_index(chunk_name, owner_index, original_value and original_value.chunk_value)
 						local last_operand = original_last_operands[reference]
 						low_bits = name_index and name_index - 1 or 0
@@ -377,7 +390,7 @@ local function encode_data_file(original, changes, pause)
 
 	local unused_chunk_cursor = {
 		read_data_number = function() return 0 end, peek_data_number = function() return 0 end, get_read_position = function() return 0 end, align_read_position = function() end,
-		claim_shared_bytes = function() end, get_item_end = function() return 0 end, fail_as_other_layout = function() end, count_expanded_values = function() end,
+		claim_shared_bytes = function() end, get_item_end = function() return 0 end, fail_as_other_layout = function() end, has_data_layout_failed = function() return false end, count_expanded_values = function() end,
 	} --: is(unused_chunk_cursor, layouts.DataChunkCursor)
 
 	local function write_chunk_value(chunk_name, chunk_layout, chunk_value, context)
@@ -393,6 +406,7 @@ local function encode_data_file(original, changes, pause)
 			--: is(layout, layouts.DataLayout); is(value, Optional(json.Json))
 			--: returns()
 			if value_nesting_depth >= 200 then fail_data_file_writing("its values are nested too deeply") end
+			if writing_failure_reason then return end
 			value_nesting_depth = value_nesting_depth + 1
 			if write_value then write_value(layout, value) end
 			value_nesting_depth = value_nesting_depth - 1
@@ -415,7 +429,10 @@ local function encode_data_file(original, changes, pause)
 			--: is(layout_fields, List(layouts.DataLayoutField)); is(value, Optional(json.Json))
 			--: returns()
 			local is_record = type(value) == "table" and value.discriminator == "object"
-			if not is_record then fail_data_file_writing("a record is missing in the chunk " .. chunk_name) end
+			if not is_record then
+				fail_data_file_writing("a record is missing in the chunk " .. chunk_name)
+				return
+			end
 			local given_fields = object_fields(value)
 			local outer_fields, outer_data_addresses = context.read_fields, data_addresses
 			context.read_fields, data_addresses = given_fields, {}
@@ -463,6 +480,9 @@ local function encode_data_file(original, changes, pause)
 			written_value_count = written_value_count + 1
 			if written_value_count % 4096 == 0 then pause() end
 			local is_null_value = type(value) == "table" and value.discriminator == "null"
+			-- false is a value, so this can't be `value or null`.
+			local json_value_or_null = { discriminator = "null" } --: is(json_value_or_null, json.Json)
+			if value ~= nil then json_value_or_null = value end
 			if layout.discriminator == "number" then write_number(layout.number_encoding, value)
 			elseif layout.discriminator == "text" then
 				if is_null_value then write_output_bytes(encode_uint32(0))
@@ -521,7 +541,7 @@ local function encode_data_file(original, changes, pause)
 				write_range(value)
 			elseif layout.discriminator == "choice" then
 				local chosen_layout = nil --: is(chosen_layout, Optional(layouts.DataLayout))
-				if layout.choose_layout_for_value then chosen_layout = layout.choose_layout_for_value(value or { discriminator = "null" })
+				if layout.choose_layout_for_value then chosen_layout = layout.choose_layout_for_value(json_value_or_null)
 				else
 					chosen_layout = layout.choose_layout(context, unused_chunk_cursor)
 				end
@@ -564,7 +584,7 @@ local function encode_data_file(original, changes, pause)
 						write_range(value)
 					end
 				end
-			else layout.write_special_value(context, chunk_builder, value or { discriminator = "null" }) end
+			else layout.write_special_value(context, chunk_builder, json_value_or_null) end
 		end
 
 		write_with_deferred(chunk_layout.chunk_root_layout, chunk_value)
@@ -694,6 +714,7 @@ local function encode_data_file(original, changes, pause)
 	output_builder.write_address_resolved_later(function() return form_byte_count end)
 	local written_chunk_names = {} --: is(written_chunk_names, Map(String, Boolean))
 	for chunk_index, chunk in ipairs(original_chunks) do
+		if writing_failure_reason then break end
 		local name, original_start, original_byte_count = chunk.data_chunk_name, chunk.data_chunk_start_byte, chunk.data_chunk_byte_count
 		written_chunk_names[name] = true
 		write_output_bytes(name)
@@ -722,7 +743,7 @@ local function encode_data_file(original, changes, pause)
 			output_builder.align_output_position(end_alignment_bytes)
 			if is_chunk_end_padded then output_builder.align_output_position(chunk_alignment) end
 		elseif chunk_layout and original_byte_count > 0 then
-			local read_original = original.read_original_chunk(name)
+			local read_original = read_original_chunk(name)
 			if read_original then
 				local chunk_value = chunk_values[name] or read_original.chunk_value
 				if is_rebuilding_references and (name == "VARI" or name == "FUNC") then
@@ -751,14 +772,19 @@ local function encode_data_file(original, changes, pause)
 		if not written_chunk_names[name] then fail_data_file_writing("it has no chunk " .. name) end
 	end
 	form_byte_count = output_builder.get_output_position() - 8
-	return output_builder.finish_output_bytes()
+	if writing_failure_reason then return nil, writing_failure_reason end
+	-- Addresses that are only known now can be missing, too.
+	local encoded_bytes = output_builder.finish_output_bytes()
+	if writing_failure_reason then return nil, writing_failure_reason end
+	return encoded_bytes, ""
 end
 
--- The function that it returns gives the new bytes of a data file, and raises an error for the user if the file can't be written.
+-- The function that it returns gives the new bytes of a data file, or nil and why the file can't be written.
 function M.create_changed_data_file_encoder()
 	--: returns(layouts.EncodeChangedDataFile)
 	return function(original, changes, pause)
-		local unchanged = encode_data_file(original, { changed_chunk_values = {}, changed_data_strings = {}, changed_code_instructions = {} }, pause)
+		local unchanged, unchanged_writing_failure_reason = encode_data_file(original, { changed_chunk_values = {}, changed_data_strings = {}, changed_code_instructions = {} }, pause)
+		if not unchanged then return nil, unchanged_writing_failure_reason end
 		if unchanged ~= original.original_data_file_bytes then
 			local difference = 8
 			while difference < #unchanged and unchanged:byte(difference + 1) == original.original_data_file_bytes:byte(difference + 1) do difference = difference + 1 end
@@ -776,9 +802,9 @@ function M.create_changed_data_file_encoder()
 				end
 				chunk_header_start = chunk_header_start + 8 + byte_count
 			end
-			error(("the data file can't be written: its values don't give the bytes that it has, first at byte %d, in the chunk %s (%d and %d bytes)"):format(difference, chunk_name, #unchanged, #original.original_data_file_bytes), 0)
+			return nil, ("the data file can't be written: its values don't give the bytes that it has, first at byte %d, in the chunk %s (%d and %d bytes)"):format(difference, chunk_name, #unchanged, #original.original_data_file_bytes)
 		end
-		if not next(changes.changed_chunk_values) and not next(changes.changed_data_strings) and not next(changes.changed_code_instructions) then return unchanged end
+		if not next(changes.changed_chunk_values) and not next(changes.changed_data_strings) and not next(changes.changed_code_instructions) then return unchanged, "" end
 		return encode_data_file(original, changes, pause)
 	end
 end

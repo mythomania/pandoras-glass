@@ -209,6 +209,32 @@ local function encode_changed_data_file(data_file, changed_data_chunk_values, ch
 	end)
 end
 
+T["reads the size of a font, which can be stored negated, and writes it as it was stored"] = function()
+	local function font(size_word) return { { text = "x" }, { text = "Hello" }, size_word, 0, 0, 32, 127, 0, FLOAT_1, FLOAT_1, 0, 0 } end
+	-- -6 as a floating-point number, and 12 as an integer.
+	local words = { 2, { at = 3 }, { at = 15 } }
+	for _, font_words in ipairs({ font(0xC0C00000), font(12) }) do
+		for _, word in ipairs(font_words) do words[#words + 1] = word end
+	end
+	words[#words + 1] = { bytes = ("\0"):rep(512) }
+	local content = create_game({ { "FONT", words } })
+	local data_file = read_data_file(content)
+	local fonts = read_chunk(data_file, "FONT")
+	eq(fonts.fields.items.items[1].fields.size, 6)
+	eq(fonts.fields.items.items[1].fields.is_font_size_stored_as_float, true)
+	eq(fonts.fields.items.items[2].fields.size, 12)
+	eq(fonts.fields.items.items[2].fields.is_font_size_stored_as_float, false)
+	local unchanged = encode_changed_data_file(data_file)
+	eq(unchanged.error_message, nil)
+	eq(unchanged.value, content)
+	fonts.fields.items.items[1].fields.size = 7.5
+	local changed = encode_changed_data_file(data_file, { FONT = fonts })
+	eq(changed.error_message, nil)
+	eq(read_chunk(read_data_file(changed.value), "FONT").fields.items.items[1].fields.size, 7.5)
+	fonts.fields.items.items[1].fields.size = -6
+	eq(encode_changed_data_file(data_file, { FONT = fonts }).error_message, "the data file can't be written: the size of a font isn't a positive number")
+end
+
 T["writes an unchanged file with the same bytes"] = function()
 	for _, content in ipairs({ create_game(), create_game(nil, { are_texts_last = true }), "MZ" .. ("\0"):rep(100) .. create_game() .. "after it" }) do
 		local result = encode_changed_data_file(read_data_file(content))
