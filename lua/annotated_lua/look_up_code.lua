@@ -9,6 +9,9 @@
 --   preview-declaration-removal DECLARATION                what still needs it, and what nothing else needs once it is gone
 --   query-code LUA                                   runs Lua code over the declarations and files, see below
 --   list-files-changed-together PATH                 the commits that changed it, and what else they changed
+--   find-duplicated-code [FOLDER or FILE]... [--include-generated-files] [--full-output]   code that is there more than once, also with other names for locals or
+--                                                    other constants: whole functions and runs of statements, the most worth merging first. Before writing a
+--                                                    function that others may have, and to find what to merge
 -- DECLARATION: name, Type.member, module.name (files.file_system.FileSystem.read_file), path.lua:name or path.lua:line.
 --
 -- query-code finds these, and of Lua's library ipairs, pairs, next, select, string, table, math, tostring, tonumber, type, unpack and print:
@@ -33,6 +36,7 @@ local create_synchronous_language_assistant = require("annotated_lua.synchronous
 local create_code_lookup_commands = require("annotated_lua.code_lookup_commands")
 local create_source_declaration_reader = require("annotated_lua.source_declaration_reader")
 local create_function_type_matcher = require("annotated_lua.function_type_matching")
+local create_duplicated_code_finder = require("annotated_lua.duplicated_code_finder")
 local list_files = require("annotated_lua.listed")
 local new_names = require("annotated_lua.names")
 local syntax = require("annotated_lua.syntax")
@@ -44,7 +48,8 @@ outside.library("writing.language_assistant")
 
 -- The checker keeps its results here, and the declarations of each file are here too. Changes of these files do not change what it finds.
 local results_are_independent_of = { ["look_up_code.lua"] = true, ["code_lookup_commands.lua"] = true, ["source_declaration_reader.lua"] = true,
-	["function_type_matching.lua"] = true, ["synchronous_language_assistant.lua"] = true }
+	["function_type_matching.lua"] = true, ["synchronous_language_assistant.lua"] = true,
+	["duplicated_code_finder.lua"] = true }
 local result_store = outside.cache(results_are_independent_of)
 if not result_store then
 	outside.print_error("the checker has no cache: set XDG_CACHE_HOME to a folder that can be written")
@@ -84,7 +89,26 @@ local function get_language_assistant()
 	return language_assistant
 end
 
-local resolve_in_files = nil
+local check_lua_names, resolve_in_files = nil, nil
+local function load_name_checker()
+	if not check_lua_names then check_lua_names, resolve_in_files = new_names(repository, outside.names, list_lua_file_paths()) end
+end
+local function resolve_lua_names(path, chunk)
+	load_name_checker()
+	return (check_lua_names(path, chunk))
+end
+local function is_generated_source(source)
+	for _, pattern in ipairs(repository.generated_file_patterns) do
+		if source:find(pattern) then return true end
+	end
+	return false
+end
+local function is_third_party_path(path)
+	for _, folder in ipairs(repository.foreign) do
+		if path:sub(1, #folder + 1) == folder .. "/" then return true end
+	end
+	return false
+end
 local commands = create_code_lookup_commands({
 	list_lua_file_paths = list_lua_file_paths,
 	read_repository_file = read_repository_file,
@@ -102,12 +126,11 @@ local commands = create_code_lookup_commands({
 	score_name_match = name_search_scoring.create_name_match_scorer(name_synonym_groups),
 	split_into_lowercase_words = name_search_scoring.split_into_lowercase_words,
 	resolve_module_name = function(path, module_name)
-		if not resolve_in_files then
-			local _, resolve = new_names(repository, outside.names, list_lua_file_paths())
-			resolve_in_files = resolve
-		end
+		load_name_checker()
 		return resolve_in_files(path, module_name)
 	end,
+	duplicated_code_finder = create_duplicated_code_finder({ parse_lua_source = syntax.parse, syntax_node_children = syntax.children, resolve_lua_names = resolve_lua_names }),
+	is_generated_source = is_generated_source, is_third_party_path = is_third_party_path,
 	is_language_name = function(name)
 		return repository.annotation_names[name] ~= nil or outside.inside.globals[name] ~= nil
 	end,
