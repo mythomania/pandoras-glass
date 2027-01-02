@@ -73,6 +73,7 @@ local toolbars = require("ui.toolbar")
 local usages = require("actions.usage_tracker")
 local values = require("web.json_validation")
 local visits = require("pdog.navigation_history")
+local unsaved_file_contents = require("pdog.unsaved_file_contents")
 local way = require("pdog.viewer")
 local window_history = require("pdog.window_history")
 
@@ -164,6 +165,7 @@ end
 --:   text = Function({}, { Optional(fields.Field) }),
 --:   go_to_text = Function({}, { Optional(fields.Field) }),
 --:   is_unsaved = Function({}, { Boolean }),
+--:   tell_content_shown_in_window = Function({}, { Optional(way.Given) }),
 --:   replacing_view_would_lose_unsaved_or_running_work = Function({}, { Boolean }),
 --:   save = Function({}, {}),
 --:   way = Function({}, { Optional(String) }),
@@ -371,6 +373,7 @@ end
 --: ViewRequest = {
 --:   view = Optional(String),
 --:   views = Optional(Function({ List(String), Map(String, way.Default) }, {})),
+--:   on_view_opened_without_window = Optional(Function({ way.View }, {})),
 --:   fallback_target = Optional(Apart),
 --: }
 --: is_data_type(ViewRequest)
@@ -391,7 +394,7 @@ end
 --:   save_location_prompt = Optional(Places),
 --:   save_as = Optional(Function({ ResourceWindow, String, way.Content, String, Function({ Boolean }, {}), Function({}, {}) }, {})),
 --:   is_draft = Function({ String }, { Boolean }),
---:   convert_screenshot_drafts_to_png = Function({ List(Thing) }, {}),
+--:   create_files_with_shown_content = Function({ List(Thing), Boolean, Function({ Map(Number, String) }, {}) }, {}),
 --:   large_selections = Optional(way.Manys),
 --:   sample = Optional(Function({ List(String), listed.Listed, String }, { List(Thing) })),
 --:   unpack = Optional(Function({ List(Thing), Optional(ResourceWindow), doing.Done }, {})),
@@ -474,7 +477,7 @@ end
 --:   choose = Function({ ResourceWindow, finders.SearchableList }, {}),
 --:   folders = Function({ ResourceWindow }, { Number }),
 --:   pending_folder_pick = Optional(Asked),
---:   offer = Function({ List(Thing), String }, { selections.DataSource }),
+--:   offer = Function({ List(Thing), String, Optional(ResourceWindow) }, { selections.DataSource, Optional(unsaved_file_contents.CapturedFileContents) }),
 --:   drop_actions = droppings.Drops,
 --:   find_accepted_media_type = Function({ selections.DataOffer }, { Optional(String) }),
 --:   handle_drop_or_paste = Function({ selections.DataOffer, Optional(Thing), Optional(ResourceWindow), Optional(Function({}, {})), Optional(presentations.Spot) }, {}),
@@ -491,7 +494,7 @@ end
 -- Something that somebody is asked to type.
 -- at: where it stands in the window; nil: where the name of the window's own thing is
 -- What was copied last, if the view makes it only when somebody pastes: content is there once it was made.
---: Lent = { is_made = Boolean, content = Optional(String), make = Function({ Function({}, {}) }, {}) }
+--: Lent = { is_made = Boolean, make = Function({ Function({}, {}) }, {}) }
 -- is_offered: as presentation's offer_ends. ends: where the part of the name that is usually changed ends, in bytes.
 --: Typed = { is_offered = Optional(Boolean), at = Optional(pressing.Box), is_wide = Boolean, label = String, field = fields.Field, got = Function({ Optional(Json) }, {}) }
 
@@ -1037,48 +1040,33 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 	end
 
-	-- What others get of it: what is seen, where that isn't the thing as it is.
-	-- The view has to make it before it closes, as the copy stays on the clipboard without the window.
+	-- What is copied or dragged. The view has to make the content before it closes, as the copy stays on the clipboard without the window.
 	local lent = nil --: is(lent, Optional(Lent))
 	local function offered_of(what, verb)
 		--: is(what, List(Thing)); is(verb, String)
 		--: returns(selections.DataSource)
-		local offered, ask = program.offer(what, verb), view and view.given
-		local given = ask and #what == 1 and what[1] == mine and verb ~= "take" and ask() or nil
-		local file_with = program.file_with
+		local is_own_thing = #what == 1 and what[1] == mine
+		local offered, captured_file_contents = program.offer(what, verb, is_own_thing and own or nil)
+		if captured_file_contents then
+			local copy_in_the_making = { is_made = false, make = function() end } --: is(copy_in_the_making, Lent)
+			copy_in_the_making.make = function(done)
+				--: is(done, Function({}, {}))
+				--: returns()
+				captured_file_contents.read_captured_files(function()
+					copy_in_the_making.is_made = true
+					done()
+				end)
+			end
+			lent = copy_in_the_making
+		end
 		local tabbing, as_tab = program.tabs, own
 		if verb == "carry" and tabbing and as_tab then
 			local carried = offered
 			offered.on_offer_ended = function(reason) if reason == "dropped outside" then tabbing.let_go(as_tab, carried) end end
+			-- The window's own thing, dragged: on the tabs or controls of another window it's this window that goes there, not a second one of the same file.
+			if not inside and is_own_thing then return tabbing.carries(as_tab, offered) end
 		end
-		-- The window's own thing, dragged: on the tabs or controls of another window it's this window that goes there, not a second one of the same file.
-		if verb == "carry" and tabbing and as_tab and not inside and #what == 1 and what[1] == mine then
-			if given and file_with then offered = handed.instead(offered, given, file_with) end
-			return tabbing.carries(as_tab, offered)
-		end
-		if not given or not file_with then return offered end
-		if verb ~= "copy" then return handed.instead(offered, given, file_with) end
-		local write, own = given.write, { is_made = false, content = nil, make = function() end }
-		--: is(own, Lent)
-		local waiting = nil --: is(waiting, Optional(List(Function({}, {}))))
-		own.make = function(done)
-			--: is(done, Function({}, {}))
-			--: returns()
-			if own.is_made then return done() end
-			if waiting then
-				waiting[#waiting + 1] = done
-				return
-			end
-			local all = { done } --: is(all, List(Function({}, {})))
-			waiting = all
-			write(function(content)
-				own.is_made, own.content, waiting = true, content, nil
-				for _, one in ipairs(all) do one() end
-			end)
-		end
-		lent = own
-		local kept = { name = given.name, type = given.type, write = function(give) own.make(function() give(own.content) end) end } --: is(kept, way.Given)
-		return handed.instead(offered, kept, file_with)
+		return offered
 	end
 
 	-- What was changed of the look, which is another one for all windows.
@@ -1532,24 +1520,26 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local first_path = paths[1]
 		if first_path and #paths == #what then
 			add("copy_path", function(context)
-				program.convert_screenshot_drafts_to_png(what)
 				local now_open, many = opened, many_of(what)
-				local all = {} --: is(all, List(String))
-				for i = 1, many and many.count or 0 do
-					local path = many and program.display_path_from_address(many.at(i))
-					if path then all[#all + 1] = path end
-				end
-				if now_open then now_open.copy(selections.create_text_source(table.concat(many and all or paths, "\n"))) end
-				-- The control says so itself, and what is said would hide the name next to it.
-				if context.trigger.input_surface == "control" then show_copied() else say("Copied: " .. (#paths == 1 and end_of(first_path) or count_of(what) .. " paths")) end
-				context.finish()
+				-- A draft has no path that another program should get (docs/capture.md).
+				program.create_files_with_shown_content(what, true, function(created_paths)
+					local all = {} --: is(all, List(String))
+					for i = 1, many and many.count or 0 do
+						local path = many and program.display_path_from_address(many.at(i))
+						if path then all[#all + 1] = path end
+					end
+					if not many then for i, path in ipairs(paths) do all[i] = created_paths[i] or path end end
+					if now_open then now_open.copy(selections.create_text_source(table.concat(all, "\n"))) end
+					-- The control says so itself, and what is said would hide the name next to it.
+					if context.trigger.input_surface == "control" then show_copied() else say("Copied: " .. (#paths == 1 and end_of(first_path) or count_of(what) .. " paths")) end
+					context.finish()
+				end)
 			end)
 			local share = program.share
 			if share and own and #paths == 1 then
 				local by = own
 				add("share", now(function()
-					program.convert_screenshot_drafts_to_png(what)
-					share(first_path, by)
+					program.create_files_with_shown_content(what, false, function(created_paths) share(created_paths[1] or first_path, by) end)
 				end))
 			end
 			local only_one = #paths == 1 and what[1]
@@ -1620,7 +1610,6 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local ending = type(format) == "string" and endings[format] or nil
 				if type(format) == "string" and type(name) == "string" and ending and name ~= "" then
 					if name:find("/", 1, true) then say("A name can't contain “/”.") else
-						program.convert_screenshot_drafts_to_png(what)
 						pack(what, beside_at, (texts.lowercase_ascii(name) .. "/"):find(texts.lowercase_ascii(ending) .. "/", 1, true) and name or name .. ending, format, own, did)
 					end
 				end
@@ -2164,7 +2153,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local was_cut = program.cut_state.stop()
 			if was_cut then
 				-- What isn't shown as cut any more must not be moved by pasting it.
-				if opened then opened.copy(program.offer(was_cut, "copy")) end
+				if opened then opened.copy((program.offer(was_cut, "copy"))) end
 				say("Cut canceled")
 				return true
 			end
@@ -2628,6 +2617,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			-- A window of something else than the thing itself, such as of its metadata or of a comparison, isn't brought back by Back, and one that another program waits for has to stay.
 			local is_asked_about = program.find_external_question and program.find_external_question(mine.address)
 			return new.unsaved ~= nil and new.unsaved() or check_closing_would_stop_playback_or_program ~= nil and check_closing_would_stop_playback_or_program() or as ~= nil or against_at ~= nil or is_asked_about ~= nil
+		end, tell_content_shown_in_window = function()
+			local tell = new.given
+			return tell and tell() or nil
 		end, save = function() run("save", { mine }, { input_surface = "key", position_px = nil }, nil) end, way = function() return view_way and view_way.id end, id = count, resource = mine, update_address = function(at, name)
 			mine = { address = at, versioned_address = at, type_name = mine.type_name, name = name, value = mine.value, can = mine.can }
 			if own then own.resource = mine end
@@ -2918,6 +2910,9 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local function begin_as(new, by, of)
 		--: is(new, way.View); is(by, way.Viewer); is(of, ViewRequest)
 		--: returns()
+		local on_view_opened_without_window = of.on_view_opened_without_window
+		-- The caller has the view from now on, and closes it.
+		if on_view_opened_without_window then return on_view_opened_without_window(new) end
 		local hear, id, shows = of.views, of.view, new.shows_as
 		local now = shows and shows()
 		if hear then
@@ -3166,7 +3161,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end, files = program.files_at(mine.address, say), arrange = arrange, change_model = change_model, arrange_all = function(kind, what)
 			local step, why = program.appearance.changes.arrange_all(look_key(mine.address), kind, what)
 			did(step and look_change("“" .. label_of(what .. "_for_all") .. "”", step) or nil, why)
-		end, is_missing = program.is_broken_link, empty_text = program.empty_text_of and program.empty_text_of(mine.address) or nil, confirm = program.confirm, choose_among = function(title, items) if own then program.choose(own, finders.searchable_list_from_items(title, items)) end end, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and wanted.views ~= nil, goes_on = own_fields.goes_on == true, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
+		end, is_missing = program.is_broken_link, empty_text = program.empty_text_of and program.empty_text_of(mine.address) or nil, confirm = program.confirm, choose_among = function(title, items) if own then program.choose(own, finders.searchable_list_from_items(title, items)) end end, kept_view = program.kept_view, keep_view = program.keep_view, change_files = program.change_files, starts_still = inside ~= nil or wanted ~= nil and (wanted.views ~= nil or wanted.on_view_opened_without_window ~= nil), goes_on = own_fields.goes_on == true, nest = not inside and program.open_inside ~= nil and place.windows.nest_in ~= nil and function(one, hear)
 			local now = nester
 			return now and now(one, hear)
 		end or nil, has_side_preview = program.open_inside ~= nil and place.windows.preview_beside ~= nil, clock = program.clock, written = program.format_property, list = program.list, steps_in = program.steps_in, measure = program.measure, sample = program.sample, is_cut = function(at) return program.cut_state.has(at) end, link_to = program.link_to, view_setting = program.find_default_view_setting, opens = function(p) return bindings.is_bound(program.bindings, "open", "thing", bindings.input_from_press_event(p)) end, frame = frame, make_room = make_room, window_size = function()

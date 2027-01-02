@@ -765,7 +765,16 @@ return function(outside, start)
 			return out
 		end)(),
 		-- Things that have no place yet, such as a picture of the screen: with the state, as they're unsaved changes of nothing (docs/capture.md).
-		drop_draft = function(path) sys.files.remove_file_or_link(path) end, drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts", convert_screenshot_file_to_png = screenshot_draft_storage.convert_screenshot_draft_to_png,
+		drop_draft = function(path) sys.files.remove_file_or_link(path) end,
+		create_unsaved_changes_in_copies = require("pdog.unsaved_changes_in_copies").create_unsaved_changes_in_copies, unsaved_file_contents_constructor = require("pdog.unsaved_file_contents").create_unsaved_file_contents,
+		unsaved_changes_offers_constructor = require("pdog.offers_with_unsaved_changes").create_unsaved_changes_in_offers, unsaved_changes_writing_constructor = require("pdog.copying_with_unsaved_changes").create_files_writing_unsaved_changes,
+		remove_file_or_link_of_computer = function(path)
+			local is_removed, why = sys.files.remove_file_or_link(path)
+			return not is_removed and (why or "it can't be removed") or nil
+		end,
+		identifier_of_running_program = sys.random_bytes(8):gsub(".", function(character) return ("%02x"):format(character:byte() or 0) end),
+		drafts = function() return made(state .. "/drafts") end, drafts_path = state .. "/drafts", 
+
 		capture_screen = require("pdog.startup.capture")(sys.create_screen_capturer, sys.memory, screenshot_draft_storage), blank_picture = require("pdog.startup.question_dependencies")(sys.files, sys.memory, asked_in).blank_picture,
 		write_file = function(path, bytes)
 			local ok, why = sys.files.replace_file(path, bytes)

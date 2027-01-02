@@ -29,8 +29,8 @@ Still missing in the app:
 The window shows a new screenshot before it's encoded. Another process gets the pixels before the window opens and stores the draft as QOI; it goes on to do so if the app is
 killed meanwhile (`lua/image/screenshot_draft_storage.lua`). Until then the draft file holds a placeholder, and the app shows and hands out the pixels that it has.
 
-The draft is named as a PNG file, and whatever the app hands out of it is a PNG: saving, copying and dragging from its window encode one, and before the file itself is handed out
-(copied or dragged in a file list, its path copied, shared, compressed) it is replaced by a PNG. That PNG compresses rows as differences from the row above and repetitions of the
+The draft is named as a PNG file, and what the app hands out of it is a PNG: saving, copying, dragging, copying its path, sharing and compressing encode one; the draft stays a QOI file.
+That PNG compresses rows as differences from the row above and repetitions of the
 previous pixel only, which is faster than for other PNG files. The folder of the drafts is the app's own: what another program reads there directly can be QOI.
 
 ## Unsaved screenshots and other drafts

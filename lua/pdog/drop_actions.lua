@@ -19,7 +19,8 @@ local thing = require("pdog.resource")
 local M = {}
 
 --: local Thing = thing.Resource
---: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })), trashes = Optional(Function({ String }, { Boolean })) }
+-- is_copy_only_offer(media_types): what is offered can only be copied, as files of another program (pdog.offers_with_unsaved_changes).
+--: Options = { keys = Map(String, String), can_link = Boolean, holds = Optional(Function({ String }, { Boolean })), trashes = Optional(Function({ String }, { Boolean })), is_copy_only_offer = Optional(Function({ Map(String, Boolean) }, { Boolean })) }
 --: is_data_type(Options)
 --: Drops = { set_dragged_items = Function({ List(Thing), String, Boolean }, {}), verb = Function({ selections.DataOffer, Optional(Thing) }, { Optional(String) }), text = Function({ selections.DataOffer, Optional(Thing) }, { String }) }
 
@@ -54,6 +55,11 @@ function M.new(o)
 		local holds = o.holds
 		if holds and holds(folder.address) then return "put" end
 		local trashes, is_dragged_out_of_folder_path = o.trashes, given.media_types[handed.DRAGGED_OUT_OF_FOLDER_PATH] == true
+		local is_copy_only_offer = o.is_copy_only_offer
+		if is_copy_only_offer and is_copy_only_offer(given.media_types) then
+			if trashes and trashes(folder.address) then return nil end
+			return "copy"
+		end
 		if trashes and trashes(folder.address) then return not is_dragged_out_of_folder_path and (given.media_types[handed.OWN] or given.media_types[FILES]) and "trash" or nil end
 		local is_own, wanted = given.media_types[handed.OWN] == true, asked(given)
 		if wanted == "link" and not (o.can_link and (is_own or given.media_types[FILES])) then wanted = nil end

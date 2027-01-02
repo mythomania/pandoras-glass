@@ -111,6 +111,11 @@ local presentations = require("pdog.presentation")
 local typing = require("ui.text_field_renderer")
 local own_settings = require("pdog.settings")
 local thing_windows = require("pdog.resource_window")
+-- pdog.startup.main chooses what implements these.
+--: local unsaved_changes_copies = require("pdog.unsaved_changes_in_copies")
+--: local unsaved_file_contents = require("pdog.unsaved_file_contents")
+--: local unsaved_changes_offers = require("pdog.offers_with_unsaved_changes")
+--: local unsaved_changes_writing = require("pdog.copying_with_unsaved_changes")
 local stepping = require("pdog.neighbor_navigation")
 local travels = require("pdog.navigation")
 local versions_of = require("pdog.versions")
@@ -186,7 +191,6 @@ end
 -- pick_color: as in pdog.viewer. copy_color(): picks a color and copies it as text, without a window. lists: actions that open lists that aren't folders (pdog.startup.lists)
 -- capture_screen(told, is_png_needed): takes a picture of all screens (pdog.startup.capture): told(the content of its draft file, nil, what the person should know about it or nil,
 --   what to call with the path of that file or nil); told(nil, why); told(nil, nil): the person refused. nil: not possible here
--- convert_screenshot_file_to_png(path): convert_screenshot_draft_to_png of image.screenshot_draft_storage. nil: there are no screenshot drafts
 -- write_file(path, bytes): writes a file where another program asked for one; why, if it can't. nil: not here
 -- blank_picture(): the content of a PNG file with nothing on it, to draw on; nil: none can be made here
 -- create_external_question_source(question_access): Also returns a function to call when the questions, or what is known about them, may have changed.
@@ -206,8 +210,13 @@ end
 --:   create_external_question_source = Function({ external_question_sources.ExternalQuestionAccess }, { external_question_sources.ExternalQuestionSource, Function({}, {}) }),
 --:   capture_screen = Optional(Function({ Function({ Optional(String), Optional(String), Optional(String), Optional(Function({ Optional(String) }, {})) }, {}), Boolean }, {})),
 --:   drafts = Function({}, { Optional(String), Optional(String) }),
---:   convert_screenshot_file_to_png = Optional(Function({ String }, { Optional(String) })),
 --:   drafts_path = String,
+--:   create_unsaved_changes_in_copies = Function({ unsaved_changes_copies.UnsavedChangesInCopiesDependencies }, { unsaved_changes_copies.UnsavedChangesInCopies }),
+--:   unsaved_file_contents_constructor = Function({ unsaved_file_contents.UnsavedFileContentsDependencies }, { unsaved_file_contents.UnsavedFileContents }),
+--:   unsaved_changes_offers_constructor = Function({ unsaved_changes_offers.OtherProgramAccessForCopies, unsaved_file_contents.UnsavedFileContents, Function({ String, unsaved_file_contents.CapturedFile, Function({ Optional(String) }, {}) }, {}) }, { unsaved_changes_offers.UnsavedChangesInOffers }),
+--:   unsaved_changes_writing_constructor = Function({ unsaved_changes_writing.DiskFileAccessForCopies, Map(String, unsaved_file_contents.CapturedFile) }, { doing.Files }),
+--:   remove_file_or_link_of_computer = Function({ String }, { Optional(String) }),
+--:   identifier_of_running_program = String,
 --:   move_all = Optional(Function({ String, String, List(folders.EntryMoveRequest), Function({ List(folders.MovedEntry), String }, {}) }, {})),
 --:   given_place = Function({ String }, { Optional(String) }),
 --:   open_inside = Function({ opener.Inside, results.ResultCallback(folders.Folder) }, { results.Operation }),
@@ -686,11 +695,14 @@ function M.new(o)
 			if to then after_move(one.from, to) end
 		end
 	end)
-	local work = doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
+	local function create_undoable_actions(files)
+		--: is(files, doing.Files)
+		--: returns(doing.UndoableActions)
+		return doing.new({ many = many, move_all = move_all and function(from_at, to_at, items, told)
 		local from, to = disk.path_from_address(from_at), disk.path_from_address(to_at)
 		if not from or not to then return told({}, "Moving several items at once isn't supported here.") end
 		move_all(from, to, items, told)
-	end or nil, path_of = disk.path_from_address, files = here, resource_client = reach, types = o.types, is_user_facing_function = function(name)
+	end or nil, path_of = disk.path_from_address, files = files, resource_client = reach, types = o.types, is_user_facing_function = function(name)
 		local person = o.shipped.people[name]
 		return person ~= nil and person.of_interface == true
 	end, on_resource_moved = function(from_at, to_at)
@@ -707,6 +719,8 @@ function M.new(o)
 			if own and (own == path or own == (folder == "" and "/" or folder)) then one.check_for_changes() end
 		end
 	end })
+	end
+	local work = create_undoable_actions(here)
 
 	local texts = texts_at.new({ folder = o.folder, written = done_in, now_ms = o.now_ms, at_of = function(path) return disk.entry_address_from_path(reach, path) end, windows = function()
 		local out = {} --: is(out, Map(String, texts_at.Open))
@@ -1175,12 +1189,68 @@ function M.new(o)
 		if not path then return told(nil, why or "") end
 		told(disk.folder_address_from_path(reach, path), "")
 	end
-	local pasted = pasting.new({ stays = o.shelf.stays, many = many, download = o.download, resource_client = reach, types = o.types, work = work, key = function(at)
+	-- A copy has the unsaved changes of what is copied (pdog.unsaved_changes_in_copies).
+	local created_folder_count = 0
+	local unsaved_changes_in_copies = o.create_unsaved_changes_in_copies({
+		create_unsaved_file_contents_reader = function(list_open_file_windows)
+			return o.unsaved_file_contents_constructor({
+				list_open_file_windows = list_open_file_windows, list_paths_with_kept_unsaved_changes = done_in.unsaved,
+				open_view_without_window = function(key, on_opened)
+					local at = key:sub(1, 1) == "/" and disk.entry_address_from_path(reach, key) or key
+					find_thing(at, name_of(key), function(found, why)
+						local now = program
+						if not found or not now then return on_opened(nil, why) end
+						-- With what its window was closed with, as that is what it opens with.
+						thing_windows.open(now, found, done_in.before(key_of(at)), function(_, trouble) on_opened(nil, trouble) end, nil, nil, nil, nil, { on_view_opened_without_window = function(view) on_opened(view, "") end })
+					end)
+				end,
+				is_draft_path = function(path) return path:sub(1, #o.drafts_path + 1) == o.drafts_path .. "/" end,
+			})
+		end,
+		create_offers_with_unsaved_changes = o.unsaved_changes_offers_constructor, create_files_writing_unsaved_changes = o.unsaved_changes_writing_constructor,
+		disk_file_access_for_copies = {
+			underlying_file_operations = here, disk_path_of_address = disk.path_from_address, resource_client_for_writing_copies = reach,
+			key_of_file_address = function(at)
+				local real = o.shelf.real_at(at)
+				return disk.path_from_address(real) or thing.strip_version(real)
+			end,
+			folder_address_of_disk_path = function(path) return disk.folder_address_from_path(reach, path) end,
+			file_address_of_disk_path = function(path) return disk.entry_address_from_path(reach, path) end,
+			write_bytes_to_disk_path = function(path, bytes)
+				local write = o.write_file
+				if not write then return "files can't be written here" end
+				return write(path, bytes)
+			end,
+			remove_file_at_disk_path = o.remove_file_or_link_of_computer,
+			create_folder_for_copies = function()
+				created_folder_count = created_folder_count + 1
+				local path = o.given_place(o.identifier_of_running_program .. "-" .. created_folder_count)
+				return path, path and "" or "A folder for the copies can't be created."
+			end,
+		},
+		other_program_access_for_copies = {
+			running_instance_identifier = o.identifier_of_running_program, show_path_to_other_programs = o.shown,
+			create_file_for_other_programs = o.file_with, report_unsaved_changes_problem = function(why) notice(why, nil) end,
+		},
+		list_resource_windows = function() return all end,
+		find_thing_by_file_key = function(key, on_found) find_thing(key:sub(1, 1) == "/" and disk.entry_address_from_path(reach, key) or key, name_of(key), on_found) end,
+		program_undoable_actions = work, create_undoable_actions_over_files = create_undoable_actions,
+	})
+	-- A draft that is dropped into a folder becomes a file there, and stays a draft: its QOI file must not be moved there as it is.
+	local function is_copied_instead_of_moved(one)
+		--: is(one, Thing)
+		--: returns(Boolean)
+		local path = disk.path_from_address(one.address)
+		local is_draft_file = path ~= nil and path:sub(1, #o.drafts_path + 1) == o.drafts_path .. "/"
+		local stays_on_shelf = o.shelf.stays
+		return is_draft_file or stays_on_shelf ~= nil and stays_on_shelf(one)
+	end
+	local pasted = pasting.new({ stays = is_copied_instead_of_moved, many = many, download = o.download, resource_client = reach, types = o.types, work = work, key = function(at)
 		at = o.shelf.real_at(at)
 		return disk.path_from_address(at) or at
-	end, cancel_key = function() return bindings.find_command_key_label(bound, "cancel") end, adjust_active_operation_count = function(by) opening = opening + by end, log = o.log, schedule = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot, onto) open_at(at, name, nil, told, nil, spot, nil, nil, onto) end })
+	end, cancel_key = function() return bindings.find_command_key_label(bound, "cancel") end, adjust_active_operation_count = function(by) opening = opening + by end, log = o.log, schedule = o.wake, now_ms = o.now_ms, own_folder = own_folder, open = function(at, name, told, spot, onto) open_at(at, name, nil, told, nil, spot, nil, nil, onto) end, prepare_copy_with_unsaved_changes = unsaved_changes_in_copies.prepare_copy_of_things })
 	local add, copy = pasted.create_file, pasted.copy
-	local dropping_here = dropping.new({ keys = o.shipped.drops, can_link = true, holds = o.shelf.holds, trashes = function(at) return at == TRASH end })
+	local dropping_here = dropping.new({ keys = o.shipped.drops, can_link = true, holds = o.shelf.holds, trashes = function(at) return at == TRASH end, is_copy_only_offer = unsaved_changes_in_copies.is_offer_with_unshared_unsaved_changes })
 	local function small_of(path, told)
 		--: is(path, String); is(told, Function({ way.Thumbnail }, {}))
 		--: returns(Function({}, {}))
@@ -1232,12 +1302,14 @@ function M.new(o)
 			if is_read then is_read() end
 			return
 		end
-		if given.media_types[handed.OWN] then
+		if given.media_types[handed.OWN] and not unsaved_changes_in_copies.is_offer_with_unshared_unsaved_changes(given.media_types) then
+			-- Before the offer is finished with.
+			local captured_file_contents = unsaved_changes_in_copies.find_captured_contents_of_offer(given.media_types)
 			opening = opening + 1
 			return given.read(handed.OWN, function(text)
 				given.finish_reading()
 				if text and folder_at and given.media_types[shelves.MARK] then o.shelf.handed(text, does) end
-				if text then pasted.insert_transferred_items(text, folder_at, from, spot, does) end
+				if text then pasted.insert_transferred_items(text, folder_at, from, spot, does, captured_file_contents) end
 				opening = opening - 1
 				if is_read then is_read() end
 			end)
@@ -1548,44 +1620,6 @@ function M.new(o)
 		--: returns(Boolean)
 		local path = disk.path_from_address(at)
 		return path ~= nil and path:sub(1, #o.drafts_path + 1) == o.drafts_path .. "/"
-	end
-	-- Before what is in `what` is handed out: a screenshot's draft is kept as QOI, and others get a PNG.
-	local function convert_screenshot_drafts_to_png(what)
-		--: is(what, List(thing.Resource))
-		--: returns()
-		local convert = o.convert_screenshot_file_to_png
-		if not convert then return end
-		for _, one in ipairs(what) do
-			local at = thing.strip_version(one.address)
-			local path = is_draft(at) and disk.path_from_address(at)
-			local why = path and convert(path)
-			if why then notice("Can't make a PNG of the screenshot: " .. why, nil) end
-		end
-	end
-	-- The conversion changes the draft's content after it was offered, so what is offered must not name a version of it.
-	local function without_screenshot_draft_versions(what)
-		--: is(what, List(thing.Resource))
-		--: returns(List(thing.Resource))
-		local offered = {} --: is(offered, List(thing.Resource))
-		for i, one in ipairs(what) do
-			offered[i] = one
-			local at = thing.strip_version(one.address)
-			if o.convert_screenshot_file_to_png and is_draft(at) then
-				offered[i] = { address = at, versioned_address = at, type_name = one.type_name, name = one.name, value = one.value, can = one.can }
-			end
-		end
-		return offered
-	end
-	-- The conversion waits until the data is asked for, which can be long after it was offered, or never.
-	local function convert_screenshot_drafts_before_providing(what, offered)
-		--: is(what, List(thing.Resource)); is(offered, selections.DataSource)
-		--: returns(selections.DataSource)
-		local provide_data = offered.provide_data
-		offered.provide_data = function(media_type, give)
-			convert_screenshot_drafts_to_png(what)
-			provide_data(media_type, give)
-		end
-		return offered
 	end
 	-- What another program asks about, and what forgets a window's unsaved changes: both set below.
 	local forget_window = function(own) end --: is(forget_window, Function({ Own }, {}))
@@ -2488,7 +2522,7 @@ function M.new(o)
 					if trouble ~= "" and front then front.show_message(trouble) end
 				end)
 			end } or nil
-		end, convert_screenshot_drafts_to_png = convert_screenshot_drafts_to_png, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
+		end, create_files_with_shown_content = unsaved_changes_in_copies.create_files_for_other_programs, cut_state = pasted.cut_state, move = pasted.move, unpack = pasted.unpack, pack = o.packing and pasted.pack or nil, pack_formats = o.packing and o.packing.list_writable_formats or nil, open_represented_folder = lead, mount_image = o.mount_image and function(path, say, opened)
 			local mount = o.mount_image
 			if mount then mount(path, function(place, why) if place then find_folder(place, say, opened) else say(why) end end) end
 		end or nil, drop_preview = held, restart = function() return has_newer and restart or nil end, origin_of = function(at)
@@ -2603,8 +2637,7 @@ function M.new(o)
 			local out = 0
 			for _, one in ipairs(all) do if one.folder() then out = out + 1 end end
 			return out
-		end, pending_folder_pick = nil, large_selections = many, sample = function(names, all_there, folder_at) return manys.sample(names, all_there, reach, folder_at) end, drop_actions = dropping_here, offer = function(chosen, verb)
-			local what = without_screenshot_draft_versions(chosen)
+		end, pending_folder_pick = nil, large_selections = many, sample = function(names, all_there, folder_at) return manys.sample(names, all_there, reach, folder_at) end, drop_actions = dropping_here, offer = function(what, verb, from_window)
 			-- Archives are read-only (docs/archives.md).
 			local from_archive = false
 			for _, one in ipairs(what) do from_archive = from_archive or disk.inside_of(thing.strip_version(one.address)) ~= nil end
@@ -2622,8 +2655,17 @@ function M.new(o)
 				end
 				dropping_here.set_dragged_items(on_shelf and reals or what, on_shelf and usual or from_archive and "copy" or "move", can_move)
 			end
-			if on_shelf then return convert_screenshot_drafts_before_providing(what, on_shelf) end
-			return convert_screenshot_drafts_before_providing(what, not manys.find_large_selection(what) and o.copies.offered(what) or manys.offer(what, verb, tools, from_archive, function(all) return handed.offer(all, verb, disk.path_from_address, o.shown, o.read_file, files_of) end))
+			if on_shelf then return unsaved_changes_in_copies.include_unsaved_changes_in_offer(on_shelf, what, verb, from_window) end
+			-- A copy in the clipboard's history that is copied or dragged from its list.
+			local from_history = not is_many and o.copies.offered(what)
+			if from_history then return unsaved_changes_in_copies.include_unsaved_changes_in_offer(from_history, what, verb, from_window) end
+			local captured_file_contents = nil --: is(captured_file_contents, Optional(unsaved_file_contents.CapturedFileContents))
+			local offered = manys.offer(what, verb, tools, from_archive, function(all)
+				local with_changes, captured = unsaved_changes_in_copies.include_unsaved_changes_in_offer(handed.offer(all, verb, disk.path_from_address, o.shown, o.read_file, files_of), all, verb, from_window)
+				captured_file_contents = captured
+				return with_changes
+			end)
+			return offered, captured_file_contents
 		end, find_accepted_media_type = takes, handle_drop_or_paste = function(given, folder, from, is_read, spot) take(given, folder, from, is_read, spot, nil) end, can_cut = o.shelf.can_cut, is_broken_link = function(one)
 			if one.type_name ~= thing.LINK then return false end
 			local at = o.shelf.real_at(one.address)

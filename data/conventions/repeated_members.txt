@@ -1450,7 +1450,7 @@ lua/pdog/resource_window.lua Apart: saved_state opened
 lua/pdog/resource_window.lua ViewRequest: view views
 lua/pdog/resource_window.lua Program: travel steps_in tabs open_inside compare save_as is_draft sample unpack mount_image pack list measure follow_link move delete trash restart history origin_of open_link kept_view keep_view color_dialog palette pick_color confirm download change_files cut_state stop_copying clock share link_to resource_client types viewers people bindings follow can_cut file_with create_file edited texts adopt buttons layout find_thumbnail refresh_thumbnails usage slots person_of now_ms log save open_with open switch choose folders offer find_accepted_media_type quit changes offers groups
 lua/pdog/resource_window.lua Offered: id what
-lua/pdog/resource_window.lua Lent: content make
+lua/pdog/resource_window.lua Lent: make
 lua/pdog/resource_window.lua Typed: at is_wide label field got
 lua/pdog/resource_window.lua -: actions run x y
 lua/pdog/address_resolution.lua Found: discriminator name thing why
