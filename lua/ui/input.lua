@@ -469,6 +469,16 @@ function Input:set_panning(is_on)
 	return panning_mode ~= nil and panning_mode.is_used
 end
 
+-- The path of the element that a press at x, y would go to, or nil if none handles presses there.
+function Input:find_pressable_element_path_at(x, y)
+	--: is(x, Number); is(y, Number)
+	--: returns(Optional(String))
+	local paths_at_position = {} --: is(paths_at_position, List(String))
+	for _, node in ipairs(self:list_nodes_at(x, y)) do paths_at_position[#paths_at_position + 1] = node.path end
+	local pressable_element_path = find_pressable_node(self, paths_at_position)
+	return pressable_element_path
+end
+
 -- Handles a button press. Returns whether an element received it as a raw pointer event or opened a context menu. Otherwise, the caller can
 -- open a menu of its own for the right button.
 function Input:press_button(x, y, button, modifiers)
@@ -776,7 +786,7 @@ local function claim_gesture(self, gesture, x, y)
 	if pressed and item and item.element.discriminator == "view" and view_control and view_frame and view_frame.can_start_in_items and not touch and not element_tree.has_content_at_x(pressed, gesture.x) then path, control = item.path, view_control end
 	local frame, can_drag, dragged_content = control and control.selection_frame, control and control.can_drag, { text = nil, element_paths = gesture.paths }
 	--: is(dragged_content, DraggedContent)
-	if control and control.on_drag and not control.is_disabled and not (can_drag and not can_drag()) then
+	if control and control.on_drag and (not control.is_disabled or control.is_draggable_while_disabled) and not (can_drag and not can_drag()) then
 		gesture.dragging_path = path
 		send_drag_event(find_node(self, path), gesture.x, gesture.y, true, gesture.modifiers)
 	elseif start_stroke(self, gesture, path) then
@@ -969,6 +979,11 @@ end
 function Input:cancel_gesture()
 	--: returns()
 	local pointing, gesture = self.raw_pointer_press, self.gesture
+	if not pointing and not gesture and not self.pan_gesture then return end
+	if gesture and gesture.dragging_path and not gesture.is_finished then
+		local control = get_control(find_node(self, gesture.dragging_path))
+		if control and control.on_drag_cancel then control.on_drag_cancel() end
+	end
 	if gesture and gesture.selection_frame_gesture then end_frame(self, gesture.selection_frame_gesture) end
 	if gesture and gesture.paint_gesture then end_stroke(self, gesture) end
 	self.gesture, self.raw_pointer_press, self.pan_gesture = nil, nil, nil

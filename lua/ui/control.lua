@@ -30,6 +30,7 @@ local M = {}
 --: PointerPosition = { x = Number, y = Number, element_x = Number, element_y = Number, open_overlay_boxes = List(Box), was_over_element = Boolean }
 
 -- A drag that started on an element. x, y: can be outside of the element. is_ctrl_pressed: when the button was pressed.
+-- A drag that can't end, as when the popup that it's in closes, is canceled: on_drag_cancel() is called instead of on_drag with is_end.
 --: DragEvent = { x = Number, y = Number, element_width = Number, element_height = Number, is_start = Boolean, is_end = Boolean, is_ctrl_pressed = Boolean, device = String }
 
 -- A raw pointer event, for elements that handle input themselves, such as a terminal. x, y: relative to the element, and outside of it if
@@ -125,7 +126,8 @@ end
 -- a function that toggles it is sufficient. With it, the user can press the element and drag over similar ones to give them the same value
 -- ("Painting a value" in ui.input).
 -- on_drag: used instead of `press`. If both are set, the drag starts when the pointer has moved a little. can_drag: returns whether
--- dragging is possible at the moment. Only used together with `press`.
+-- dragging is possible at the moment. Only used together with `press`. is_draggable_while_disabled: dragging doesn't operate the control, but
+-- moves it elsewhere.
 -- on_pointer_input: receives raw pointer events before anything else, and returns whether it handled them. After a press that it handled,
 -- it receives all events until this button is released.
 -- open_context_menu: called for the right button, the menu key and Shift+F10.
@@ -153,7 +155,8 @@ end
 --:   is_focus_requested = Optional(Boolean), should_reveal_active_item = Optional(Boolean), should_preserve_focus = Optional(Boolean),
 --:   press = Optional(Function({ PressEvent }, {})), open_context_menu = Optional(Function({ PressEvent }, {})),
 --:   on_pointer_enter = Optional(Function({ PointerPosition }, {})), on_pointer_leave = Optional(Function({}, {})), on_drag = Optional(Function({ DragEvent }, {})),
---:   can_drag = Optional(Function({}, { Boolean })), wheel_scroll_bar = Optional(scroll_bars.ScrollBarState), key_scroll_bar = Optional(scroll_bars.ScrollBarState),
+--:   on_drag_cancel = Optional(Function({}, {})),
+--:   can_drag = Optional(Function({}, { Boolean })), is_draggable_while_disabled = Optional(Boolean), wheel_scroll_bar = Optional(scroll_bars.ScrollBarState), key_scroll_bar = Optional(scroll_bars.ScrollBarState),
 --:   on_key = Optional(Function({ Key }, { Boolean })), get_copied_text = Optional(Function({ Boolean }, { Optional(String) })),
 --:   paste_text = Optional(Function({ String }, {})), create_data_source = Optional(Function({ Boolean }, { Optional(data_exchange.DataSource) })),
 --:   paste_data_offer = Optional(Function({ data_exchange.DataOffer }, {})), text_field = Optional(text_fields.Field),

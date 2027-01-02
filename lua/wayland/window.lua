@@ -423,7 +423,7 @@ end
 function Window:watch_surface()
 	--: returns()
 	local surface = self.surface
-	surface:set_event_handler(function(surface_event)
+	surface:set_event_handler(function(surface_event, frame_logical_width, frame_logical_height)
 		self.device_width, self.device_height, self.scale = surface.device_width, surface.device_height, surface.scale
 		if surface_event == "scale" then
 			push_event(self.event_queue, { discriminator = "scale", scale = surface.scale })
@@ -434,7 +434,7 @@ function Window:watch_surface()
 			self:schedule_position_check()
 		elseif surface_event == "before_commit" then
 			self:apply_pinned_gaps()
-			if self.sent_window_geometry then self:send_window_geometry() end
+			if self.sent_window_geometry and frame_logical_width and frame_logical_height then self:send_window_geometry(frame_logical_width, frame_logical_height) end
 		elseif surface_event == "after_commit" then
 			self:on_frame_presented()
 		elseif self.is_opened then
@@ -932,15 +932,17 @@ function Window:needs_popup_surroundings()
 end
 
 -- Tells the compositor that the window only consists of its own surface. Otherwise, a compositor would include the attached popups, and
--- sway would resize a floating window to that size.
-function Window:send_window_geometry()
+-- sway would resize a floating window to that size. window_logical_width, window_logical_height: Those of the buffer that the next commit of the window leaves attached.
+-- A compositor clips a larger geometry to the window and its attached popups, and sway would resize the window to that.
+function Window:send_window_geometry(window_logical_width, window_logical_height)
+	--: is(window_logical_width, Number); is(window_logical_height, Number)
 	--: returns()
-	local surface, xdg_surface_id = self.surface, self.xdg_surface_id
-	local window_geometry = ("%d %d"):format(surface.logical_width, surface.logical_height)
+	local xdg_surface_id = self.xdg_surface_id
+	local window_geometry = ("%d %d"):format(window_logical_width, window_logical_height)
 	if not xdg_surface_id or window_geometry == self.sent_window_geometry then return end
 	self.sent_window_geometry = window_geometry
 	-- set_window_geometry
-	self.connection:send(xdg_surface_id, 3, u32(0) .. u32(0) .. u32(surface.logical_width) .. u32(surface.logical_height))
+	self.connection:send(xdg_surface_id, 3, u32(0) .. u32(0) .. u32(window_logical_width) .. u32(window_logical_height))
 end
 
 -- Asks the desktop for the work areas that the window lies on, and passes them to the popups.
@@ -969,7 +971,8 @@ function Window:request_popup_surroundings()
 		if window_positioner ~= self.window_positioner or not self.xdg_surface_id then return end
 		if not work_areas or not self:needs_popup_surroundings() then return self.popups:set_surroundings(nil) end
 		local is_attaching = self:can_attach_popups()
-		if is_attaching then self:send_window_geometry() end
+		local presented_width, presented_height = self.surface.presented_logical_width, self.surface.presented_logical_height
+		if is_attaching and presented_width and presented_height then self:send_window_geometry(presented_width, presented_height) end
 		local surroundings = { work_areas = work_areas, is_attaching = is_attaching } --: is(surroundings, create_popups.PopupSurroundings)
 		self.popups:set_surroundings(surroundings)
 	end)
@@ -1174,6 +1177,7 @@ function Window:move_and_resize(compute_rect, on_unsupported)
 		return window_positioner.move_and_resize(function(work_area)
 			local rect = compute_rect(work_area)
 			if rect then self.floating_size = create_logical_size(rect.width, rect.height) end
+			if rect and (rect.x ~= 0 or rect.y ~= 0) then push_event(self.event_queue, { discriminator = "window_origin_moved", window_origin_offset_x_px = rect.x, window_origin_offset_y_px = rect.y }) end
 			-- The compositor only reports the pointer's new position in the window when the pointer moves. The next wheel step zooms around the
 			-- pointer, so the position has to be right before that.
 			local pointer_target = self:get_pointer_target()

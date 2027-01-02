@@ -12,10 +12,10 @@ local M = {}
 local max = math.max
 
 -- description: what the button does, if the label isn't sufficient. shortcut_text: the keys of the action. is_checked: whether it's the
--- current one of several, nil if it isn't one of several. icon_name: from ui.icons.
+-- current one of several, nil if it isn't one of several. icon_name: from ui.icons. is_button_disabled: it can't be used at the moment.
 --: ButtonDescription = {
 --:   description = Optional(String), is_destructive = Optional(Boolean), id = String, label = String, shortcut_text = Optional(String),
---:   is_checked = Optional(Boolean), icon_name = Optional(String),
+--:   is_checked = Optional(Boolean), icon_name = Optional(String), is_button_disabled = Optional(Boolean),
 --: }
 -- on_hint_changed(hint): the pointer is over a button with this hint, which includes the label if only the icon is visible. nil: it has
 -- left the button.
@@ -23,16 +23,23 @@ local max = math.max
 -- can leave out the others.
 -- button_content: what a button with an icon shows: "icon", which has the same width for any label, "label" or "icon_and_label". nil:
 -- "icon". A button without an icon always shows its label.
+--: SingleButtonOptions = {
+--:   user_preferences = elements.UserPreferences, colors = marking_menu.ControlColors, on_button_pressed = Function({ String }, {}), on_hint_changed = Function({ Optional(String) }, {}),
+--:   button_content = Optional(String),
+--: }
+--: is_data_type(SingleButtonOptions)
+--: extends(SingleButtonOptions, marking_menu.ButtonAppearance)
 --: ButtonRowOptions = {
 --:   label = String, buttons = List(ButtonDescription), user_preferences = elements.UserPreferences, colors = marking_menu.ControlColors, on_button_pressed = Function({ String }, {}),
 --:   on_hint_changed = Function({ Optional(String) }, {}), max_width_px = Optional(Number), on_visible_count_changed = Optional(Function({ Number }, {})),
 --:   button_content = Optional(String),
 --: }
 --: is_data_type(ButtonRowOptions)
---: extends(ButtonRowOptions, marking_menu.ButtonAppearance)
+--: extends(ButtonRowOptions, SingleButtonOptions)
 
 -- In logical pixels. ICON_PADDING_PX: the space beside an icon without text.
 local FONT_SIZE_PX, HORIZONTAL_PADDING_PX, ICON_PADDING_PX = 14, 10, 5
+local DISABLED_OPACITY = 0.4
 
 -- args: the fill color, the line color, the corner radius, the fill color under the pointer, and the color of the focus.
 local function draw_button_background(display_list, width, height, args, status)
@@ -87,37 +94,51 @@ local function create_limited_row_layout(max_width_px, on_visible_count_changed)
 	end }
 end
 
+-- args: a color. Returns it with the opacity of what can't be used at the moment.
+local function with_disabled_opacity(color)
+	--: is(color, Number)
+	--: returns(Number)
+	local alpha = math.floor(color / 0x1000000)
+	return math.floor(alpha * DISABLED_OPACITY + 0.5) * 0x1000000 + color % 0x1000000
+end
+
+function M.create_button(button, options)
+	--: is(button, ButtonDescription); is(options, SingleButtonOptions)
+	--: returns(elements.GroupElement)
+	local colors, button_content = options.colors, options.button_content or "icon"
+	local id, hint, is_checked = button.id, button.shortcut_text, button.is_checked
+	local text_color, halo = colors.text_color, colors.text_halo
+	if button.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
+	if button.is_button_disabled then text_color, halo = with_disabled_opacity(text_color), nil end
+	local name = button.icon_name
+	local icon = name and button_content ~= "label" and icons.create_icon_element(name, text_color, halo and halo.color or 0) or nil
+	local is_alone = icon ~= nil and button_content == "icon"
+	if is_alone then hint = button.label .. (hint and " · " .. hint or "") end
+	if button.description then hint = (hint and hint .. "\n" or "") .. button.description end
+	local control = behaviors.create_button_control({ name = button.label, is_disabled = button.is_button_disabled, press = function() options.on_button_pressed(id) end }) --: is(control, controls.ControlProperties)
+	if not button.is_button_disabled then control.cursor_shape = "pointer" end
+	if is_checked ~= nil then control.role, control.checked_state = "radio", is_checked and "true" or "false" end
+	if hint then
+		control.on_pointer_enter = function() options.on_hint_changed(hint) end
+		control.on_pointer_leave = function() options.on_hint_changed(nil) end
+	end
+	local text = { discriminator = "text", text = button.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = text_color, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
+	local content = text --: is(content, elements.Element)
+	if icon and is_alone then content = icon
+	elseif icon then
+		local icon_and_text = { icon, text } --: is(icon_and_text, List(elements.Element))
+		content = { discriminator = "group", layout_manager = ICON_AND_TEXT_LAYOUT, children = icon_and_text }
+	end
+	return { discriminator = "group", key = id, control = control, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = {
+		{ discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = { is_checked and colors.active_background_color or colors.background_color, is_checked and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
+		content } }
+end
+
 function M.create_button_row(options)
 	--: is(options, ButtonRowOptions)
 	--: returns(elements.Element)
-	local colors, children, button_content = options.colors, {}, options.button_content or "icon" --: is(children, List(elements.Element))
-	for i, button in ipairs(options.buttons) do
-		local id, hint, is_checked = button.id, button.shortcut_text, button.is_checked
-		local text_color, halo = colors.text_color, colors.text_halo
-		if button.is_destructive then text_color, halo = colors.destructive_text_color, colors.destructive_text_halo end
-		local name = button.icon_name
-		local icon = name and button_content ~= "label" and icons.create_icon_element(name, text_color, halo and halo.color or 0) or nil
-		local is_alone = icon ~= nil and button_content == "icon"
-		if is_alone then hint = button.label .. (hint and " · " .. hint or "") end
-		if button.description then hint = (hint and hint .. "\n" or "") .. button.description end
-		local control = behaviors.create_button_control({ name = button.label, press = function() options.on_button_pressed(id) end }) --: is(control, controls.ControlProperties)
-		control.cursor_shape = "pointer"
-		if is_checked ~= nil then control.role, control.checked_state = "radio", is_checked and "true" or "false" end
-		if hint then
-			control.on_pointer_enter = function() options.on_hint_changed(hint) end
-			control.on_pointer_leave = function() options.on_hint_changed(nil) end
-		end
-		local text = { discriminator = "text", text = button.label, style = options.user_preferences.get_text_style(FONT_SIZE_PX), color = text_color, text_halo = halo, is_single_line = true } --: is(text, elements.Element)
-		local content = text --: is(content, elements.Element)
-		if icon and is_alone then content = icon
-		elseif icon then
-			local icon_and_text = { icon, text } --: is(icon_and_text, List(elements.Element))
-			content = { discriminator = "group", layout_manager = ICON_AND_TEXT_LAYOUT, children = icon_and_text }
-		end
-		children[i] = { discriminator = "group", key = id, control = control, layout_manager = is_alone and ICON_BUTTON_LAYOUT or TEXT_BUTTON_LAYOUT, children = {
-			{ discriminator = "drawing", width = 0, height = 0, draw = draw_button_background, draw_arguments = { is_checked and colors.active_background_color or colors.background_color, is_checked and (colors.active_border_color or colors.text_color) or colors.border_color, colors.corner_radius_px, colors.active_background_color, colors.text_color }, background_corner_radius = colors.corner_radius_px },
-			content } }
-	end
+	local children = {} --: is(children, List(elements.Element))
+	for i, button in ipairs(options.buttons) do children[i] = M.create_button(button, options) end
 	local max_width_px, on_visible_count_changed = options.max_width_px, options.on_visible_count_changed
 	return { discriminator = "group", key = options.label, control = { role = "toolbar", name = options.label }, layout_manager = max_width_px and on_visible_count_changed and create_limited_row_layout(max_width_px, on_visible_count_changed) or ROW_LAYOUT, children = children }
 end

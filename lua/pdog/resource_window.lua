@@ -18,6 +18,7 @@
 local choosers = require("ui.chooser")
 local color_choosers = require("ui.color_chooser")
 local rows = require("ui.buttons")
+--: local window_control_rows = require("pdog.window_control_rows")
 local helds = require("pdog.drop_preview")
 local offered = require("pdog.available_actions")
 local confirms = require("pdog.confirmation_dialog")
@@ -375,6 +376,7 @@ end
 --: }
 --: is_data_type(ViewRequest)
 --: Program = {
+--:   find_window_control_rows = Optional(Function({ String }, { Optional(window_control_rows.WindowControlRows) })),
 --:   travel = Optional(Travel),
 --:   steps_in = Optional(Function({ String, Map(String, String), Map(String, String) }, { neighbors.Stepping })),
 --:   tabs = Optional(Tabbing),
@@ -1867,6 +1869,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local person = people[id]
 		return person ~= nil and person.slot_group == "view"
 	end
+	local function find_own_control_rows()
+		--: returns(Optional(window_control_rows.WindowControlRows))
+		local find_window_control_rows = program.find_window_control_rows
+		return not inside and find_window_control_rows and view_way and find_window_control_rows(view_way.id) or nil
+	end
 	local run
 	function run(id, what, trigger, more)
 		--: is(id, String)
@@ -1894,7 +1901,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			return true
 		end
-		if not is_offering and not (people[id] and people[id].is_excluded_from_quick_access) then program.usage.record_use((contexts_of(what)), id, nil) end
+		if not is_offering and not (people[id] and people[id].is_excluded_from_quick_access) then
+			program.usage.record_use((contexts_of(what)), id, nil)
+			local own_control_rows = what[1] == mine and find_own_control_rows()
+			if own_control_rows then own_control_rows.window_action_use_recorder.record_action_use(id) end
+		end
 		local all, given = {}, {}
 		--: is(all, List(Json)); is(given, invoking.ActionArguments)
 		for i, one in ipairs(what) do all[i] = one.address end
@@ -2296,7 +2307,27 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if one.id ~= "name" then for _, each in ipairs(program.bindings.bindings_by_input["thing " .. (one.id:match("^%a+") or "") .. ":click"] or {}) do has_own[each.id] = true end end
 		end
 		if is_unsaved then for _, id in ipairs(program.buttons.changes) do has_own[id] = true end end
-		add("actions", "Actions", false, function()
+		local own_control_rows = find_own_control_rows()
+		if own_control_rows then
+			-- The button that opens everything, those of the tools, and those that viewers add for an action.
+			-- "Done editing" ("apply") is with the tools, and only there in edit mode.
+			local has_other_button_by_action_id = { all_actions = true, apply = true } --: is(has_other_button_by_action_id, Map(String, Boolean))
+			if now_view and editing then for _, tool in ipairs(now_view.tools or {}) do has_other_button_by_action_id[tool.id] = true end end
+			for _, by in ipairs(program.viewers or {}) do
+				local asked = by.on_demand_options
+				if asked and asked.control and has_own[asked.control] then has_other_button_by_action_id[asked.action] = true end
+			end
+			out[#out + 1] = { id = "actions", label = "Actions", lines = {}, is_kept = false, run = press_one, control_rows_of_window = { window_control_rows = own_control_rows, show_control_row_error = say, has_window_button_outside_control_rows = function(action_id) return has_own[action_id] == true or has_other_button_by_action_id[action_id] == true end, describe_action_buttons = function()
+				noted:record_read("done")
+				local actions = actions_for({ mine })
+				return function(action_id)
+					if not people[action_id] then return nil end
+					local button_description = button(action_id, nil)
+					button_description.is_button_disabled = actions[action_id] == nil
+					return button_description
+				end
+			end } }
+		else add("actions", "Actions", false, function()
 			noted:record_read("done")
 			local what, all = picked(), {} --: is(all, List(rows.ButtonDescription))
 			local actions, order = actions_for(what)
@@ -2314,7 +2345,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			end
 			for _, id in ipairs(offered.list_most_used_actions(in_slots(what, order), is_left_out, program.buttons.max_button_count)) do all[#all + 1] = button(id, nil) end
 			return all
-		end, true)
+		end, true) end
 		local everything = { id = "more", label = people.all_actions and people.all_actions.label or "", is_icon_only = true, get_value_text = function() return nil end, is_always_visible = function() return false end, list_groups = function()
 			local ids = {} --: is(ids, List(String))
 			for i, one in ipairs(offered_now()) do ids[i] = one.id end
@@ -2460,7 +2491,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				end, function(to)
 					local here = own
 					if here then travel.show_neighbor(here, to) end
-				end, function() noted:record_change("name") end)
+				end, function() noted:record_change("name") end, function() return find_own_control_rows() == nil end)
 				local follow = steps.follow
 				local stop = follow and follow(function() noted:record_change("name") end)
 				if stop then items_end, stops[#stops + 1] = stop, stop end
@@ -2472,6 +2503,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local tabs = tabbing and own and tabbing.list(own)
 		if tabs then out[#out + 1] = { id = "tabs", label = "Tabs", lines = {}, is_kept = true, tabs = tabs } end
 		add_buttons(out)
+		-- In edit mode, all of them stay wherever the pointer is: one that went away would move others.
+		if view and editing then for _, one in ipairs(out) do one.is_kept = true end end
 		local hides, left = seen_now().hides, {} --: is(left, List(presentations.Control))
 		for _, one in ipairs(out) do if not hides(one.id) or one.id == "said" or one.id == "typed" or one.id == "ask" or one.id == "loses" or one.id == "more" and program.buttons.keeps_more then left[#left + 1] = one end end
 		return left
